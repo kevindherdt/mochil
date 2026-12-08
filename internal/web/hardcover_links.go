@@ -25,6 +25,11 @@ type hardcoverLinkStore struct {
 
 func linkKey(libraryID, bookID string) string { return libraryID + "\x00" + bookID }
 
+// maximumPerBookStateBytes is the read cap for the Hardcover files that hold at most one entry per book (links, the
+// ignored list). They grow with the library, so the bound is the catalogue's, not a guess: both used to be read back
+// at 1 MiB while nothing bounded the write, and a file past that kept the server from starting.
+const maximumPerBookStateBytes = statefile.MaximumCatalogueBytes
+
 func openHardcoverLinks(path string) (*hardcoverLinkStore, error) {
 	store := &hardcoverLinkStore{path: path, ids: map[string]string{}}
 	if path == "" {
@@ -33,7 +38,7 @@ func openHardcoverLinks(path string) (*hardcoverLinkStore, error) {
 	var stored struct {
 		Links map[string]string `json:"links"`
 	}
-	if err := statefile.DecodeJSON(path, 1<<20, &stored); err != nil && !os.IsNotExist(err) {
+	if err := statefile.DecodeJSON(path, maximumPerBookStateBytes, &stored); err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
 	for key, id := range stored.Links {

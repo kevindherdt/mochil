@@ -16,7 +16,7 @@ const PLACES: NavPlace[] = [
   { id: "library", label: "Library", to: "/library", icon: BookOpen },
   { id: "discover", label: "Discover", to: "/discover", icon: Compass },
   { id: "editor", label: "Editor", to: "/editor", icon: Table2 },
-  { id: "hermes", label: "AI", to: "/lyana", icon: Sparkles },
+  { id: "hermes", label: "AI", to: "/ai", icon: Sparkles },
   { id: "notes", label: "Notes", to: "/notes", icon: NotebookText },
   { id: "settings", label: "Settings", to: "/settings", icon: Settings },
 ];
@@ -33,4 +33,25 @@ export function navPlaces({ hermes = false, editor = false }: { hermes?: boolean
     if (place.id === "editor") return editor;
     return true;
   });
+}
+
+/**
+ * Which one sidebar row is "you are here" — at most one place or one shelf, never both. Kevin: "sidebar should only
+ * highlight one item at once". On the library screen itself the shelf is the more precise answer, so it wins and the
+ * Library place stays quiet; inside the library (a book, a show) no shelf is on screen any more, so the place takes
+ * over. Without a known shelf (list still loading, stale `lib`) the place is the fallback, so the library screen is
+ * never left with nothing marked.
+ */
+export function sidebarHighlight(
+  pathname: string,
+  places: NavPlace[],
+  shelfIds: string[],
+  activeShelf: string | undefined,
+): { place?: NavPlace["id"]; shelf?: string } {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const onShelfScreen = path === "/" || path === "/library";
+  if (onShelfScreen && activeShelf !== undefined && shelfIds.includes(activeShelf)) return { shelf: activeShelf };
+  if (path === "/") return { place: "library" };
+  const place = places.find((candidate) => path === candidate.to || path.startsWith(`${candidate.to}/`));
+  return place === undefined ? {} : { place: place.id };
 }

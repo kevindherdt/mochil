@@ -25,6 +25,15 @@ class CatalogueClient {
         return books(credential, libraryId, null, cursor, query, bucket, sort, status)
     }
 
+    /**
+     * How many books one status tab holds, from the server's X-Total-Count on a one-row request: the same probe the web
+     * makes. Null when the server sent no total, so the chip stays bare instead of showing a zero it would have to take back.
+     */
+    fun statusCount(credential: DeviceCredential, libraryId: String, query: String, status: BookStatusFilter): Int? {
+        val requestQuery = groupedBooksRequestQuery(libraryId, null, null, null, query, "", "", 1, status.wire)
+        return request(credential, "/api/android/v1/books$requestQuery").total
+    }
+
     fun books(credential: DeviceCredential, libraryId: String, series: String?, cursor: String?, query: String = "", bucket: String = "", sort: String = "", status: String = ""): BookPage {
         val requestQuery = booksRequestQuery(libraryId, series, cursor, query, bucket, sort, status)
         return PerformanceDiagnostics.measure("network", "load_books") { request(credential, "/api/android/v1/books$requestQuery") }.let { response ->
@@ -144,6 +153,7 @@ class CatalogueClient {
                 CatalogueResponse(
                     body = inputStream.use { it.readBoundedResponseText() },
                     nextCursor = getHeaderField("X-Next-Cursor")?.takeIf { it.isNotBlank() },
+                    total = getHeaderField("X-Total-Count")?.toIntOrNull()?.takeIf { it >= 0 },
                 )
             } finally {
                 disconnect()
@@ -171,7 +181,7 @@ private fun groupedBooksRequestQuery(libraryId: String, series: String?, author:
     if (!cursor.isNullOrBlank()) append("&cursor=").append(encoded(cursor))
 }
 
-private data class CatalogueResponse(val body: String, val nextCursor: String?)
+private data class CatalogueResponse(val body: String, val nextCursor: String?, val total: Int? = null)
 
 private fun CatalogueResponse.asBookPage(): BookPage {
     val values = JSONArray(body).requireAtMost(500, "Grouped book page")

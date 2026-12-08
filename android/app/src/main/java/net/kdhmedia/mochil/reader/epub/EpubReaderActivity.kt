@@ -116,7 +116,7 @@ class EpubReaderActivity : FragmentActivity() {
             }
         })
 
-        val einkProgress = AppThemePreferences(this).load().palette == AppPalette.EInk
+        val einkProgress = AppThemePreferences(this).load().palette.isEInk
         readerSurface.mount(
             progressContent = {
                 if (readerPreferences.hasPersistentFooter && progression.isFinite()) {

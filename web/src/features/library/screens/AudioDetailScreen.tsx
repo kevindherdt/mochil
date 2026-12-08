@@ -7,8 +7,8 @@
 //
 // Left out of the mock-up on purpose, and said so rather than faked: AI voice narration / Whispersync (a
 // different subsystem — book narration, not generic audio playback), the favourite heart, and a queue/next-track
-// (nothing here hands the player a playlist to advance through yet). Drag-to-seek is also not built — the
-// progress line is display-only; -15/+15 are real seeks.
+// (nothing here hands the player a playlist to advance through yet). The timeline is draggable once this track is
+// the one playing (a scrub of a track that is not loaded would have nothing to seek); -15/+15 are real seeks.
 //
 // **Chapters** (Kevin: "for the audiobooks that support it also be able to show chapters etc") come from the file
 // itself — `audio.Item.Chapters`, probed from the m4b markers by the scanner and sent on `/api/audio`. They are
@@ -53,7 +53,7 @@ export function AudioDetailScreen() {
         <div style={{ display: "flex", alignItems: "center", gap: "var(--space-8)" }}>
           <IconButton icon={ArrowLeft} label="Back" onClick={() => router.history.back()} />
           <div style={{ flex: 1, textAlign: "center" }}>
-            <Heading size="16">Now Playing</Heading>
+            <Heading>Now Playing</Heading>
           </div>
           {/* Balances the back button's width so the title above sits in the true centre, not shifted right. */}
           <div style={{ width: "var(--space-32)", flexShrink: 0 }} aria-hidden="true" />
@@ -90,7 +90,7 @@ export function AudioDetailScreen() {
                   </div>
                 )}
                 <Stack gap={4} align="center">
-                  <Heading size="22">{title}</Heading>
+                  <Heading level={1}>{title}</Heading>
                   <Text muted>{subtitle}</Text>
                   {item.album !== undefined && item.album !== "" && (
                     <Text size="13" muted>{item.album}</Text>
@@ -116,6 +116,7 @@ export function AudioDetailScreen() {
                             })
                       }
                       onSkip={player.skip}
+                      onSeek={isThisTrack ? player.seekTo : undefined}
                     />
                   </div>
                 )}
@@ -130,7 +131,7 @@ export function AudioDetailScreen() {
                 {upNext.length > 0 && (
                   <div style={{ width: "100%" }}>
                   <Stack gap={8}>
-                    <Heading size="16">Up next</Heading>
+                    <Heading>Up next</Heading>
                     <div>
                       {upNext.map((queued, offset) => (
                         <button
@@ -171,7 +172,7 @@ export function AudioDetailScreen() {
                 {chapters.length > 0 && (
                   <Stack gap={8}>
                     <Inline justify="space-between" align="center">
-                      <Heading size="16">Chapters</Heading>
+                      <Heading>Chapters</Heading>
                       <Text size="11" muted>
                         {chapters.length}
                       </Text>

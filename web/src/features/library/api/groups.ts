@@ -2,7 +2,7 @@
 // Shapes verified against the LIVE dev box, not just the fixtures: /api/authors is one of the 8 contract-fixtured
 // endpoints (contracts/api/authors.json), /api/series is not, so its shape was read from a real signed-in call
 // (`[{library_id, library_name, name, authors[], bucket, count, cover_url}]`) before this schema was written.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request } from "../../../lib/http";
 
 const groupSchema = z.object({
@@ -10,11 +10,11 @@ const groupSchema = z.object({
   library_name: z.string(),
   name: z.string(),
   /** Only series carry authors (the representative book's credits); authors have none. */
-  authors: z.array(z.string()).optional(),
-  bucket: z.string().optional(),
+  authors: z.optional(z.array(z.string())),
+  bucket: z.optional(z.string()),
   count: z.number(),
-  cover_url: z.string().optional(),
-  unsorted: z.boolean().optional(),
+  cover_url: z.optional(z.string()),
+  unsorted: z.optional(z.boolean()),
 });
 
 export type GroupInfo = z.infer<typeof groupSchema>;

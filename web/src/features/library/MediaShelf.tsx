@@ -20,7 +20,7 @@ import { kindMeta } from "./kinds";
 import type { ShelfSource } from "./kinds";
 import type { ShelfItem } from "./api/media";
 import { useShelfMedia, type ShelfAudioFilter } from "./useShelfMedia";
-import { usePlayer } from "../player/PlayerContext";
+import { usePlayerActions } from "../player/PlayerContext";
 
 export interface MediaShelfProps {
   libraryId: string;
@@ -41,7 +41,7 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
   const shelf = useShelfMedia(libraryId, source, q, audio);
   const icon = kindMeta(kind).icon;
   const navigate = useNavigate();
-  const player = usePlayer();
+  const player = usePlayerActions();
 
   // Audio plays the *shelf* from the tapped track, not the track alone. Playing a single item left the queue empty,
   // so "ended" had nowhere to go and the shelf could never advance by itself — the one thing a music library is
@@ -92,7 +92,7 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
                 items={items.map((item, index) => ({
                   id: item.id,
                   title: item.title,
-                  subtitle: [item.subtitle, item.formatLabel].filter((part) => part !== undefined && part !== "").join(" · "),
+                  subtitle: item.subtitle,
                   coverUrl: item.coverUrl,
                   // A podcast episode is long-form and is resumed like a book, so the list shows the same bar.
                   progress: item.progress,
@@ -101,7 +101,7 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
                 }))}
               />
             ) : (
-              /* Square artwork, no progress chrome, format strip (FLAC/MP3) on the artwork — plan B2's music card. */
+              /* Square artwork, no progress chrome and no format strip — plan B2's music card. */
               <MediaGrid>
                 {items.map((item, index) => (
                   <MusicCard
@@ -109,7 +109,6 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
                     title={item.title}
                     artist={item.subtitle || "Unknown artist"}
                     coverUrl={item.coverUrl}
-                    formatLabel={item.formatLabel}
                     kindIcon={icon}
                     onClick={() => open(item, index, items)}
                   />

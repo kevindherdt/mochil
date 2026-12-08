@@ -14,11 +14,13 @@
 //   video / podcasts                 → no browse modes, layout only       (nothing to group by yet)
 import { useEffect, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Page, Stack, Inline, Text, Button, PillRow, MediaGrid, MediaList, BookCard, GroupCard, Menu, IconButton, SearchField, FilterChips, Async } from "../../../ui";
+import { Page, Stack, Inline, Text, Heading, Button, MediaGrid, MediaList, BookCard, GroupCard, Menu, IconButton, SearchField, FilterChips, Async } from "../../../ui";
 import { ScreenHeader } from "../../../shell/ScreenHeader";
-import { Layers, ListMusic, Search, Sparkles, UserRound, X } from "lucide-react";
-import { useLibraries } from "../useLibraries";
+import { Layers, ListMusic, UserRound } from "lucide-react";
+import { useLibraries, browsableShelves, activeShelfId } from "../useLibraries";
+import { useShellVariant } from "../../../shell/ShellVariant";
 import { useBooks } from "../useBooks";
+import { useShelfCounts } from "../useShelfCounts";
 import { MediaShelf } from "../MediaShelf";
 import { useGroups } from "../useGroups";
 import { AudioGroupList } from "../AudioGroupList";
@@ -26,12 +28,9 @@ import { AudioGroupTracks } from "../AudioGroupTracks";
 import { PodcastShows } from "../PodcastShows";
 import { CollectionBooks, CollectionsList } from "../CollectionsView";
 import type { AudioGroupKind } from "../api/audioGroups";
-import { useAiEnabled } from "../../../lib/useModules";
-import { kindMeta, libraryIcon, cardFamily, isShelvable, isNoteShelf, shelfSource, unbuiltReason } from "../kinds";
+import { kindMeta, libraryIcon, cardFamily, shelfSource, unbuiltReason } from "../kinds";
 import { displayTitle, displaySeriesIndex } from "../titles";
 import type { BookInfo } from "../api/books";
-
-type StatusFilter = "all" | "in_progress" | "unread" | "read";
 
 /** The sheet's chip row, as the plan states it: a filter over the shelf, with Audio Synced / Light Novels left out. */
 const STATUS_CHIPS = [
@@ -97,6 +96,30 @@ const LAYOUT_ONLY_MENU_ITEMS = [
   { id: "list", label: "List", section: "Layout" },
 ];
 
+/** The browse modes a menu actually offers — the "Show" rows, minus layout. Derived from the menu item arrays rather
+ *  than restated, so adding a browse mode to a shelf cannot leave a second list behind that disagrees. */
+function browseModeIds(items: { id: string; section: string }[]): string[] {
+  return items.filter((item) => item.section === "Show").map((item) => item.id);
+}
+
+const BOOK_BROWSE_MODES = browseModeIds(BOOK_VIEW_MENU_ITEMS);
+const MUSIC_BROWSE_MODES = browseModeIds(MUSIC_VIEW_MENU_ITEMS);
+const AUDIOBOOK_BROWSE_MODES = browseModeIds(AUDIOBOOK_VIEW_MENU_ITEMS);
+const PODCAST_BROWSE_MODES = browseModeIds(PODCAST_VIEW_MENU_ITEMS);
+
+/** The browse modes one shelf offers, or undefined when this build cannot browse that kind at all (a notes vault).
+ *  One function rather than a second lookup in the restore effect: a remembered view has to be validated against the
+ *  same list the menu draws, or the memory becomes a way to put a shelf into a mode it has no control for. */
+function browseModesFor(library: { kind: string } | undefined): string[] | undefined {
+  if (library === undefined) return undefined;
+  if (shelfSource(library.kind) === "catalogue") return BOOK_BROWSE_MODES;
+  const kind = library.kind.toLowerCase();
+  if (kind === "podcasts") return PODCAST_BROWSE_MODES;
+  if (kind === "music") return MUSIC_BROWSE_MODES;
+  if (kind === "audiobooks") return AUDIOBOOK_BROWSE_MODES;
+  return undefined;
+}
+
 const LAST_SHELF_KEY = "mochil:last-shelf";
 const LIBRARY_VIEW_KEY = "mochil:library-view";
 
@@ -142,8 +165,9 @@ function writeLibraryView(libraryId: string, view: string, layout: "grid" | "lis
 
 export function LibraryScreen() {
   const librariesQuery = useLibraries();
+  const variant = useShellVariant();
   const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as { lib?: string; view?: string; layout?: "grid" | "list"; group?: string; groupName?: string };
+  const search = useSearch({ strict: false }) as { lib?: string; view?: string; layout?: "grid" | "list"; group?: string; groupName?: string; status?: string };
   const layout = search.layout ?? "grid";
 
   // One place to change the URL, so every setter below reads the same way: merge, don't replace, so a change to
@@ -155,23 +179,19 @@ export function LibraryScreen() {
   // the single most recent switch rather than leaving the screen, landing on whatever shelf happened to be
   // selected one click before the player was opened. Only navigating to a genuinely different screen (a detail
   // page, Discover, …) should push, and those routes are reached through `navigate()` elsewhere, not here.
-  function updateSearch(patch: Partial<{ lib: string; view: string | undefined; layout: "grid" | "list"; group: string | undefined; groupName: string | undefined }>) {
+  function updateSearch(patch: Partial<{ lib: string; view: string | undefined; layout: "grid" | "list"; group: string | undefined; groupName: string | undefined; status: string | undefined }>) {
     void navigate({ to: "/library", search: (previous) => ({ ...previous, ...patch }), replace: true });
   }
 
-  // searchOpen/searchText are the one piece of this screen's state that stays local: a search box mid-type isn't
-  // a navigation the back button should ever need to undo, and debouncing a URL write on every keystroke would
-  // mean every letter typed also replaces history.
-  const [searchOpen, setSearchOpen] = useState(false);
+  // searchText/searchQuery stay local: typing a query is not a navigation the back button should have to undo, and
+  // debouncing a URL write per keystroke would replace history on every letter. The status filter is the opposite —
+  // "the unread books" is a place you can link someone to, so it lives in the URL (router.tsx's `status`). Like a
+  // view change it replaces rather than pushes (see updateSearch), so Back leaves the screen instead of stepping
+  // back through the tabs.
   const [searchText, setSearchText] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [status, setStatus] = useState<StatusFilter>("all");
-  // Podcast listening state and audio ordering (kevin, 22 Nov: "playing, unplayed, all pills ... and by title,
-  // newest and oldest ... so u can start from the first ones"). Local state like `status`, deliberately not in the
-  // URL: both are filters over one shelf, not a place the back button should ever need to return to.
-  const [podcastStatus, setPodcastStatus] = useState<"all" | "continue" | "unplayed" | "played">("all");
+  // Audio ordering is a display choice with no address of its own; it stays local.
   const [audioSort, setAudioSort] = useState<"title" | "recent" | "oldest">("title");
-  const aiEnabled = useAiEnabled();
 
   // Debounced: the server's ?q= is a real query, so typing shouldn't fire one request per keystroke.
   useEffect(() => {
@@ -179,13 +199,13 @@ export function LibraryScreen() {
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  // The switcher lists shelves you can actually browse. This server's configured libraries start with a notes
-  // vault (48 items), and landing there made the app open on "isn't built yet" — Kevin: "not sure if landing on
-  // notes by default is the best tho i would much prefer libraries and books as first". So a notes shelf never
-  // gets a pill at all, and the default selection is the first renderable shelf, which here is Books.
-  const libraries = (librariesQuery.data ?? []).filter((library) => !isNoteShelf(library.kind));
-  const firstRenderable = libraries.find((library) => isShelvable(library.kind));
-  const activeId = search.lib ?? firstRenderable?.id ?? libraries[0]?.id;
+  // The shelves you can actually browse. This server's configured libraries start with a notes vault (48 items),
+  // and landing there made the app open on "isn't built yet" — Kevin: "not sure if landing on notes by default is
+  // the best tho i would much prefer libraries and books as first". So a notes vault is never a shelf (the rule now
+  // lives in useLibraries.browsableShelves, shared with the sidebar), and the default selection is the first
+  // renderable shelf, which here is Books.
+  const libraries = browsableShelves(librariesQuery.data);
+  const activeId = activeShelfId(librariesQuery.data, search.lib);
   const activeLibrary = libraries.find((library) => library.id === activeId);
   const family = activeLibrary === undefined ? "none" : cardFamily(activeLibrary.kind);
   const activeIsShelvable = family !== "none";
@@ -198,7 +218,32 @@ export function LibraryScreen() {
   const isPodcasts = activeLibrary?.kind.toLowerCase() === "podcasts";
   const isAudioShelf = activeLibrary !== undefined && shelfSource(activeLibrary.kind) === "audio";
 
-  const view = search.view ?? (catalogueShelf ? "books" : "tracks");
+  // Browse modes this shelf actually offers, in the same words its own menu uses. A view that no menu on this shelf
+  // can select is not a view: it can only arrive from a stale localStorage entry, an old bookmark or a shared link
+  // carrying another shelf's mode, and honouring it is what left `/library?lib=books&view=tracks` painting the
+  // loading skeleton forever — `grouped` became true, the series query was disabled for a non-catalogue shelf, and a
+  // disabled query is `isLoading`, never an error, so nothing ever replaced the skeleton.
+  const offeredViews = browseModesFor(activeLibrary);
+  const defaultView = catalogueShelf ? "books" : "tracks";
+  const view = search.view !== undefined && (offeredViews === undefined || offeredViews.includes(search.view))
+    ? search.view
+    : defaultView;
+
+  // One tab row per shelf, in the server's own words: books filter by reading state, podcasts by listening state.
+  // It is drawn only where it is true of what is on screen — a status filter over "Series" is a promise the endpoint
+  // cannot answer. The value is validated against the ids this row actually offers, so `?status=played` on a books
+  // shelf reads as "all" instead of filtering by a value no tab shows.
+  const showStatusRow = (catalogueShelf && view === "books" && search.group === undefined) || isPodcasts;
+  const statusChips = catalogueShelf ? STATUS_CHIPS : isPodcasts ? PODCAST_STATUS_CHIPS : undefined;
+  const statusId: string =
+    showStatusRow && search.status !== undefined && statusChips !== undefined && statusChips.some((chip) => chip.id === search.status)
+      ? search.status
+      : "all";
+  // Two vocabularies over one row: the catalogue answers `status=`, the audio endpoints answer `played=`. Kept apart
+  // here so neither screen ever sends one server the other's word.
+  const bookStatus = catalogueShelf && statusId !== "all" ? (statusId as "in_progress" | "unread" | "read") : undefined;
+  const playedFilter = isPodcasts && statusId !== "all" ? (statusId as "continue" | "unplayed" | "played") : undefined;
+
   // Drilled into one series/author: the *group list* is no longer what this screen is, its books are. This has to
   // short-circuit `grouped`, because `grouped` also drives the render branch — with it still true, opening "Ancient
   // Egypt" drew the whole series list again under an "← All series" header and the seven books never appeared.
@@ -249,17 +294,24 @@ export function LibraryScreen() {
   // already applies to a pill click, extended to every other way in (a sidebar link, a bookmark, the back button).
   // Without this the default wins on arrival and the effect below then saves that default over the memory: the shelf
   // was remembered correctly and overwritten one render later, which is exactly why "Series" never stuck.
+  // A remembered view is only restorable if this shelf still offers it. Without this check the memory was a back door
+  // that put a shelf into a mode it has no control for — see the `view` comment above.
+  const isOfferedView = (libraryId: string, candidate: string | undefined): boolean =>
+    candidate !== undefined &&
+    (browseModesFor(libraries.find((library) => library.id === libraryId))?.includes(candidate) ?? false);
   const restorePending =
-    search.lib !== undefined && search.view === undefined && readLibraryView(search.lib)?.view !== undefined;
+    search.lib !== undefined &&
+    search.view === undefined &&
+    isOfferedView(search.lib, readLibraryView(search.lib)?.view);
   useEffect(() => {
     if (search.lib === undefined || search.view !== undefined) return;
     if (librariesQuery.data === undefined) return;
     if (!libraries.some((library) => library.id === search.lib)) return;
     const remembered = readLibraryView(search.lib);
-    if (remembered?.view === undefined) return;
+    if (!isOfferedView(search.lib, remembered?.view)) return;
     void navigate({
       to: "/library",
-      search: (previous) => ({ ...previous, view: remembered.view, layout: remembered.layout ?? previous.layout }),
+      search: (previous) => ({ ...previous, view: remembered!.view, layout: remembered!.layout ?? previous.layout }),
       replace: true,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-checks only when the shelf or its view arrives
@@ -289,10 +341,27 @@ export function LibraryScreen() {
     ...(search.group !== undefined && view === "series" ? { series: search.group } : {}),
     ...(search.group !== undefined && view === "authors" ? { author: search.group } : {}),
     ...(searchQuery !== "" ? { q: searchQuery } : {}),
-    ...(status !== "all" ? { status: status as "in_progress" | "unread" | "read" } : {}),
+    ...(bookStatus !== undefined ? { status: bookStatus } : {}),
   };
   const shelfId = activeLibrary !== undefined && activeIsShelvable ? activeLibrary.id : undefined;
   const books = useBooks(catalogueShelf ? shelfId : undefined, filter);
+
+  // One probe per tab, so every chip states its own size before you tap it. The active tab's count also arrives with
+  // the grid itself (same filter, same X-Total-Count), which is why the row never looks empty on a cold shelf.
+  const shelfCounts = useShelfCounts({
+    source: !showStatusRow ? "none" : isPodcasts ? "audio" : "catalogue",
+    libraryId: shelfId,
+    ids: (statusChips ?? []).map((chip) => chip.id),
+    q: searchQuery,
+    // Inside one show the counts are that show's episodes, not the whole shelf's.
+    feed: isPodcasts && view === "shows" ? search.group : undefined,
+  });
+  const countedChips = (statusChips ?? []).map((chip) => ({ ...chip, count: shelfCounts[chip.id] }));
+  /** A tab is a place, so it goes in the URL: Back undoes it and a filtered shelf can be linked. "all" is written as
+   *  the absence of the param, so the bare `/library?lib=books` stays the clean address of the whole shelf. */
+  function selectStatus(id: string) {
+    updateSearch({ status: id === "all" ? undefined : id });
+  }
 
   /** Inside a series or author, the shelf's own ordering is by title — which scatters "Vol. 2, Vol. 4, Vol. 3, Vol. 1"
    *  across the grid and makes a series unreadable. Volume order is the whole point of the view, so it is applied
@@ -327,7 +396,13 @@ export function LibraryScreen() {
   // list the moment they look at something else and come back.
   function selectLibrary(id: string) {
     const remembered = readLibraryView(id);
-    updateSearch({ lib: id, view: remembered?.view, layout: remembered?.layout ?? layout, group: undefined, groupName: undefined });
+    updateSearch({
+      lib: id,
+      view: isOfferedView(id, remembered?.view) ? remembered?.view : undefined,
+      layout: remembered?.layout ?? layout,
+      group: undefined,
+      groupName: undefined,
+    });
   }
   function selectView(next: string) {
     updateSearch({ view: next, group: undefined, groupName: undefined });
@@ -350,64 +425,60 @@ export function LibraryScreen() {
     <>
       <ScreenHeader>
         <Stack gap={8}>
-          <Async query={librariesQuery} empty={(items) => items.length === 0} emptyMessage="No libraries configured yet.">
-            {() => (
-              <PillRow
-                items={libraries.map((library) => ({ id: library.id, label: library.name, icon: libraryIcon(library.kind, library.id) }))}
-                activeId={activeId}
+          {/* The shelf's own name, now visible. The design of record (docs/ui-shelf-navigation.md §3, approved 6 Dec
+              2026) reverses the old "no page title, no item count" ruling: with the shelf pills gone the header had
+              nothing left saying which shelf this is, and a heading is the cheapest possible orientation. The counts
+              live in the tab row (step 3), not here — one number per shelf, in the column where shelves are chosen,
+              so the title stays a name. */}
+          {/* The title and its switcher share one row at a fixed geometry: the heading takes the free space and
+              ellipses, the switcher keeps its width. It used to sit flush after an auto-width h1, so a long shelf
+              name pushed it along and a short one pulled it back — the control wandered between shelves, which is
+              the one thing a control that changes shelves must not do. */}
+          <Inline gap={12} justify="space-between">
+            <Heading level={1} truncate>{activeLibrary?.name ?? "Library"}</Heading>
+            {/* Phone only: the sidebar is desktop chrome, so below 1100px the shelves need a switcher of their own or
+                they become unreachable. A Menu, not a new primitive — it already flips the panel away from the window
+                edge (align="auto") and ticks the current row (activeIds).
+                Its text names the *dimension*, not the value: a bare glyph beside the title read as decoration (nobody
+                clicks an icon that might just be a book emoji), while "Books ⌄" beside an h1 saying "Books" was the
+                duplicate this change exists to remove. "Shelf ⌄" says what the control changes and the heading already
+                says what it is set to. */}
+            {variant === "phone" && libraries.length > 0 && activeLibrary !== undefined && (
+              <Menu
+                label="Switch shelf"
+                icon={libraryIcon(activeLibrary.kind, activeLibrary.id)}
+                text="Shelf"
+                items={libraries.map((library) => ({ id: library.id, label: library.name, section: "Shelves" }))}
+                activeIds={activeId === undefined ? [] : [activeId]}
                 onSelect={selectLibrary}
               />
             )}
-          </Async>
+          </Inline>
+          {librariesQuery.data !== undefined && libraries.length === 0 && (
+            <Text muted>No libraries configured yet.</Text>
+          )}
 
-          {/* The action row under the pills: the reading-status filter on the left, the icon cluster on the right
-              (mock-up: search, view, AI at the right edge; the chips row is stated as a filter, not navigation).
-              The chips only exist for the plain book list — Series/Authors are groupings, not a reading state, and
-              showing a status filter there would promise something the endpoint can't answer. */}
+          {/* One row: the counted tab row on the left, the shelf's own controls on the right, and the search box
+              beside them — a field that only appears once you press a magnifier is a control pretending to be a
+              state, and it displaced the tabs every time it opened. The status tabs only exist for the plain book
+              list (Series/Authors are groupings, not a reading state) and for podcasts, which have a listening
+              state of their own. Everything else in the old icon cluster is gone or folded away: keep the row to
+              what changes what is on screen. */}
           {activeIsShelvable && (
-            <div style={{ display: "flex", alignItems: "center", gap: "var(--space-8)" }}>
-              {searchOpen ? (
-                <>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <SearchField value={searchText} onChange={setSearchText} placeholder="Search this shelf" />
-                  </div>
-                  <IconButton
-                    icon={X}
-                    label="Close search"
-                    onClick={() => {
-                      setSearchOpen(false);
-                      setSearchText("");
-                    }}
-                  />
-                </>
-              ) : (
-                <>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    {view === "books" && search.group === undefined && catalogueShelf && (
-                      <FilterChips items={STATUS_CHIPS} activeId={status} onSelect={(id) => setStatus(id as StatusFilter)} />
-                    )}
-                    {/* Inside one show the pills matter most: that is exactly where "hide the ones I already
-                        heard" is the difference between a usable back catalogue and a wall of 400 rows. */}
-                    {isPodcasts && (
-                      <FilterChips
-                        items={PODCAST_STATUS_CHIPS}
-                        activeId={podcastStatus}
-                        onSelect={(id) => setPodcastStatus(id as typeof podcastStatus)}
-                      />
-                    )}
-                  </div>
-                  <IconButton icon={Search} label="Search" onClick={() => setSearchOpen(true)} />
-                  <Menu label="Browse and layout" icon={Layers} items={viewMenuItems} activeIds={activeMenuIds} onSelect={selectBrowseOrLayout} />
-                  {/* Playlists are account-wide, but this shelf is where they are made from — the only kind whose
-                      tracks the server accepts into one. A second entry point inside an album would be a menu that
-                      is sometimes unavailable; this one is simply not drawn where it cannot work. */}
-                  {activeLibrary?.kind === "music" && (
-                    <IconButton icon={ListMusic} label="Playlists" onClick={() => void navigate({ to: "/playlists" })} />
-                  )}
-                  {aiEnabled && <IconButton icon={Sparkles} label="Ask the AI about this library" onClick={() => void navigate({ to: "/lyana" })} />}
-                </>
+            <Inline gap={8} justify="space-between" wrap>
+              <div style={{ flex: "1 1 auto", minWidth: 0 }}>
+                {showStatusRow && <FilterChips items={countedChips} activeId={statusId} onSelect={selectStatus} />}
+              </div>
+              <div style={{ flex: "1 1 180px", minWidth: 0, maxWidth: 420 }}>
+                <SearchField value={searchText} onChange={setSearchText} placeholder="Search this shelf" />
+              </div>
+              <Menu label="Browse and layout" icon={Layers} items={viewMenuItems} activeIds={activeMenuIds} onSelect={selectBrowseOrLayout} />
+              {/* Playlists are account-wide, but the music shelf is where they are made from. Kept as one icon on that
+                  shelf only; the AI place moved to the sidebar, where every screen can reach it. */}
+              {activeLibrary?.kind === "music" && (
+                <IconButton icon={ListMusic} label="Playlists" onClick={() => void navigate({ to: "/playlists" })} />
               )}
-            </div>
+            </Inline>
           )}
 
           {(catalogueShelf || (isPodcasts && view === "shows")) && search.group !== undefined && !collectionsView && (
@@ -464,7 +535,7 @@ export function LibraryScreen() {
               noun={noun}
               audio={{
                 sort: audioSort,
-                played: podcastStatus === "all" ? undefined : podcastStatus,
+                played: playedFilter,
                 // Drilled into one show: the same episode list, filtered by the show's feed id.
                 feed: isPodcasts && view === "shows" ? search.group : undefined,
               }}
@@ -492,13 +563,28 @@ export function LibraryScreen() {
                     ? "This group has no books."
                     : searchQuery !== ""
                       ? `No ${noun} match "${searchQuery}".`
-                      : status === "in_progress"
+                      : bookStatus === "in_progress"
                         ? `No ${noun} in progress.`
-                        : status === "unread"
+                        : bookStatus === "unread"
                           ? `Every item here has been opened.`
-                          : status === "read"
+                          : bookStatus === "read"
                             ? `No finished ${noun} yet.`
                             : `No ${noun} in this shelf yet.`) as string
+                }
+                /* A search that matches nothing used to dead-end: the only way out was finding the small clear button
+                   at the far right of a field whose text you had to re-read to remember what you typed. The empty
+                   state already had an action slot (ui/EmptyState), so the fix is one that resets both the box and
+                   the debounced query — clearing only one of them leaves the results filtered. */
+                emptyAction={
+                  searchQuery !== "" && search.group === undefined
+                    ? {
+                        label: "Clear search",
+                        onClick: () => {
+                          setSearchText("");
+                          setSearchQuery("");
+                        },
+                      }
+                    : undefined
                 }
               >
                 {(rawItems) => {

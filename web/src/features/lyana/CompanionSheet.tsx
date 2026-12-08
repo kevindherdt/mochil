@@ -54,7 +54,7 @@ export function CompanionSheet({ onClose }: { onClose: () => void }) {
     <Card>
       <Stack gap={16}>
         <Inline justify="space-between" align="center">
-          <Heading size="16">Assistant settings</Heading>
+          <Heading>Assistant settings</Heading>
           <Button variant="secondary" onClick={onClose}>
             Done
           </Button>

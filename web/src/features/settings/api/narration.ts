@@ -10,7 +10,7 @@
 // defaults (`appconfig` fills them from the bundled runtime and the cache directory), and a hand-typed path that is
 // wrong fails at synthesis time with an error nobody would connect back to this form. The panel shows the effective
 // values so they can be checked, which is what they are actually needed for.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request } from "../../../lib/http";
 import { fetchSettings, updateSettingsSection, type SettingsApplyResult, type SettingsDocument } from "./settings";
 import { secretConfigured, typedSecret } from "./secrets";
@@ -69,7 +69,7 @@ export async function saveNarration(update: NarrationUpdate): Promise<SettingsAp
   });
 }
 
-const voiceSchema = z.object({ name: z.string(), custom: z.boolean().optional() });
+const voiceSchema = z.object({ name: z.string(), custom: z.optional(z.boolean()) });
 
 export const narrationStatusSchema = z.object({
   enabled: z.boolean(),

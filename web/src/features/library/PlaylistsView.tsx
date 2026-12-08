@@ -15,7 +15,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ListMusic, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { Async, Button, Card, GroupCard, Inline, MediaGrid, Stack, Text, TextField } from "../../ui";
+import { Async, Button, Card, GroupCard, Heading, Inline, MediaGrid, Stack, Text, TextField } from "../../ui";
 import {
   appendToPlaylist,
   createPlaylist,
@@ -63,6 +63,12 @@ export function PlaylistsList({ onOpen }: { onOpen: (name: string) => void }) {
 
   return (
     <Stack gap={16}>
+      {/* Playlists had no page title at all — the screen opened on a "New playlist" button, so nothing on the page
+          said what you were looking at. The heading is real (visible) here: unlike a shelf, this page has no
+          artwork grid to name it. */}
+      <Heading level={1}>
+        Playlists
+      </Heading>
       <Inline gap={8} align="center">
         <Button
           variant="primary"

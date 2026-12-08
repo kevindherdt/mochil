@@ -55,7 +55,7 @@ function NarrationBody({ isAdministrator }: { isAdministrator: boolean }) {
         {(runtime) => (
           <Card>
             <Stack gap={4}>
-              <Heading level={2} size="16">Runtime</Heading>
+              <Heading level={2}>Runtime</Heading>
               <Text size="13">{describeRuntime(runtime)}</Text>
               <Text size="11" muted>
                 {runtime.voices.length === 0
@@ -106,7 +106,7 @@ function NarrationBody({ isAdministrator }: { isAdministrator: boolean }) {
 
               <Card>
                 <Stack gap={12}>
-                  <Heading level={2} size="16">Performance</Heading>
+                  <Heading level={2}>Performance</Heading>
                   <TextField
                     label="Worker threads (0 lets the runtime decide)"
                     type="number"
@@ -130,7 +130,7 @@ function NarrationBody({ isAdministrator }: { isAdministrator: boolean }) {
 
               <Card>
                 <Stack gap={12}>
-                  <Heading level={2} size="16">Hugging Face token</Heading>
+                  <Heading level={2}>Hugging Face token</Heading>
                   <Text size="13" muted>
                     {current.tokenConfigured
                       ? "A token is saved. Enter a new one to replace it."
@@ -150,7 +150,7 @@ function NarrationBody({ isAdministrator }: { isAdministrator: boolean }) {
 
               <Card>
                 <Stack gap={8}>
-                  <Heading level={2} size="16">Where it runs from</Heading>
+                  <Heading level={2}>Where it runs from</Heading>
                   <Text size="11" muted>Shown for troubleshooting; change these in the server's config file.</Text>
                   <Text size="11" muted>Runtime: {current.python === "" ? "bundled" : current.python}</Text>
                   {current.cache !== "" && <Text size="11" muted>Model cache: {current.cache}</Text>}

@@ -60,7 +60,7 @@ export function ShowDetailScreen() {
                   </div>
                   <Stack gap={4}>
                     <Inline gap={8} align="center">
-                      <Heading size="22">{title}</Heading>
+                      <Heading level={1}>{title}</Heading>
                       {/* One pencil for the whole series: a per-episode TMDB match is not a thing anyone wants,
                           and the show-level override is what the cards and episodes read from. */}
                       <IconButton icon={Pencil} label="Fix the TMDB match" onClick={() => setMatching((open) => !open)} />

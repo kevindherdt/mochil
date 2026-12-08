@@ -63,7 +63,7 @@ export function ChatsSheet({
     >
       <Stack gap={12}>
         <Inline justify="space-between" align="center">
-          <Heading size="14">Chats</Heading>
+          <Heading>Chats</Heading>
           <Button
             variant="secondary"
             onClick={() => {

@@ -45,21 +45,32 @@ func (m *multiServer) recordKoSyncProgress(username string, progress koSyncProgr
 }
 
 // recordKoSyncProgressAt mirrors an update that a digest pass just replayed,
-// remembering which table generation it was tried against.
-func (m *multiServer) recordKoSyncProgressAt(username string, progress koSyncProgress, attempted uint64) {
+// remembering which table generation it was tried against. It reports whether
+// the update was placed, so a pass can keep an update it had no store for.
+func (m *multiServer) recordKoSyncProgressAt(username string, progress koSyncProgress, attempted uint64) bool {
+	return m.placeKoSyncUpdate(username, progress, attempted)
+}
+
+// placeKoSyncUpdate places one update and reports whether it was recorded. An
+// update that matches no book is queued for a later pass and counts as placed:
+// there is no book to write to yet, and the queue is where it waits.
+func (m *multiServer) placeKoSyncUpdate(username string, progress koSyncProgress, attempted uint64) bool {
 	if m.reading == nil {
-		return
+		return false
 	}
 	account, ok := m.koSyncAccount(username)
 	if !ok {
-		return
+		return false
 	}
 	libraryID, bookID, ok := m.koSyncBook(account, progress.Document)
 	if !ok {
 		m.noteUnmatchedKoSyncAt(username, progress, attempted)
-		return
+		return true
 	}
-	_, _ = m.readingSync.Record(account, libraryID, bookID, readingProgress(progress), m.anchorForKoReader(libraryID, bookID, progress.Progress))
+	if _, err := m.readingSync.Record(account, libraryID, bookID, readingProgress(progress), m.anchorForKoReader(libraryID, bookID, progress.Progress)); err != nil {
+		return false
+	}
+	return true
 }
 
 func (m *multiServer) koSyncAccount(username string) (string, bool) {

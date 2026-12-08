@@ -232,7 +232,7 @@ internal fun LibraryHeaderFrame(
     val headerSlot = remember(expandedNavigation) { if (expandedNavigation) null else { content: List<HeaderAction>? -> headerActions = content } }
     androidx.compose.runtime.CompositionLocalProvider(LocalHeaderActions provides headerSlot) {
         Column(Modifier.fillMaxSize()) {
-            val statusChips = if (state.showsStatusChips(keepDetailFilters = twoPane)) StatusChips(state.status, onStatusFilter) else null
+            val statusChips = if (state.showsStatusChips(keepDetailFilters = twoPane)) StatusChips(state.status, state.statusCounts, onStatusFilter) else null
             val offline = if (state.offlineOnly) listOfNotNull("Offline · local downloads only", state.offlineDiagnostic).joinToString("\n") else null
             LibraryHeader(
                 state.libraries, state.selected, onSelectLibrary, statusChips, headerActions, offline, onRetry,

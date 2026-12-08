@@ -13,6 +13,8 @@ data class LibraryState(
     val bucket: String = "",
     /** The reading-status chip over the plain list of books; All when no chip is chosen or the view has no such list. */
     val status: BookStatusFilter = BookStatusFilter.All,
+    /** Size of each status tab for the open shelf and search; a tab not in the map has no known count yet. */
+    val statusCounts: Map<BookStatusFilter, Int> = emptyMap(),
     val books: List<BookSummary> = emptyList(),
     val series: List<SeriesSummary> = emptyList(),
     val authors: List<AuthorSummary> = emptyList(),

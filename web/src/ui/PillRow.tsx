@@ -37,9 +37,14 @@ export interface PillRowProps {
   onSelect?: (id: string) => void;
   /** A control pinned at the right edge, outside the scrolling pills (the browse-by Select, or an overflow `⋯`). */
   trailing?: ReactNode;
+  /** Wrap instead of scrolling. Scrolling suits the header's media switcher, where the list is long, ordered and
+      familiar, and the row must stay one line tall. It is the wrong shape for a settings picker: hiding a choice
+      behind a horizontal drag means the user cannot see what the options even are, and the selected pill can sit
+      off-screen. A picker with a handful of short options should show all of them. */
+  wrap?: boolean;
 }
 
-export function PillRow({ items, activeId, onSelect, trailing }: PillRowProps) {
+export function PillRow({ items, activeId, onSelect, trailing, wrap = false }: PillRowProps) {
   const scroller = useRef<HTMLDivElement | null>(null);
   // Fade the right edge only while something is actually hidden there; a row that fits should look finished.
   const [fading, setFading] = useState(false);
@@ -190,7 +195,7 @@ export function PillRow({ items, activeId, onSelect, trailing }: PillRowProps) {
     <div className={styles.row}>
       <div
         ref={scroller}
-        className={fading ? `${styles.scroll} ${styles.fading}` : styles.scroll}
+        className={wrap ? styles.wrap : fading ? `${styles.scroll} ${styles.fading}` : styles.scroll}
         role="tablist"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

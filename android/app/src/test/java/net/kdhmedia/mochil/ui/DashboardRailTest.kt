@@ -17,6 +17,8 @@ import net.kdhmedia.mochil.ui.theme.AppPalette
 import net.kdhmedia.mochil.ui.theme.AppThemeMode
 import net.kdhmedia.mochil.ui.theme.AppThemeSelection
 import net.kdhmedia.mochil.ui.theme.MochilTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,5 +57,20 @@ class DashboardRailTest {
             Host { DashboardRail("Continue reading", listOf("one", "two"), { it to it }) { Text("card $it") } }
         }
         Goldens.assertMatches(compose.onNodeWithTag("host"), "discover-rail-tide-dark")
+    }
+
+    /**
+     * A rail card is a grid column less one gutter and the peek, so the card after it shows at the edge — the rule
+     * web/src/ui/Rail.module.css states, and the reason a rail never freezes its cards at their own width. At a 390dp
+     * phone the row is 358dp (the Page's 16dp gutters): two columns of 157dp against the grid's 168dp, 6.5% narrower,
+     * inside the 2–9% the rail documents.
+     */
+    @Test fun `a rail card is a grid column less the peek`() {
+        val phoneRow = 358.dp
+        assertEquals(2, gridColumnCount(phoneRow))
+        assertEquals(157.dp, railCardWidth(phoneRow))
+        val gridCard = (350.dp - MOBILE_GRID_GAP) / 2
+        assertEquals(168.dp, gridCard)
+        assertTrue("a rail card (${railCardWidth(phoneRow)}) must not be wider than the grid's", railCardWidth(phoneRow) < gridCard)
     }
 }

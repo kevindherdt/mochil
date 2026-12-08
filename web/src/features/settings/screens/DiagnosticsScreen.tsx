@@ -41,7 +41,7 @@ function DiagnosticsBody({ isAdministrator }: { isAdministrator: boolean }) {
           <Stack gap={16}>
             <Card>
               <Stack gap={8}>
-                <Heading level={2} size="16">Server</Heading>
+                <Heading level={2}>Server</Heading>
                 <Fact label="Up" value={formatUptime(data.uptime_seconds)} />
                 <Fact label="Requests" value={data.requests.toLocaleString()} />
                 <Fact label="Failed requests" value={data.failures.toLocaleString()} />
@@ -53,7 +53,7 @@ function DiagnosticsBody({ isAdministrator }: { isAdministrator: boolean }) {
 
             <Card>
               <Stack gap={8}>
-                <Heading level={2} size="16">Background tasks</Heading>
+                <Heading level={2}>Background tasks</Heading>
                 {data.background.length === 0 ? (
                   <Text size="13" muted>Nothing has failed in the background.</Text>
                 ) : (
@@ -95,7 +95,7 @@ function SlowestCard({ title, records, empty }: { title: string; records: Diagno
   return (
     <Card>
       <Stack gap={8}>
-        <Heading level={2} size="16">{title}</Heading>
+        <Heading level={2}>{title}</Heading>
         {records.length === 0 ? (
           <Text size="13" muted>{empty}</Text>
         ) : (

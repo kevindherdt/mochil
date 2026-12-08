@@ -9,15 +9,15 @@
 //
 // The ids are the same ones `POST /api/hermes/chat` takes as `session`, which is what makes "continue a chat" work
 // without inventing a store here: reopening a chat reattaches to the session Hermes already has the history for.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request } from "../../../lib/http";
 import type { LyanaCard, LyanaMessage } from "../useLyanaChat";
 
 const summarySchema = z.looseObject({
-  id: z.string().optional(),
-  title: z.string().optional(),
-  updated: z.number().optional(),
-  count: z.number().optional(),
+  id: z.optional(z.string()),
+  title: z.optional(z.string()),
+  updated: z.optional(z.number()),
+  count: z.optional(z.number()),
 });
 
 export interface ChatSummary {
@@ -46,13 +46,13 @@ export async function listChats(): Promise<ChatSummary[]> {
 }
 
 const cardSchema = z.looseObject({
-  kind: z.string().optional(),
-  library: z.string().optional(),
-  id: z.string().optional(),
-  title: z.string().optional(),
-  subtitle: z.string().optional(),
-  stream_url: z.string().optional(),
-  artwork_url: z.string().optional(),
+  kind: z.optional(z.string()),
+  library: z.optional(z.string()),
+  id: z.optional(z.string()),
+  title: z.optional(z.string()),
+  subtitle: z.optional(z.string()),
+  stream_url: z.optional(z.string()),
+  artwork_url: z.optional(z.string()),
 });
 
 function toCards(raw: unknown): LyanaCard[] | undefined {
@@ -75,9 +75,9 @@ function toCards(raw: unknown): LyanaCard[] | undefined {
 }
 
 const messageSchema = z.looseObject({
-  role: z.string().optional(),
-  text: z.string().optional(),
-  cards: z.unknown().optional(),
+  role: z.optional(z.string()),
+  text: z.optional(z.string()),
+  cards: z.optional(z.unknown()),
 });
 
 /**

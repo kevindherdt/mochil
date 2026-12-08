@@ -11,8 +11,9 @@
 // A rail is skipped rather than shown empty when it has nothing in it, and a screen with neither rail gets one
 // honest empty state with the action that resolves it — the plan's rule for empty/error states.
 import { useNavigate } from "@tanstack/react-router";
-import { Heading, Stack, Rail, BookCard, MusicCard, Async, EmptyState, Page } from "../../../ui";
-import { usePlayer } from "../../player/PlayerContext";
+import { Heading, Stack, Rail, BookCard, Async, EmptyState, Page } from "../../../ui";
+import { usePlayerActions } from "../../player/PlayerContext";
+import { ContinueListening } from "../ContinueListening";
 import { useContinueListening, useContinueReading, useContinueWatching, useRecentlyAdded } from "../useDiscover";
 import { kindMeta } from "../../library/kinds";
 import { displayTitle, displaySeriesIndex } from "../../library/titles";
@@ -23,7 +24,7 @@ export function DiscoverScreen() {
   const listening = useContinueListening();
   const watching = useContinueWatching();
   const recent = useRecentlyAdded();
-  const player = usePlayer();
+  const player = usePlayerActions();
 
   // "Empty" now means all four rails are, or the screen would claim there is nothing here while showing a rail.
   const nothingToContinue = continuing.data !== undefined && continuing.data.length === 0;
@@ -35,6 +36,11 @@ export function DiscoverScreen() {
   return (
     <Page wide>
       <Stack gap={24}>
+        {/* The rails were four h2s with no h1 above them, so the document outline started at level 2. Discover has
+            no visible page title by design (the rails ARE the page), so the name lives here, out of the picture. */}
+        <Heading level={1} visuallyHidden>
+          Discover
+        </Heading>
         {bothEmpty ? (
           <EmptyState
             message="Nothing here yet — add some books to a library and they will show up."
@@ -43,7 +49,7 @@ export function DiscoverScreen() {
         ) : (
           <>
             <Stack gap={12}>
-              <Heading size="16">Continue reading</Heading>
+              <Heading level={2}>Continue reading</Heading>
               <Async
                 query={continuing}
                 empty={(items) => items.length === 0}
@@ -71,68 +77,19 @@ export function DiscoverScreen() {
             </Stack>
 
             <Stack gap={12}>
-              <Heading size="16">Continue listening</Heading>
+              <Heading level={2}>Continue listening</Heading>
               <Async
                 query={listening}
                 empty={(items) => items.length === 0}
                 emptyMessage="Nothing half-listened right now."
-                skeleton={<Rail label="Continue listening"><div /></Rail>}
+                skeleton={<ContinueListening items={[]} onPlay={player.play} />}
               >
-                {(items) => (
-                  <Rail label="Continue listening">
-                    {items.map((item) => (
-                      // Podcast artwork is square, an audiobook cover is 2:3 — drawing a podcast in the book card
-                      // cropped the show name off both sides, which the first pass at this rail did.
-                      item.kind === "podcasts" ? (
-                        <MusicCard
-                          key={`${item.libraryId}/${item.id}`}
-                          title={item.title}
-                          artist={item.subtitle || "Podcast"}
-                          coverUrl={item.coverUrl}
-                          kindIcon={kindMeta(item.kind).icon}
-                          onClick={() => {
-                            if (item.streamUrl === undefined) return;
-                            player.play({
-                              id: item.id,
-                              libraryId: item.libraryId,
-                              title: item.title,
-                              subtitle: item.subtitle,
-                              coverUrl: item.coverUrl,
-                              streamUrl: item.streamUrl,
-                            });
-                          }}
-                        />
-                      ) : (
-                      <BookCard
-                        key={`${item.libraryId}/${item.id}`}
-                        title={item.title}
-                        author={item.subtitle || "Audiobook"}
-                        coverUrl={item.coverUrl}
-                        kindIcon={kindMeta(item.kind).icon}
-                        progress={item.fraction > 0 ? item.fraction : undefined}
-                        // An episode or audiobook resumes on the spot, like every other audio tap in the app; the
-                        // big player is reached from the mini player, not by opening a detail page for a file.
-                        onClick={() => {
-                          if (item.streamUrl === undefined) return;
-                          player.play({
-                            id: item.id,
-                            libraryId: item.libraryId,
-                            title: item.title,
-                            subtitle: item.subtitle,
-                            coverUrl: item.coverUrl,
-                            streamUrl: item.streamUrl,
-                          });
-                        }}
-                      />
-                      )
-                    ))}
-                  </Rail>
-                )}
+                {(items) => <ContinueListening items={items} onPlay={player.play} />}
               </Async>
             </Stack>
 
             <Stack gap={12}>
-              <Heading size="16">Continue watching</Heading>
+              <Heading level={2}>Continue watching</Heading>
               <Async
                 query={watching}
                 empty={(items) => items.length === 0}
@@ -160,7 +117,7 @@ export function DiscoverScreen() {
             </Stack>
 
             <Stack gap={12}>
-              <Heading size="16">Recently added</Heading>
+              <Heading level={2}>Recently added</Heading>
               <Async
                 query={recent}
                 empty={(items) => items.length === 0}

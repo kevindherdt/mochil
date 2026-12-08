@@ -6,7 +6,7 @@
 import { BookCard, MediaGrid, MediaList, MusicCard, Async, Inline, Button, Text } from "../../ui";
 import { kindMeta } from "./kinds";
 import { useAudioGroupTracks } from "./useMediaDetail";
-import { usePlayer, type NowPlayingTrack } from "../player/PlayerContext";
+import { usePlayerActions, type NowPlayingTrack } from "../player/PlayerContext";
 import type { AudioGroupKind } from "./api/audioGroups";
 
 export interface AudioGroupTracksProps {
@@ -21,7 +21,7 @@ export interface AudioGroupTracksProps {
 
 export function AudioGroupTracks({ libraryId, kind, groupType, groupId, layout, onBack, groupName }: AudioGroupTracksProps) {
   const query = useAudioGroupTracks(libraryId, groupType, groupId);
-  const player = usePlayer();
+  const player = usePlayerActions();
   const icon = kindMeta(kind).icon;
   const music = groupType === "albums" || groupType === "artists";
 
@@ -68,7 +68,6 @@ export function AudioGroupTracks({ libraryId, kind, groupType, groupId, layout, 
                   title={item.title}
                   artist={item.subtitle || "Unknown artist"}
                   coverUrl={item.coverUrl}
-                  formatLabel={item.formatLabel}
                   kindIcon={icon}
                   onClick={() => play(item)}
                 />
@@ -93,7 +92,6 @@ export function AudioGroupTracks({ libraryId, kind, groupType, groupId, layout, 
                   author={item.subtitle}
                   coverUrl={item.coverUrl}
                   kindIcon={icon}
-                  formatLabel={item.formatLabel}
                   onClick={() => play(item)}
                 />
               ))}

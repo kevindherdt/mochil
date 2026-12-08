@@ -26,7 +26,7 @@
 // performs the rename; the server's move is a filesystem rename, so a moved note is reachable only through its new
 // path until a link is edited. Better to say so here than to let it surprise someone mid-vault-reorganise.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FilePlus, FolderPlus, Pencil, Trash2 } from "lucide-react";
+import { Check, FilePlus, FolderPlus, Pencil, Trash2 } from "lucide-react";
 import {
   Page,
   Stack,
@@ -86,7 +86,7 @@ export function NotesScreen() {
     return (
       <Page>
         <Stack gap={16}>
-          <Heading size="18">Notes</Heading>
+          <Heading level={1}>Notes</Heading>
           <EmptyState message="No vault library is set up on this server. Add one in Settings → Libraries — a folder of markdown files, which is what an Obsidian vault is." />
         </Stack>
       </Page>
@@ -377,7 +377,7 @@ function NotesScreenBody({ library }: { library: string }) {
         <div style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--color-bg)", paddingBottom: "var(--space-8)" }}>
           <Inline justify="space-between" align="center">
             <Stack gap={4}>
-              <Heading size="18">{heading}</Heading>
+              <Heading>{heading}</Heading>
               <Text size="12" muted>
                 {location}
                 {dirty && !isNew ? " · unsaved changes" : ""}
@@ -393,9 +393,15 @@ function NotesScreenBody({ library }: { library: string }) {
                 </Button>
               )}
               {!isNew && writable && (
-                <Button variant="secondary" onClick={() => setEditing((current) => !current)}>
-                  {editing ? "Done" : "Edit"}
-                </Button>
+                // A pencil rather than the words "Edit"/"Done": it is the one control in this cluster whose meaning
+                // is universal, and it sits beside a Delete icon, so a text button made the row read as two styles.
+                // The label still changes with the state for anyone not using the glyph.
+                <IconButton
+                  icon={editing ? Check : Pencil}
+                  label={editing ? "Finish editing" : "Edit note"}
+                  active={editing}
+                  onClick={() => setEditing((current) => !current)}
+                />
               )}
               {!isNew && writable && (
                 <IconButton
@@ -502,7 +508,7 @@ function NotesScreenBody({ library }: { library: string }) {
   const explorer = (
     <Stack gap={12}>
       <Inline justify="space-between" align="center">
-        <Heading size="18">Notes</Heading>
+        <Heading level={1}>Notes</Heading>
         <Inline gap={4}>
           <IconButton
             icon={FolderPlus}
@@ -515,7 +521,7 @@ function NotesScreenBody({ library }: { library: string }) {
           </Button>
         </Inline>
       </Inline>
-      <SearchField value={search} onChange={setSearch} placeholder="Search notes" autoFocus={false} />
+      <SearchField value={search} onChange={setSearch} placeholder="Search notes" />
       {creatingFolder !== null && (
         <Stack gap={8}>
           <TextField

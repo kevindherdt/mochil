@@ -4,20 +4,20 @@
 // transcoding, audio analysis. It is the only place a person can see *why* something is not appearing yet — a book
 // stuck behind a scan, an episode downloading, a film still transcoding — which is why it belongs in the app rather
 // than only in the logs.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request } from "../../../lib/http";
 
 const jobSchema = z.looseObject({
   queue: z.string(),
   key: z.string(),
   status: z.string(),
-  queued_at: z.string().optional(),
-  started_at: z.string().optional(),
-  finished_at: z.string().optional(),
-  progress_current: z.number().optional(),
-  progress_total: z.number().optional(),
-  progress_message: z.string().optional(),
-  error: z.string().optional(),
+  queued_at: z.optional(z.string()),
+  started_at: z.optional(z.string()),
+  finished_at: z.optional(z.string()),
+  progress_current: z.optional(z.number()),
+  progress_total: z.optional(z.number()),
+  progress_message: z.optional(z.string()),
+  error: z.optional(z.string()),
 });
 
 export type Job = z.infer<typeof jobSchema>;

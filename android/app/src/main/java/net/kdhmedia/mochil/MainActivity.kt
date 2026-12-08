@@ -13,6 +13,8 @@ import net.kdhmedia.mochil.ui.MochilApp
 import net.kdhmedia.mochil.ui.theme.MochilTheme
 import net.kdhmedia.mochil.ui.theme.AppThemePreferences
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import net.kdhmedia.mochil.diagnostics.CrashReportStore
 import net.kdhmedia.mochil.diagnostics.PerformanceDiagnostics
@@ -32,9 +34,38 @@ class MainActivity : ComponentActivity() {
         setContent {
             val preferences = remember { AppThemePreferences(applicationContext) }
             val selection = remember { mutableStateOf(preferences.load()) }
+            val scope = rememberCoroutineScope()
+            val syncState = remember { net.kdhmedia.mochil.ui.theme.SharedPreferencesThemeSyncState(applicationContext) }
+            val credentials = remember { net.kdhmedia.mochil.auth.DeviceCredentialStore(applicationContext) }
+            // Built per call: the credential changes on sign-in, and reading it touches the keystore, so never on the main thread.
+            val themeSync = {
+                credentials.load()?.let {
+                    net.kdhmedia.mochil.ui.theme.ThemeSync(net.kdhmedia.mochil.ui.theme.HttpThemeRemote(it), syncState) { preferences.hasChosenPalette() }
+                }
+            }
+            val eInk = remember { net.kdhmedia.mochil.catalogue.detectClientDeviceClass(applicationContext) == net.kdhmedia.mochil.catalogue.ClientDeviceClass.EInk }
             MochilTheme(selection.value, glow = !isTelevisionDevice(this), cinema = isTelevisionDevice(this)) {
                 net.kdhmedia.mochil.ui.RecordAppFirstFrame(isTelevisionDevice(this), activityStartedAt)
-                MochilApp(television = isTelevisionDevice(this), themeSelection = selection.value, onThemeSelection = { preferences.save(it); selection.value = it })
+                MochilApp(
+                    television = isTelevisionDevice(this),
+                    themeSelection = selection.value,
+                    onThemeSelection = { picked ->
+                        val paletteChanged = picked.palette.id != selection.value.palette.id
+                        preferences.save(picked)
+                        selection.value = picked
+                        if (paletteChanged) scope.launch(kotlinx.coroutines.Dispatchers.IO) { themeSync()?.picked(picked.palette, picked.mode) }
+                    },
+                    onForeground = {
+                        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            val adopted = themeSync()?.reconcile({ selection.value }, eInk) ?: return@launch
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                val next = selection.value.copy(palette = adopted)
+                                preferences.save(next)
+                                selection.value = next
+                            }
+                        }
+                    },
+                )
             }
         }
     }

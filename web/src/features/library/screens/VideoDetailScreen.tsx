@@ -86,7 +86,7 @@ export function VideoDetailScreen() {
                   </div>
                   <Stack gap={4}>
                     <Inline gap={8} align="center">
-                      <Heading size="22">{title}</Heading>
+                      <Heading level={1}>{title}</Heading>
                       {/* The pencil Kevin asked for: TMDB matching lives behind it, on the title of the thing
                           being fixed, rather than as a library-wide button. */}
                       <IconButton icon={Pencil} label="Fix the TMDB match" onClick={() => setMatching((open) => !open)} />

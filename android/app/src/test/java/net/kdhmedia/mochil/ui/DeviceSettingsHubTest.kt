@@ -81,6 +81,25 @@ class DeviceSettingsHubTest {
         compose.onNodeWithText("Change address").assertDoesNotExist()
     }
 
+    // The grouping is the whole of step G, and it lives in the drawing: a label that floats below its rows, or a
+    // group with no label, reads as one long list. Bounds, not just presence.
+    @Test fun `each group is labelled above its own rows`() {
+        settings()
+        listOf(
+            SettingsSection.LookAndFeel to "Appearance",
+            SettingsSection.Content to "Libraries",
+            SettingsSection.ThisDevice to "Privacy",
+        ).forEach { (section, firstRow) ->
+            val label = compose.onNodeWithText(section.title.uppercase(java.util.Locale.ROOT), useUnmergedTree = true)
+            val row = compose.onNodeWithText(firstRow)
+            row.performScrollTo()
+            label.assertIsDisplayed()
+            val top = label.getUnclippedBoundsInRoot().top
+            val rowTop = row.getUnclippedBoundsInRoot().top
+            org.junit.Assert.assertTrue("${section.title} is drawn above $firstRow (was $top vs $rowTop)", top < rowTop)
+        }
+    }
+
     @Test fun `the hub has no back arrow because Settings is a tab`() {
         settings()
         compose.onNodeWithContentDescription("Back").assertDoesNotExist()
@@ -100,7 +119,7 @@ class DeviceSettingsHubTest {
         settings()
         compose.onNodeWithText("Appearance").performClick()
         compose.onNodeWithContentDescription("Back").assertIsDisplayed()
-        compose.onNodeWithText("Tide").assertIsDisplayed()
+        compose.onNodeWithText("Deep Teal (Tide)").assertIsDisplayed()
         compose.onNodeWithText("Downloads").assertDoesNotExist()
         pressBack()
         compose.waitForIdle()

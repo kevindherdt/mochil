@@ -148,4 +148,64 @@ test.describe("phone shell", () => {
     // up by hiddenBottom, which must stay 0 whenever offsetTop > 0.
     expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(120 + 544);
   });
+
+  // Root cause this guards: SearchField defaulted autoFocus to true, which was right when the header mounted it
+  // only after the search button was pressed. Once the field became always-on, that default meant every library
+  // screen grabbed focus on arrival — on a phone the keyboard opened with nothing tapped (reported live, 6 Dec
+  // 2026, arriving at a library from Discover). `activeElement` is the symptom; the keyboard is its consequence.
+  test("arriving at a library does not focus the search field", async ({ page }) => {
+    await signedIn(page);
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("type"))).not.toBe("search");
+
+    // Not just the first paint: switching libraries keeps the same screen mounted, and that path must not focus
+    // it either. The field is present the whole time, so this would catch a focus effect as well as autoFocus.
+    const other = fixture<{ id: string; name: string }[]>("libraries").find((library) => library.id !== "books");
+    await page.goto(`/library?lib=${other?.id ?? "books"}`);
+    await expect(page.getByRole("searchbox")).toBeVisible();
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("type"))).not.toBe("search");
+
+    // And it must still be usable: clicking it focuses it, or the fix would have broken search instead.
+    await page.getByRole("searchbox").click();
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("type"))).toBe("search");
+  });
+
+  // Root cause this guards: the progress hairline was a flex child of the open button, so on a 390px bar it
+  // claimed 501 of the button's 668px and left the title 119px — every track name longer than "Cutting" was
+  // ellipsised with two thirds of the bar empty (reported live, 6 Dec 2026: playing a song "shows like this
+  // instead of the actual song"). The line is out of flow now; what matters is that the text column grows.
+  test("the mini player gives its title the width of the bar", async ({ page }) => {
+    const [track] = fixture<Record<string, unknown>[]>("/audio");
+    const title = "(I Just) Died In Your Arms"; // long enough that a 119px column truncates it
+    await page.route("**/api/libraries", (route) =>
+      route.fulfill({ json: [{ count: 1, id: "music", kind: "audio", name: "Music" }] }),
+    );
+    await page.route("**/api/audio**", (route) =>
+      route.fulfill({ json: [{ ...track, id: "track-1", title, path: `${title}.flac` }], headers: { "X-Total-Count": "1" } }),
+    );
+    await page.route("**/api/modules", (route) => route.fulfill({ json: fixture("modules") }));
+    await page.route("**/api/version", (route) =>
+      route.fulfill({ json: { product: "Mochil", version: "0.0.0", commit: "e2e", go: "1", started: "2026-01-01T00:00:00Z" } }),
+    );
+    await page.route("**/api/audio-artwork/**", (route) => route.fulfill({ status: 404, body: "" }));
+
+    await page.goto("/library?lib=music");
+    await page.getByText(title, { exact: false }).first().click();
+
+    // Reading the rendered box, not the stylesheet: the bug was geometry, and geometry is what regressed.
+    const bar = await page.evaluate(() => {
+      const label = [...document.querySelectorAll("span")].find((element) => /_title_/.test(element.className || ""));
+      const shell = [...document.querySelectorAll("*")].find((element) => /_bar_/.test(element.className || ""));
+      if (label === undefined || shell === undefined) return null;
+      const text = label.parentElement;
+      return {
+        barWidth: Math.round(shell.getBoundingClientRect().width),
+        textWidth: Math.round((text?.getBoundingClientRect().width ?? 0)),
+        truncated: label.scrollWidth > label.clientWidth + 1,
+      };
+    });
+    expect(bar).not.toBeNull();
+    // The text column is the bar minus the cover and the two transport buttons: well over half of it.
+    expect(bar?.textWidth ?? 0).toBeGreaterThan((bar?.barWidth ?? 0) * 0.5);
+    expect(bar?.truncated).toBe(false);
+  });
 });

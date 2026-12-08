@@ -42,15 +42,32 @@ const CHECKS = [
   { label: "accentInk on accent (button label)", a: "accentInk", b: "accent", min: 4.5 },
   { label: "error on bg (error text)", a: "error", b: "bg", min: 4.5 },
   { label: "success on bg (success icon / badge fill)", a: "success", b: "bg", min: 3.0 },
+  // Muted text is not only drawn on `surface`. The composer (Composer.module.css `.row`) puts `--color-muted` on
+  // `--color-raised`, and that pair was 3.61–4.12:1 in seven of eight themes — under the 4.5:1 minimum for body text,
+  // in the house palettes as well as Catppuccin. Checking `muted/surface` alone missed it because `raised` is the
+  // lightest (dark themes) or darkest (light themes) of the three fills.
+  { label: "muted on raised (composer placeholder)", a: "muted", b: "raised", min: 4.5 },
   { label: "accent on bg (focus ring / icon stroke)", a: "accent", b: "bg", min: 3.0 },
+  // A card is separated from the page by its border, and that border sits against `bg`, not against the card's own
+  // fill — so `line/bg` is the pair that decides whether the card edge is visible at all. This was missing while
+  // every light theme sat at ~2.15:1 here: the cards were only 1.06–1.11:1 from the page in fill, the border was the
+  // whole boundary, and it was under the 3:1 non-text minimum. `line/surface` (checked implicitly by the other
+  // rules) is not a substitute: it measures a boundary the user never sees an edge of.
+  { label: "line on bg (card / input boundary against the page)", a: "line", b: "bg", min: 3.0 },
 ];
 
 let failures = [];
 let checked = 0;
+let modeCount = 0;
 
 for (const themeId of tokens.canonicalThemes) {
   const theme = tokens.themes[themeId];
-  for (const mode of ["dark", "light"]) {
+  // Iterate the modes the palette actually defines. A theme that only ships one mode (Catppuccin's flavours are one
+  // light and three dark) is checked on that mode alone — checking a mode that does not exist would crash on
+  // `undefined`, and skipping the theme entirely would let it ship unchecked.
+  const modes = theme.modes ?? ["dark", "light"];
+  for (const mode of modes) {
+    modeCount += 1;
     const colors = theme[mode];
     for (const check of CHECKS) {
       checked += 1;
@@ -65,7 +82,10 @@ for (const themeId of tokens.canonicalThemes) {
   }
 }
 
-console.log(`Checked ${checked} contrast pairs across ${tokens.canonicalThemes.length} themes × 2 modes.`);
+console.log(
+  `Checked ${checked} contrast pairs across ${tokens.canonicalThemes.length} themes ` +
+  `(${modeCount} theme/mode combinations — single-mode flavours count once).`
+);
 if (failures.length > 0) {
   console.error(`\n${failures.length} contrast failure(s):\n`);
   failures.forEach((f) => console.error(`  FAIL ${f}`));

@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import java.text.NumberFormat
 import net.kdhmedia.mochil.ui.theme.MochilChrome
 import net.kdhmedia.mochil.ui.theme.MochilRadius
 import net.kdhmedia.mochil.ui.theme.MochilSpace
@@ -38,7 +39,7 @@ internal fun ChipRow(items: List<PillItem>, activeId: String?, onSelect: (String
         horizontalArrangement = Arrangement.spacedBy(MochilSpace.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        items.forEach { item -> Chip(item.label, selected = item.id == activeId, onClick = { onSelect(item.id) }) }
+        items.forEach { item -> Chip(item.label, selected = item.id == activeId, onClick = { onSelect(item.id) }, count = item.count) }
     }
 }
 
@@ -47,7 +48,7 @@ internal fun ChipRow(items: List<PillItem>, activeId: String?, onSelect: (String
  * in it. The idle chip is a hairline over the page with muted text; the chosen one is the accent fill with no border.
  */
 @Composable
-internal fun Chip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, role: Role = Role.Tab) {
+internal fun Chip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, role: Role = Role.Tab, count: Int? = null) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(MochilRadius.pill)
     Box(
@@ -62,13 +63,12 @@ internal fun Chip(label: String, selected: Boolean, onClick: () -> Unit, modifie
                 .padding(horizontal = MochilSpace.s12),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            val ink = if (selected) scheme.onPrimary else scheme.onSurfaceVariant
+            Row(horizontalArrangement = Arrangement.spacedBy(MochilSpace.s4), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Faint beside the label, as the web draws it; only once known, so a chip never shows a placeholder zero.
+                if (count != null) Text(NumberFormat.getIntegerInstance().format(count), style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.78f), maxLines = 1)
+            }
         }
     }
 }

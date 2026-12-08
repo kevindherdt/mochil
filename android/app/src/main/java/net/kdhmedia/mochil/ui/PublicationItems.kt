@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.network.NetworkHeaders
@@ -64,6 +65,7 @@ import net.kdhmedia.mochil.catalogue.LibraryState
 import net.kdhmedia.mochil.catalogue.catalogueItemIdentityKey
 import net.kdhmedia.mochil.ui.kit.LucideIcons
 import net.kdhmedia.mochil.ui.theme.LocalReduceMotion
+import net.kdhmedia.mochil.ui.theme.MochilType
 
 @Composable
 internal fun BookDetail(
@@ -117,11 +119,29 @@ private fun DetailValue(label: String, value: String) {
     }
 }
 
+/** The shelf's grid: 136dp to a column, 14 between, 20 at each edge — the numbers a rail copies so a card is one size. */
+internal val MOBILE_GRID_CARD: Dp = 136.dp
+internal val MOBILE_GRID_GAP: Dp = 14.dp
+internal val MOBILE_GRID_PADDING: Dp = 20.dp
+
+/** What a sideways row leaves of the card after the last whole one, so the row reads as continuing (Rail.module.css). */
+private val RAIL_PEEK: Dp = 16.dp
+
+/** How many grid columns fit across [available] — GridCells.Adaptive's own arithmetic, so a rail agrees with the shelf. */
+internal fun gridColumnCount(available: Dp): Int =
+    maxOf(1, ((available + MOBILE_GRID_GAP) / (MOBILE_GRID_CARD + MOBILE_GRID_GAP)).toInt())
+
+/** A rail card's width: the grid's columns less one more gutter and the peek, so the next card's edge shows. */
+internal fun railCardWidth(available: Dp): Dp {
+    val columns = gridColumnCount(available)
+    return (available - MOBILE_GRID_GAP * columns - RAIL_PEEK) / columns
+}
+
 @Composable
 internal fun BookGrid(books: List<BookSummary>, coverUrl: (BookSummary) -> String?, header: String?, state: LibraryState?, onRead: (BookSummary) -> Unit, onCollect: (BookSummary) -> Unit, onMore: () -> Unit, onRetry: () -> Unit, kind: String = "") {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(136.dp), contentPadding = PaddingValues(20.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(22.dp),
+        columns = GridCells.Adaptive(MOBILE_GRID_CARD), contentPadding = PaddingValues(MOBILE_GRID_PADDING),
+        horizontalArrangement = Arrangement.spacedBy(MOBILE_GRID_GAP), verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
         val libraryKind = kind.ifEmpty { state?.selected?.kind.orEmpty() }
         items(books, key = { catalogueItemIdentityKey(it.libraryId, it.id) }) { book -> BookCard(book, libraryKind, coverUrl(book), header, onRead, onCollect) }
@@ -189,10 +209,11 @@ internal fun BookCard(
             else if (bookProgressBarShown(book)) ArtworkProgressScrim({ fraction }, "${(fraction * 100).toInt()}% read", Modifier.align(Alignment.BottomCenter))
         }
         // Title two lines and author one, so every author in a row lands on the same line without a fixed height;
-        // 4 between them, as the web's .textBlock gap, and 8 was the poster-to-block gap above.
+        // 4 between them, as the web's .textBlock gap, and 8 was the poster-to-block gap above. Both styles are the
+        // web's own: reading face for the title, 11.5 for the author (MochilType).
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(book.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(book.authors.joinToString().ifEmpty { " " }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 1, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(book.title, style = MochilType.cardTitle, color = MaterialTheme.colorScheme.onSurface, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(book.authors.joinToString().ifEmpty { " " }, style = MochilType.cardAuthor, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 1, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

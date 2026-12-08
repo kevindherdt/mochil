@@ -107,6 +107,15 @@ class LibraryHeaderTest {
         assertEquals(BookStatusFilter.Unread, chosen)
     }
 
+    private val counts = mapOf(BookStatusFilter.All to 1240, BookStatusFilter.InProgress to 12, BookStatusFilter.Unread to 980)
+
+    @Test fun `a chip shows its size once known and stays bare before that`() {
+        compose.setContent { Host { Header(chips = StatusChips(BookStatusFilter.All, counts) {}) } }
+        compose.onNodeWithText("1,240").assertIsDisplayed()
+        compose.onNodeWithText("12").assertIsDisplayed()
+        compose.onNodeWithText("0").assertDoesNotExist()
+    }
+
     @Test fun `a screen that offers no chips still gets its tools on the same row`() {
         compose.setContent { Host { Header(chips = null) } }
         compose.onNodeWithText("In Progress").assertDoesNotExist()
@@ -171,6 +180,20 @@ class LibraryHeaderTest {
     @Test fun `golden Books in progress Ember light`() {
         compose.setContent { Host(AppPalette.Ember, AppThemeMode.Light) { Header(chips = StatusChips(BookStatusFilter.InProgress) {}) } }
         Goldens.assertMatches(compose.onNodeWithTag("host"), "library-header-books-ember-light")
+    }
+
+    @Test fun `golden Books with counts Tide dark`() {
+        compose.setContent { Host { Header(chips = StatusChips(BookStatusFilter.All, counts) {}) } }
+        Goldens.assertMatches(compose.onNodeWithTag("host"), "library-header-counts-tide-dark")
+    }
+
+    @Test fun `golden Books with counts at the largest font`() {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                Host { Header(chips = StatusChips(BookStatusFilter.All, counts) {}) }
+            }
+        }
+        Goldens.assertMatches(compose.onNodeWithTag("host"), "library-header-counts-tide-dark-font2")
     }
 
     @Test fun `golden a video shelf has pills and tools but no chips`() {

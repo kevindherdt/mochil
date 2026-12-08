@@ -1,28 +1,28 @@
 // features/library/api/books.ts — typed endpoint + zod schema for /api/books, one of the 8 contract-fixtured
 // endpoints. Only the fields the cards actually need are declared — the real response carries more (path,
 // size, modified, etc.) that these screens have no use for yet.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request, requestEnvelope } from "../../../lib/http";
 
 const readingProgressSchema = z.object({
   fraction: z.number(),
   updated_at: z.number(),
-  finished: z.boolean().optional(),
-  status: z.string().optional(),
+  finished: z.optional(z.boolean()),
+  status: z.optional(z.string()),
 });
 
 const bookSchema = z.object({
   id: z.string(),
   title: z.string(),
   authors: z.array(z.string()),
-  series: z.string().optional(),
-  series_index: z.number().optional(),
+  series: z.optional(z.string()),
+  series_index: z.optional(z.number()),
   library_id: z.string(),
   library_kind: z.string(),
   /** Container format ("epub", "cbz", "flac", "mkv"). Music cards print it on the artwork, so it has to be real. */
-  format: z.string().optional(),
+  format: z.optional(z.string()),
   cover_url: z.string(),
-  reading_progress: readingProgressSchema.optional(),
+  reading_progress: z.optional(readingProgressSchema),
 });
 
 export type BookInfo = z.infer<typeof bookSchema>;
@@ -30,12 +30,12 @@ export type BookInfo = z.infer<typeof bookSchema>;
 /** The detail screen's fields on top of the card's — `/api/books/{library}/{id}` (`findBook` needs both: a book
     id alone isn't unique across libraries), just more of the same response. `description` is server-sourced HTML
     (calibre/metadata descriptions commonly are), so the screen must treat it as markup, not plain text. */
-const bookDetailSchema = bookSchema.extend({
-  description: z.string().optional(),
-  publisher: z.string().optional(),
-  published: z.string().optional(),
+const bookDetailSchema = z.extend(bookSchema, {
+  description: z.optional(z.string()),
+  publisher: z.optional(z.string()),
+  published: z.optional(z.string()),
   read_url: z.string(),
-  size: z.number().optional(),
+  size: z.optional(z.number()),
 });
 
 export type BookDetail = z.infer<typeof bookDetailSchema>;

@@ -20,32 +20,33 @@
 //
 // Only *music* libraries can hold playlist entries (`validMusicEntry` rejects anything else with 400), so the
 // screens only offer this for music shelves rather than presenting a menu that always fails.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { HttpError, request, requestEnvelope } from "../../../lib/http";
 import { audioItemSchema } from "./media";
 
-const playlistItemSchema = audioItemSchema.extend({
+const playlistItemSchema = z.extend(audioItemSchema, {
   library_id: z.string(),
-  library_kind: z.string().optional(),
-  stream_url: z.string().optional(),
+  library_kind: z.optional(z.string()),
+  stream_url: z.optional(z.string()),
 });
 
 const playlistSchema = z.object({
   name: z.string(),
-  items: z.array(playlistItemSchema).default([]),
+  items: z._default(z.array(playlistItemSchema), []),
 });
 
 const summarySchema = z.object({
-  version: z.number().optional(),
-  playlists: z
-    .array(
+  version: z.optional(z.number()),
+  playlists: z._default(
+    z.array(
       z.object({
         name: z.string(),
-        item_count: z.number().default(0),
-        artwork_urls: z.array(z.string()).default([]),
+        item_count: z._default(z.number(), 0),
+        artwork_urls: z._default(z.array(z.string()), []),
       }),
-    )
-    .default([]),
+    ),
+    [],
+  ),
 });
 
 /** One entry as the server stores it: which library, which track. Nothing else is accepted. */

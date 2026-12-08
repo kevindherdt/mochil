@@ -26,6 +26,17 @@
   text-decoration: none;
   cursor: pointer;
   min-height: var(--chrome-touch-min);
+  transition: color var(--duration-fast) var(--ease);
+}
+
+.place:hover {
+  color: var(--color-text);
+}
+
+.place:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset-inset);
+  border-radius: var(--radius-8);
 }
 
 /* Active: mint glyph, white label — the same two-tone the mock-up uses. */

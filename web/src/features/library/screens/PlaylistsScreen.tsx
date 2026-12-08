@@ -4,7 +4,7 @@
 // the same primitives a shelf uses and neither owns layout. These screens exist to read the route, hand the player a
 // queue, and navigate — which is what a screen is allowed to do under the layering rule.
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { usePlayer, type NowPlayingTrack } from "../../player/PlayerContext";
+import { usePlayerActions, type NowPlayingTrack } from "../../player/PlayerContext";
 import { Page, Stack } from "../../../ui";
 import { PlaylistDetail, PlaylistsList } from "../PlaylistsView";
 import type { Playlist } from "../api/playlists";
@@ -23,7 +23,7 @@ export function PlaylistsScreen() {
 export function PlaylistScreen() {
   const { name } = useParams({ strict: false }) as { name?: string };
   const navigate = useNavigate();
-  const player = usePlayer();
+  const player = usePlayerActions();
 
   // The playlist is the queue, in its own order: "Play all" then Next walks it. A track with no stream URL cannot be
   // played, and dropping it silently would renumber everything after it — so it is kept out of the queue and the

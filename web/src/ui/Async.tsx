@@ -27,7 +27,7 @@ export interface AsyncProps<T> {
   /** True when `data` is loaded but empty (e.g. `(books) => books.length === 0`). */
   empty?: (data: T) => boolean;
   emptyMessage?: string;
-  emptyAction?: { label: string; onClick: () => void };
+  emptyAction?: { label: string; onClick: () => void } | undefined;
   /** A failed *refetch* keeps the data on screen with a "couldn't refresh" strip; this makes it swap in the full
       error panel instead. Only a screen whose writes depend on the data being current wants that — a stale playlist
       revision, for instance, makes every further edit fail on the server. Everything else should keep the data. */

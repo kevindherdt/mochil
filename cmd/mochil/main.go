@@ -30,12 +30,14 @@ import (
 )
 
 type runtimeConfig struct {
-	modules                map[string]bool
-	narration              appconfig.Narration
-	hermes                 appconfig.Hermes
-	avatar                 appconfig.Avatar
-	listen                 string
-	publicURL              string
+	modules   map[string]bool
+	narration appconfig.Narration
+	hermes    appconfig.Hermes
+	avatar    appconfig.Avatar
+	listen    string
+	publicURL string
+	// theme is the default palette for clients with no pick of their own (config appearance.theme).
+	theme                  string
 	username               string
 	password               string
 	scanEvery              time.Duration
@@ -229,6 +231,7 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 		return runtimeConfig{
 			listen:                 legacy.Listen,
 			publicURL:              legacy.PublicURL,
+			theme:                  appconfig.DefaultTheme,
 			username:               legacy.Username,
 			password:               legacy.Password,
 			scanEvery:              legacyScanEvery,
@@ -352,6 +355,7 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 		avatar:                 cfg.Avatar,
 		listen:                 env("MOCHIL_LISTEN", cfg.Listen),
 		publicURL:              env("MOCHIL_PUBLIC_URL", cfg.PublicURL),
+		theme:                  cfg.Appearance.Theme,
 		username:               username,
 		password:               password,
 		scanEvery:              scanEvery,

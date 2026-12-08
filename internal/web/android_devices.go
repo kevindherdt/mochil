@@ -243,6 +243,8 @@ func (m *multiServer) androidAPI(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.URL.Path == "/api/android/v1/device":
 		m.androidDeviceAPI(w, r)
+	case r.URL.Path == "/api/android/v1/theme":
+		forwardAndroidPath(r, "/api/android/v1/theme", "/api/theme", m.apiTheme, w)
 	case r.URL.Path == "/api/android/v1/app":
 		m.androidAppInfo(w, r)
 	case r.URL.Path == "/api/android/v1/tmdb-portrait":

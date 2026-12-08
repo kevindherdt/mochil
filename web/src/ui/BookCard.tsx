@@ -31,6 +31,10 @@ export interface BookCardProps {
   onClick?: () => void;
 }
 
+/** Card shape not covered by any of the four families: a real anchor-free click target that is still a button, but
+    with no interactive descendants. `div role="button"` lets the bookmark be a genuine child control — the card
+    previously wrapped a <button> inside a <button>, which is invalid HTML: browsers silently unnest it, so the
+    save control sat outside the card in the DOM and the whole grid parsed differently than it was written. */
 export function BookCard({
   title,
   author,
@@ -46,12 +50,25 @@ export function BookCard({
   onClick,
 }: BookCardProps) {
   return (
-    <button type="button" className={styles.card} onClick={onClick}>
+    <div
+      role="button"
+      tabIndex={0}
+      className={styles.card}
+      onClick={onClick}
+      onKeyDown={(event) => {
+        // Only the card itself answers Enter/Space — a key pressed inside the bookmark must not also open the book.
+        if (event.target !== event.currentTarget) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onClick?.();
+        }
+      }}
+    >
       <CoverImage
         src={coverUrl}
         alt=""
         ratio="2x3"
-        radius="8"
+        radius="12"
         kindIcon={kindIcon}
         progress={finished ? undefined : progress}
         finished={finished}
@@ -59,17 +76,17 @@ export function BookCard({
         topRight={
           <>
             {seriesIndex !== undefined && <span className={coverStyles.badge}>Vol. {seriesIndex}</span>}
-            {hasAudio && <Headphones size={13} color="#fff" />}
+            {hasAudio && <Headphones size={13} color="var(--color-text)" />}
             {onToggleSave && (
               <button
                 type="button"
+                className={styles.save}
                 onClick={(event) => {
                   event.stopPropagation();
                   onToggleSave();
                 }}
                 aria-label={saved ? "Remove bookmark" : "Save"}
                 aria-pressed={saved}
-                style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: "#fff", display: "flex" }}
               >
                 <Bookmark size={15} fill={saved ? "currentColor" : "none"} />
               </button>
@@ -81,6 +98,6 @@ export function BookCard({
         <p className={styles.title}>{title}</p>
         <p className={styles.author}>{author}</p>
       </div>
-    </button>
+    </div>
   );
 }

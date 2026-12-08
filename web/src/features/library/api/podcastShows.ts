@@ -10,16 +10,16 @@
 // (summarizePodcastFeeds, internal/web/podcast_summary.go) is the subscription list itself, every feed with its own
 // episode count and artwork, which is the actual shelf. Episodes for one show then come from
 // `/api/audio?library=podcasts&feed=<id>`, which the server already filters (apiAudio's `feed` parameter).
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request } from "../../../lib/http";
 
 const feedSchema = z.looseObject({
   id: z.string(),
   title: z.string(),
-  description: z.string().optional(),
-  artwork_url: z.string().optional(),
-  episode_count: z.number().optional(),
-  updated: z.string().optional(),
+  description: z.optional(z.string()),
+  artwork_url: z.optional(z.string()),
+  episode_count: z.optional(z.number()),
+  updated: z.optional(z.string()),
 });
 
 export interface PodcastShow {

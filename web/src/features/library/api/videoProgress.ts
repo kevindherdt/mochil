@@ -4,16 +4,16 @@
 // module exists for the write side and for re-reading after a save, and it sends `expected_media_revision` so the
 // server can refuse a position that belongs to a different version of the file (a replaced episode would otherwise
 // resume at a stranger's timestamp).
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request } from "../../../lib/http";
 
 const progressSchema = z.object({
-  library_id: z.string().optional(),
-  item_id: z.string().optional(),
+  library_id: z.optional(z.string()),
+  item_id: z.optional(z.string()),
   position_seconds: z.number(),
   duration_seconds: z.number(),
-  updated_at: z.number().optional(),
-  revision: z.number().optional(),
+  updated_at: z.optional(z.number()),
+  revision: z.optional(z.number()),
 });
 
 export type VideoProgress = z.infer<typeof progressSchema>;

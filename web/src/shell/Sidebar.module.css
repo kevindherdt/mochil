@@ -1,9 +1,58 @@
-/* Sidebar — the desktop nav's five places, vertical (plan §4.1 chrome.sidebarWidth). Tokens only (L3). */
+/* Sidebar — the desktop nav's places and shelves, vertical (plan §4.1 chrome.sidebarWidth). Tokens only (L3).
+
+   The nav fills the fixed column so the shelf group can take the leftover height and scroll inside it: the places
+   are a fixed six rows and must never move, the shelves grow with the server's library list. */
 .sidebar {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-16) var(--space-8);
+  height: 100%;
+  box-sizing: border-box;
+}
+
+/* Brand block, per the plan's sidebar spec. The app ships a wordmark in the phone header ("🐴 Mochil") but the
+   desktop column opened on bare nav items, which is why the left rail read as a floating menu rather than as a
+   masthead. Kept to the nav's own type scale so it reads as a header, not a hero. */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-8);
+  color: var(--color-text);
+  font-size: var(--font-size-16);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+.brand:hover {
+  background: var(--color-raised);
+}
+
+.brand:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset-inset);
+}
+
+.brandMark {
+  font-size: var(--font-size-16);
+  line-height: 1;
+}
+
+.brandName {
+  color: var(--color-text);
+}
+
+/* Hairline between the masthead and the places, as specified. A hairline, not a heavy rule — it separates without
+   adding a second visual weight to a column that is deliberately quiet. */
+.divider {
+  height: var(--chrome-hairline);
+  margin: var(--space-8) var(--space-12);
+  background: var(--color-line);
+  flex: none;
 }
 
 .place {
@@ -20,9 +69,102 @@
   text-decoration: none;
   cursor: pointer;
   min-height: var(--chrome-touch-min);
+
+  /* Nav items had no hover state at all — only `.active` was styled, so on desktop the entire left column felt
+     inert until you actually clicked something. Muted text brightening to full text on hover is the smallest
+     possible signal and the one every desktop nav uses. */
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
 }
 
+.place:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.place:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset-inset);
+}
+
+/* Active place: mint text on a raised fill, plus a 2px accent bar inset on the left edge. The bar is what makes
+   the current place legible at a glance from anywhere on a 1244px-wide content area — colour alone was reading as
+   "hovered" rather than "you are here". */
 .place.active {
   color: var(--color-accent);
   background: var(--color-raised);
+  position: relative;
+}
+
+.place.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: var(--chrome-ring);
+  height: var(--space-16);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+}
+
+/* A shelf row is a *sub*-selection: you are in the Library (a place) and on the Books shelf (an item inside it). Giving
+   both rows the same accent bar made the column read as two current pages at once, so the shelf inherits the place
+   geometry but drops the bar — accent text and a raised fill are enough when the row sits under a "Shelves" heading
+   that already says what it is. */
+.shelf.active {
+  color: var(--color-accent);
+  background: var(--color-raised);
+}
+
+.shelf.active::before {
+  content: none;
+}
+
+/* The label takes the slack so the count can sit hard right on every row, however long the shelf's name is. Without
+   `min-width: 0` a flex child refuses to shrink below its text and a long name pushes the count off the edge. */
+.placeLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The count: the shelf's own size, stated once, in the column where shelves are chosen. Dimmer than the name and
+   tabular so the digits stack vertically down the group instead of ragging — this is a reference number you scan,
+   not a figure you read. It never lights up with the active row: the accent belongs to "you are here". */
+.count {
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--font-size-11);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+/* Section heading for the shelf group. Same treatment the Menu panel uses for its section labels, one step quieter
+   than a place so the group reads as a list of places rather than as a seventh place. */
+.groupLabel {
+  margin: var(--space-4) 0 0;
+  padding: 0 var(--space-12);
+  color: var(--color-muted);
+  font-size: var(--font-size-10);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* The only scrolling region in the column. `min-height: 0` is what actually lets it shrink inside a flex parent —
+   without it the group grows to its content and pushes the last shelf under the window's bottom edge. */
+.shelves {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  /* Room for the scrollbar so a scrolling group does not shift its rows 8px left relative to the places above. */
+  scrollbar-gutter: stable;
 }

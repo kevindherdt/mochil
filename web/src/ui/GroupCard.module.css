@@ -11,11 +11,47 @@
   text-align: left;
   background: var(--color-surface);
   border: 1px solid var(--color-line);
+
+  /* Resting elevation. Cards used to be completely flat until hovered, which is why light mode — where the card
+     fill is only ~5% off the page — read as a printout. --elev-a is 0.55 in light, 1 in dark and 0 on e-ink, so
+     this one line gives light mode its missing depth and costs the e-ink palette nothing. */
+  box-shadow: var(--shadow-1);
   border-radius: var(--radius-12);
   padding: var(--space-8);
   font-family: inherit;
   color: inherit;
   cursor: pointer;
+
+  /* Interaction language is identical across all four card families — see BookCard.module.css for the rationale.
+     A shelf that mixes books, music and series must behave the same way under the cursor, or the grid reads as
+     several different widgets stacked together. */
+  transition:
+    transform var(--duration-fast) var(--ease),
+    background-color var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease),
+    box-shadow var(--duration-fast) var(--ease);
+}
+
+.card:hover {
+  background: var(--color-surface-lift);
+  border-color: var(--color-line-strong);
+  box-shadow: var(--shadow-2);
+  transform: translateY(-2px);
+}
+
+.card:active {
+  /* Press snaps back with no easing — a press should feel like contact, not like a spring. */
+  transform: translateY(0);
+  transition: none;
+}
+
+.card:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset);
+}
+
+.card:hover img {
+  transform: scale(1.04);
 }
 
 /* The pile: two thin "sheets" peeking out behind the cover's top edge, drawn in the raised surface colour so they

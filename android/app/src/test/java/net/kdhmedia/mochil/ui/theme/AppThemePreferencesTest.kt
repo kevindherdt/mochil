@@ -15,8 +15,15 @@ class AppThemePreferencesTest {
         AppThemePreferences(context).load()
     }
 
-    @Test fun thereAreFivePalettes() =
-        assertEquals(listOf("Ember", "Tide", "MagentaCream", "EInk"), AppPalette.entries.map { it.name })
+    @Test fun everyCanonicalPaletteIsOfferedInTokenOrder() =
+        assertEquals(listOf("mochil", "kiln", "magenta-cream", "dusk", "mocha", "latte", "eink"), AppPalette.entries.map { it.id })
+
+    @Test fun aFreshInstallStartsOnTheReferenceTheme() {
+        // The web and the server both default to Dusk (tokens.json meta.reference_theme); a phone that started on
+        // Ember while the browser showed Dusk was the parity gap this closes.
+        assertEquals("dusk", stored(null).palette.id)
+        assertEquals(AppPalette.Dusk, stored(null).palette)
+    }
 
     @Test fun aSavedNocturneBecomesTideAndKeepsTheOtherSettings() {
         val loaded = stored("Nocturne")
@@ -29,13 +36,36 @@ class AppThemePreferencesTest {
         assertEquals(AppPalette.EInk, stored("Paper").palette)
         assertEquals(AppPalette.EInk, stored("EInk").palette)
         assertEquals(AppPalette.MagentaCream, stored("MagentaCream").palette)
-        assertEquals(AppPalette.Ember, stored(null).palette)
-        assertEquals(AppPalette.Ember, stored("Garbage").palette)
+        assertEquals(AppPalette.Dusk, stored("Garbage").palette)
     }
 
     @Test fun namesSavedBeforeTheRenameStillResolve() {
         // Espresso and Kiln were the enum names before the two families were reworked.
         assertEquals(AppPalette.Ember, stored("Espresso").palette)
         assertEquals(AppPalette.Tide, stored("Kiln").palette)
+    }
+
+    @Test fun theWebIdsAreTheIdsTheAppStoresAndLoads() {
+        for (palette in AppPalette.entries) {
+            assertEquals(palette, stored(palette.id).palette)
+            assertEquals(palette, stored(palette.name).palette)
+        }
+    }
+
+    @Test fun theNewPalettesResolveWithoutAnyKotlinName() {
+        // Nothing maps "dusk", "mocha" or "latte" by hand: they come from the generated table, and the web's retired
+        // catppuccin names come from the same legacy map the browser uses.
+        assertEquals(AppPalette.Dusk, stored("dusk").palette)
+        assertEquals(AppPalette.Mocha, stored("mocha").palette)
+        assertEquals(AppPalette.Latte, stored("latte").palette)
+        assertEquals(AppPalette.Mocha, stored("catppuccin-mocha").palette)
+        assertEquals(AppPalette.Latte, stored("catppuccin-latte").palette)
+    }
+
+    @Test fun aSingleModePaletteIsDescribedAsSuch() {
+        assertEquals(false, AppPalette.Mocha.definesLight)
+        assertEquals(true, AppPalette.Mocha.definesDark)
+        assertEquals(true, AppPalette.Latte.definesLight)
+        assertEquals(false, AppPalette.Latte.definesDark)
     }
 }

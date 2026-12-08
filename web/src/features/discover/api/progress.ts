@@ -10,27 +10,28 @@
 // Music is excluded from Continue listening on purpose: this server's music progress is *listening history*
 // (the endpoint takes a `music_library` parameter and treats it as exactly that), not "half-heard album" — a rail of
 // the last thirty songs you played would be history, not continuation.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request } from "../../../lib/http";
 
 const audioProgressSchema = z.looseObject({
   id: z.string(),
   library_id: z.string(),
-  library_kind: z.string().optional(),
+  library_kind: z.optional(z.string()),
   title: z.string(),
-  artist: z.string().optional(),
-  album: z.string().optional(),
-  artwork_url: z.string().optional(),
-  stream_url: z.string().optional(),
-  duration_seconds: z.number().optional(),
-  progress: z
-    .looseObject({
-      position_seconds: z.number().optional(),
-      duration_seconds: z.number().optional(),
-      finished: z.boolean().optional(),
-    })
-    .nullable()
-    .optional(),
+  artist: z.optional(z.string()),
+  album: z.optional(z.string()),
+  artwork_url: z.optional(z.string()),
+  stream_url: z.optional(z.string()),
+  duration_seconds: z.optional(z.number()),
+  progress: z.optional(
+    z.nullable(
+      z.looseObject({
+        position_seconds: z.optional(z.number()),
+        duration_seconds: z.optional(z.number()),
+        finished: z.optional(z.boolean()),
+      }),
+    ),
+  ),
 });
 
 export interface ContinueAudio {
@@ -43,6 +44,9 @@ export interface ContinueAudio {
   coverUrl: string;
   streamUrl: string | undefined;
   fraction: number;
+  /** Where to resume, and the length it is measured against — both seconds, both 0 when unknown. */
+  positionSeconds: number;
+  durationSeconds: number;
 }
 
 export async function fetchContinueListening(limit = 12): Promise<ContinueAudio[]> {
@@ -65,6 +69,8 @@ export async function fetchContinueListening(limit = 12): Promise<ContinueAudio[
         // The progress store already dropped finished items; a zero duration (an un-probed file) shows no bar
         // rather than a full one, which is why this can be 0.
         fraction: duration > 0 ? Math.min(1, position / duration) : 0,
+        positionSeconds: position,
+        durationSeconds: duration,
       };
     });
 }
@@ -72,19 +78,20 @@ export async function fetchContinueListening(limit = 12): Promise<ContinueAudio[
 const videoProgressSchema = z.looseObject({
   id: z.string(),
   library_id: z.string(),
-  library_kind: z.string().optional(),
+  library_kind: z.optional(z.string()),
   title: z.string(),
-  year: z.number().optional(),
-  show: z.string().optional(),
-  season: z.number().optional(),
-  episode: z.number().optional(),
-  artwork_url: z.string().optional(),
-  backdrop_url: z.string().optional(),
-  metadata_override: z
-    .looseObject({ title: z.string().optional(), artwork_url: z.string().optional() })
-    .nullable()
-    .optional(),
-  progress: z.looseObject({ position_seconds: z.number().optional(), duration_seconds: z.number().optional() }).nullable().optional(),
+  year: z.optional(z.number()),
+  show: z.optional(z.string()),
+  season: z.optional(z.number()),
+  episode: z.optional(z.number()),
+  artwork_url: z.optional(z.string()),
+  backdrop_url: z.optional(z.string()),
+  metadata_override: z.optional(
+    z.nullable(z.looseObject({ title: z.optional(z.string()), artwork_url: z.optional(z.string()) })),
+  ),
+  progress: z.optional(
+    z.nullable(z.looseObject({ position_seconds: z.optional(z.number()), duration_seconds: z.optional(z.number()) })),
+  ),
 });
 
 export interface ContinueVideo {

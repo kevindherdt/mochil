@@ -74,6 +74,9 @@ type sessionAuth struct {
 	// the first-run page makes it. Both nil on an install that was given credentials.
 	setup              func() bool
 	createFirstAccount func(username, password string) error
+	// themes answers the (palette, mode) the sign-in and first-run pages should wear. Nil until a
+	// handler sets it, and a nil source is fine: the pages then fall back to the compiled default.
+	themes func() (palette, mode string)
 }
 
 // SessionContinuity owns browser sessions across live handler replacements.
@@ -87,9 +90,20 @@ type SessionContinuity struct {
 	password           string
 	auth               *sessionAuth
 	storePath          string
+	themes             func() (palette, mode string)
 }
 
 func NewSessionContinuity() *SessionContinuity { return &SessionContinuity{} }
+
+// SetThemeSource lets the sign-in and first-run pages wear the site's current palette. They are
+// rendered before anyone is signed in, so they cannot read a stored per-account choice; this is
+// the server's own answer, and it has to be asked at render time rather than captured, because a
+// live settings change replaces the handler without restarting the process.
+func (s *SessionContinuity) SetThemeSource(source func() (palette, mode string)) {
+	s.mu.Lock()
+	s.themes = source
+	s.mu.Unlock()
+}
 
 // SetStorePath makes "Remember me" sessions survive restarts, kept in a private file at path.
 func (s *SessionContinuity) SetStorePath(path string) {
@@ -136,6 +150,9 @@ func (s *SessionContinuity) wrap(username, password string, authenticate func(st
 		} else {
 			s.auth = newSessionAuthWith(username, password, authenticate, resolveIdentity)
 		}
+	}
+	if s.auth.themes == nil {
+		s.auth.themes = s.themes
 	}
 	if s.auth.store == nil && s.storePath != "" {
 		s.auth.store = newSessionStore(s.storePath, s.username, s.password)
@@ -259,7 +276,8 @@ func (a *sessionAuth) loginPage(w http.ResponseWriter, r *http.Request, status i
 		return
 	}
 	w.WriteHeader(status)
-	_ = loginPageTemplate.Execute(w, map[string]string{"Next": safeNext(r.URL.Query().Get("next")), "Message": message, "CSRF": csrf})
+	palette, mode := a.pageTheme()
+	_ = loginPageTemplate.Execute(w, map[string]string{"Next": safeNext(r.URL.Query().Get("next")), "Message": message, "CSRF": csrf, "Palette": palette, "Mode": mode})
 }
 
 func (a *sessionAuth) login(w http.ResponseWriter, r *http.Request) {

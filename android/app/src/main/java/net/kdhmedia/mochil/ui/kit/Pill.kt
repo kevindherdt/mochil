@@ -45,7 +45,7 @@ import net.kdhmedia.mochil.ui.theme.MochilRadius
 import net.kdhmedia.mochil.ui.theme.MochilSpace
 
 /** One choice in a [PillRow] or [ChipRow]; the glyph is the library's or the filter's own, and optional. */
-internal data class PillItem(val id: String, val label: String, val icon: ImageVector? = null)
+internal data class PillItem(val id: String, val label: String, val icon: ImageVector? = null, val count: Int? = null)
 
 /**
  * The web's PillRow (web/src/ui/PillRow.module.css): a row of single-choice pills that scrolls sideways when it does

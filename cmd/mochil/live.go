@@ -166,6 +166,7 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 	}
 	handler, err := web.NewMulti(web.MultiConfig{
 		PublicURL:                runtime.publicURL,
+		DefaultTheme:             runtime.theme,
 		PublicURLFromEnvironment: env("MOCHIL_PUBLIC_URL", "") != "",
 		// MOCHIL_ALLOW_OPEN=1 serves the library with no sign-in, for installs that are deliberately
 		// behind their own proxy. Without it a fresh install asks for its first account.

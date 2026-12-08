@@ -63,23 +63,22 @@ func (m *multiServer) serveNextFile(w http.ResponseWriter, r *http.Request, name
 	if asset.contentType != "" {
 		w.Header().Set("Content-Type", asset.contentType)
 	}
+	if name == "static/next/index.html" {
+		// index.html is the one file here whose bytes depend on who is asking: it has to arrive already wearing the
+		// palette, because the stylesheet defines no colours outside a [data-palette] block and a document that
+		// paints without one has no background or text colour at all. So it is rendered per request (there are six
+		// palettes, not per-user content) and never revalidated — the same document can answer two visitors with
+		// different themes, which an ETag shared between them would get wrong.
+		m.writeNextShell(w, r, asset.data)
+		return
+	}
 	w.Header().Set("ETag", asset.etag)
 	// Revalidating must cost a 304, not a second body: this answered 200 with the whole file every time.
 	if r.Header.Get("If-None-Match") == asset.etag {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	if name == "static/next/index.html" {
-		// The app carries one inline script — the fragment-to-path rewrite that keeps an old "#/library"
-		// bookmark working — so index.html goes through the same policy builder as every other page the server
-		// answers, with its hash computed from the bytes actually served. Without this the SPA was the only page
-		// in the app with no policy at all, which is backwards: it is the page every session loads.
-		//
-		// Assets under assets/ are JS, CSS and fonts, never a document, so they carry no policy. index.html is
-		// the only file here whose name never changes, so it also must never be cached.
-		w.Header().Set("Content-Security-Policy", documentPolicy(inlineScriptHashes(string(asset.data)), policyOptions{}))
-		w.Header().Set("Cache-Control", "no-store")
-	} else if strings.HasPrefix(name, "static/next/assets/") {
+	if strings.HasPrefix(name, "static/next/assets/") {
 		// Files under assets/ are named by Vite with a content hash; the name changes when the content
 		// does, so it is safe to cache forever. Anything else in static/next (favicon.svg, icons.svg)
 		// keeps its name across deploys, so a year would freeze an old icon on every device.
@@ -88,6 +87,19 @@ func (m *multiServer) serveNextFile(w http.ResponseWriter, r *http.Request, name
 		w.Header().Set("Cache-Control", "no-cache")
 	}
 	_, _ = w.Write(asset.data)
+}
+
+// writeNextShell answers the app shell with the palette written into <html> and the status-bar colour set to match.
+//
+// The policy is built from the bytes actually served: the app carries two inline scripts (the legacy-hash redirect and
+// the pre-paint palette picker), and a hash that does not match its script silently blocks it, which would leave the
+// app painting in the served palette right up until React replaced it.
+func (m *multiServer) writeNextShell(w http.ResponseWriter, r *http.Request, shell []byte) {
+	palette, mode := m.themeAttributes()
+	document := themedShell(string(shell), palette, mode)
+	w.Header().Set("Content-Security-Policy", documentPolicy(inlineScriptHashes(document), policyOptions{}))
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write([]byte(document))
 }
 
 func fileExistsInFS(f fs.FS, name string) bool {

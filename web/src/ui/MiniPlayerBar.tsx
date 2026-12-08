@@ -12,6 +12,7 @@
 import { useRef } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { Pause, Play, SkipBack, SkipForward, Volume2, X } from "lucide-react";
+import { SeekSlider } from "./SeekSlider";
 import styles from "./MiniPlayerBar.module.css";
 
 const SWIPE_UP_THRESHOLD = 32;
@@ -127,16 +128,12 @@ export function MiniPlayerBar({
 
           <div className={styles.timeline}>
             <span className={styles.time}>{clock(position)}</span>
-            <input
-              type="range"
+            <SeekSlider
               className={styles.slider}
-              aria-label="Position in the track"
-              min={0}
-              max={duration > 0 ? Math.floor(duration) : 0}
-              step={1}
-              value={Math.min(Math.floor(position), duration > 0 ? Math.floor(duration) : 0)}
-              onChange={(event) => onSeek?.(Number(event.target.value))}
-              disabled={duration <= 0}
+              label="Position in the track"
+              position={position}
+              duration={onSeek === undefined ? 0 : duration}
+              onSeek={(seconds) => onSeek?.(seconds)}
             />
             <span className={styles.time}>{clock(duration)}</span>
           </div>
@@ -146,7 +143,7 @@ export function MiniPlayerBar({
           <Volume2 size={16} className={styles.volumeIcon} aria-hidden="true" />
           <input
             type="range"
-            className={`${styles.slider} ${styles.volume}`}
+            className={styles.volume}
             aria-label="Volume"
             min={0}
             max={100}

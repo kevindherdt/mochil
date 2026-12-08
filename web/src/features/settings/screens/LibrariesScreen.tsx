@@ -16,7 +16,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Async, Button, Card, Heading, Inline, Page, PillRow, Stack, Switch, Text, TextField } from "../../../ui";
-import { ChevronLeft, Folder, FolderOpen } from "lucide-react";
+import { ChevronLeft, Folder, FolderOpen, Pencil } from "lucide-react";
 import { useSession } from "../../auth/useSession";
 import { useEditorEnabled } from "../../../lib/useModules";
 import { useLibraries } from "../../library/useLibraries";
@@ -309,6 +309,8 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
                     ) : (
                       <Button
                         variant="secondary"
+                        aria-label={`Edit ${entry.name}`}
+                        title="Edit library"
                         onClick={() => {
                           setEditing(entry.id);
                           setEditName(entry.name);
@@ -316,7 +318,7 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
                           setEditOptions(readLibraryOptions(entry));
                         }}
                       >
-                        Edit
+                        <Pencil size={16} aria-hidden="true" />
                       </Button>
                     )}
                     <Button variant="secondary" onClick={() => mutations.scan(entry.id)}>
@@ -356,7 +358,7 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
       ) : (
         <Card>
           <Stack gap={12}>
-            <Heading level={2} size="16">Add a library</Heading>
+            <Heading level={2}>Add a library</Heading>
 
             {chosenPath === undefined ? (
               <FolderBrowser

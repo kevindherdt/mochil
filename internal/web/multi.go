@@ -65,9 +65,13 @@ type MultiConfig struct {
 	// AllowOpen serves the library without a sign-in. It exists for installs that sit behind their
 	// own proxy or on a machine only the owner reaches; a fresh install that leaves it off asks for
 	// its first account instead of publishing itself to whoever finds the port.
-	AllowOpen  bool
-	Sessions   *SessionContinuity
-	ConfigJSON func() ([]byte, error)
+	AllowOpen bool
+	// DefaultTheme is the palette a client that has never chosen one gets. Written into the served HTML as
+	// data-palette by the server — the generated stylesheet has no colour variables at :root, so a page that
+	// ships without the attribute renders colourless until React hydrates. Empty means appconfig.DefaultTheme.
+	DefaultTheme string
+	Sessions     *SessionContinuity
+	ConfigJSON   func() ([]byte, error)
 	// Modules is the effective on/off state of each optional module. Nil means
 	// every module is on, which keeps single-library and test setups unchanged.
 	Modules                map[string]bool
@@ -263,6 +267,10 @@ type multiServer struct {
 	// Which fields a Hardcover match may write, per library: the choice belongs to the library, not to the
 	// browser that happened to make it.
 	matchFields *matchFieldsStore
+	// The palette every page wears. It has to outlive the browser's own storage: that is per origin and per device,
+	// so without this a reader who picks Dusk on their phone meets the shipped theme on their desktop. Opened in
+	// openStores; nil only before that runs, and effective() answers the configured default then.
+	themes *themeStore
 }
 
 type managedHandler struct {
@@ -402,6 +410,10 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 		m.dropSessions = sessions.revokeAccount
 		m.forgetBasicAuth = sessions.forgetCredentials
 		sessions.setSetup(m.needsFirstAccount, m.createFirstRunAccount)
+		// The sign-in and first-run pages are drawn before any identity exists, so the server has to
+		// tell them which palette to wear: without this they fall back to the compiled default and a
+		// reader who chose something else is greeted in the wrong colours.
+		sessions.SetThemeSource(m.themeAttributes)
 		handler = sessions.wrap(cfg.Username, cfg.Password, m.authenticateAccount, m.resolveAccountIdentity, handler, func(r *http.Request) bool {
 			return r.URL.Path == "/healthz" || r.URL.Path == "/about" || r.URL.Path == "/api/version" || r.URL.Path == "/sw.js" || r.URL.Path == "/manifest.webmanifest" || strings.HasPrefix(r.URL.Path, "/assets/") || strings.HasPrefix(r.URL.Path, "/next/") || (m.kosync != nil && isKoSyncPath(r.URL.Path)) || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/") || (strings.HasPrefix(r.URL.Path, "/api/android/v1/") && r.URL.Path != "/api/android/v1/login") || isJellyfinPath(r.URL.Path)
 		})

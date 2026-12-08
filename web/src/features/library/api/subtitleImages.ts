@@ -5,7 +5,7 @@
 // and this fetches that manifest. The first call for an uncached track answers 202 while the extraction runs, so the
 // query keeps asking until it is ready — a two-hour film takes about a minute, and there is nothing to show until it
 // finishes.
-import { z } from "zod";
+import * as z from "zod/mini";
 
 const cueSchema = z.looseObject({
   start: z.number(),

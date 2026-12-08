@@ -73,6 +73,13 @@
   width: var(--chrome-sidebar-width);
   background: var(--color-surface);
   border-right: 1px solid var(--color-line);
+
+  /* A hairline is enough to divide, but not enough to make the column read as chrome sitting *in front of* the
+     content. The inset shadow is the cheapest honest way to give the rail a little depth against a 1440px dark
+     ground where a 1px #1e4f50 rule was the only thing separating 196px of chrome from 1244px of content. Not a
+     gradient on the surface (the plan forbids that) — just the seam. */
+  box-shadow: var(--shadow-1);
+  z-index: 1;
 }
 
 /* .desktopMain used to carry its own `overflow-y: auto` with no `display:flex`, so the mini player (a sibling of

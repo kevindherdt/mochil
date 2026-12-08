@@ -36,6 +36,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.text.style.TextAlign
+import net.kdhmedia.mochil.ui.kit.MochilCard
+import net.kdhmedia.mochil.ui.theme.MochilChrome
+import net.kdhmedia.mochil.ui.theme.MochilSpace
 import androidx.compose.ui.unit.dp
 import net.kdhmedia.mochil.R
 import net.kdhmedia.mochil.auth.LoginState
@@ -61,7 +66,7 @@ fun LoginScreen(
                 .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 28.dp),
+                .padding(horizontal = MochilSpace.s24, vertical = MochilSpace.s24),
             verticalArrangement = Arrangement.Center,
         ) {
             onBack?.let { back ->
@@ -73,48 +78,75 @@ fun LoginScreen(
                 painter = painterResource(R.drawable.mochil_mark_monochrome),
                 contentDescription = "Mochil",
                 colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.size(64.dp),
+                modifier = Modifier.size(MochilSpace.s48).align(Alignment.CenterHorizontally),
             )
-            Spacer(Modifier.height(18.dp))
-            Text("Connect a Mochil server", style = MaterialTheme.typography.headlineLarge)
+            Spacer(Modifier.height(MochilSpace.s16))
             Text(
-                "Add its libraries to this device. Local media remains available if the server is offline or disconnected.",
+                "Connect a Mochil server",
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+            Text(
+                "Add its libraries to this device. Local media stays available if the server is offline.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(top = 8.dp, bottom = 28.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = MochilSpace.s8, bottom = MochilSpace.s24),
             )
-            OutlinedTextField(
-                value = state.serverUrl,
-                onValueChange = onServerChange,
-                label = { Text("Server address") },
-                placeholder = { Text("http://mochil.local:8099") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
-                singleLine = true,
-                enabled = !state.loading,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = state.username,
-                onValueChange = onUsernameChange,
-                label = { Text("Username") },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                singleLine = true,
-                enabled = !state.loading,
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            )
-            OutlinedTextField(
-                value = state.password,
-                onValueChange = onPasswordChange,
-                label = { Text("Password") },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-				keyboardActions = KeyboardActions(onDone = { onLogin() }),
-                singleLine = true,
-                enabled = !state.loading,
-                isError = state.error != null,
-                supportingText = state.error?.let { message -> { Text(message) } },
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            )
+            MochilCard(contentPadding = PaddingValues(MochilSpace.s16)) {
+                OutlinedTextField(
+                    value = state.serverUrl,
+                    onValueChange = onServerChange,
+                    label = { Text("Server address") },
+                    placeholder = { Text("http://mochil.local:8099") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+                    singleLine = true,
+                    enabled = !state.loading,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = state.username,
+                    onValueChange = onUsernameChange,
+                    label = { Text("Username") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    singleLine = true,
+                    enabled = !state.loading,
+                    modifier = Modifier.fillMaxWidth().padding(top = MochilSpace.s12),
+                )
+                OutlinedTextField(
+                    value = state.password,
+                    onValueChange = onPasswordChange,
+                    label = { Text("Password") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onLogin() }),
+                    singleLine = true,
+                    enabled = !state.loading,
+                    isError = state.error != null,
+                    supportingText = state.error?.let { message -> { Text(message) } },
+                    modifier = Modifier.fillMaxWidth().padding(top = MochilSpace.s12),
+                )
+                Button(
+                    onClick = onLogin,
+                    enabled = !state.loading,
+                    modifier = Modifier.fillMaxWidth().padding(top = MochilSpace.s16).height(MochilChrome.touchMin),
+                ) {
+                    if (state.loading) {
+                        if (LocalReduceMotion.current) CircularProgressIndicator(
+                            progress = { 1f },
+                            modifier = Modifier.height(MochilChrome.iconRow),
+                            strokeWidth = MochilChrome.ring,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        ) else CircularProgressIndicator(
+                            modifier = Modifier.height(MochilChrome.iconRow),
+                            strokeWidth = MochilChrome.ring,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    } else {
+                        Text("Sign in")
+                    }
+                }
+            }
             crashReport?.let { report ->
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant,
@@ -144,31 +176,11 @@ fun LoginScreen(
                     }
                 }
             }
-            Button(
-                onClick = onLogin,
-                enabled = !state.loading,
-				modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(52.dp),
-            ) {
-                if (state.loading) {
-                    if (LocalReduceMotion.current) CircularProgressIndicator(
-                        progress = { 1f },
-                        modifier = Modifier.height(20.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    ) else CircularProgressIndicator(
-                        modifier = Modifier.height(20.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                } else {
-                    Text("Sign in")
-                }
-            }
             Text(
                 "Your password is used only to create this device connection and is not saved.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 16.dp).align(Alignment.Start),
+                modifier = Modifier.padding(top = MochilSpace.s16).align(Alignment.Start),
             )
         }
     }

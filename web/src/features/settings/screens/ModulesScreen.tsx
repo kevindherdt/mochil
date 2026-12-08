@@ -65,7 +65,7 @@ export function ModulesScreen() {
                 <Inline gap={12} align="center">
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <Stack gap={4}>
-                      <Heading level={2} size="16">
+                      <Heading level={2}>
                         {module.name}
                         <Text as="span" size="11" muted>{enabled ? " · Running" : " · Off"}</Text>
                       </Heading>

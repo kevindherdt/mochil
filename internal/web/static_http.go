@@ -23,7 +23,7 @@ type staticAsset struct {
 var staticAssetCache sync.Map
 
 // legacyRedirect retires the old shell's last addresses. The three pages it served — the spreadsheet editor, managed
-// import and the old chat — are all ported now (`/editor`, `/import`, `/lyana`), so every path under /legacy goes to
+// import and the old chat — are all ported now (`/editor`, `/import`, `/ai`), so every path under /legacy goes to
 // the app instead of to a page that no longer exists. Old bookmarks and the retired editor's own links still point
 // here; landing on the working screen beats a 404.
 func (m *multiServer) legacyRedirect(w http.ResponseWriter, r *http.Request) {
@@ -31,7 +31,7 @@ func (m *multiServer) legacyRedirect(w http.ResponseWriter, r *http.Request) {
 		"/legacy/editor":        "/editor",
 		"/legacy/editor/import": "/import",
 		"/legacy/import":        "/import",
-		"/legacy/hermes":        "/lyana",
+		"/legacy/hermes":        "/ai",
 	}[path.Clean(r.URL.Path)]
 	if target == "" {
 		target = "/"
@@ -41,17 +41,24 @@ func (m *multiServer) legacyRedirect(w http.ResponseWriter, r *http.Request) {
 
 // notFoundPage answers a request for a path no route recognizes with the app's
 // own branded 404 page (logo, message, link home) instead of the bare Go
-// default "404 page not found" text.
+// default "404 page not found" text. It wears the household theme rather than a
+// hardcoded palette: a reader on Latte who mistypes a URL should not be thrown
+// into a dark page that belongs to a different theme.
 func (m *multiServer) notFoundPage(w http.ResponseWriter, r *http.Request) {
 	b, err := staticFiles.ReadFile("static/404.html")
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
+	page := string(b)
+	if m.themes != nil {
+		palette, mode := m.themeAttributes()
+		page = themedShell(page, palette, mode)
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(http.StatusNotFound)
-	_, _ = w.Write(b)
+	_, _ = w.Write([]byte(page))
 }
 
 // assets serves /assets/… for two builds now that the new app lives at the root: its own content-hashed files are

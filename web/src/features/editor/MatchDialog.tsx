@@ -85,7 +85,7 @@ export function MatchDialog({
         >
         <Stack gap={12}>
           <Stack gap={4}>
-            <Heading size="16">Matches for {book.title}</Heading>
+            <Heading>Matches for {book.title}</Heading>
             <Text size="11" muted>
               {book.series === "" ? "No series in the metadata" : `${book.series}${book.seriesIndex === undefined ? "" : ` #${book.seriesIndex}`}`}
               {" · "}the search words decide what comes back, so change them if this is the wrong book.

@@ -55,7 +55,7 @@ function PluginCard() {
   return (
     <Card>
       <Stack gap={12}>
-        <Heading level={2} size="16">The KOReader plugin</Heading>
+        <Heading level={2}>The KOReader plugin</Heading>
         <Text muted size="13">
           Adds this server to KOReader: browse the library, open a book, and keep its reading position in step.
           The archive is made for your account and already knows this server, so do not share it.
@@ -115,7 +115,7 @@ function SyncBody({ isAdministrator }: { isAdministrator: boolean }) {
             <Stack gap={16}>
               <Card>
                 <Stack gap={12}>
-                  <Heading level={2} size="16">Where progress lives</Heading>
+                  <Heading level={2}>Where progress lives</Heading>
                   <PillRow
                     items={SYNC_PROVIDERS}
                     activeId={current.provider}
@@ -134,7 +134,7 @@ function SyncBody({ isAdministrator }: { isAdministrator: boolean }) {
               {external && (
                 <Card>
                   <Stack gap={12}>
-                    <Heading level={2} size="16">The other server</Heading>
+                    <Heading level={2}>The other server</Heading>
                     <TextField
                       label="Server URL"
                       value={current.serverUrl}
@@ -168,7 +168,7 @@ function SyncBody({ isAdministrator }: { isAdministrator: boolean }) {
 
               <Card>
                 <Stack gap={12}>
-                  <Heading level={2} size="16">This server</Heading>
+                  <Heading level={2}>This server</Heading>
                   <Inline gap={12} align="center">
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <Stack gap={4}>

@@ -31,3 +31,12 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* `.capped` is for a section whose cards do not fill three columns. Without it, a two-card section leaves a hole in
+   its only row and the page reads as unfinished rather than grouped. It must come after the three-column rule to
+   win on source order at the same specificity. */
+@container (min-width: 1120px) {
+  .capped {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

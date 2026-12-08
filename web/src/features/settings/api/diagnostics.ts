@@ -4,7 +4,7 @@
 // libraries it holds, the slowest recent requests, the recent failures, and any background job that has been failing
 // (internal/safely records those per task). It is read-only by design — the endpoint answers GET and nothing else —
 // so the panel reports rather than repairs.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request } from "../../../lib/http";
 
 const recordSchema = z.object({
