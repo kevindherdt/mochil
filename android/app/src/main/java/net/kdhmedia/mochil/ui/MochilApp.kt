@@ -42,10 +42,21 @@ fun MochilApp(
     television: Boolean = false,
     themeSelection: AppThemeSelection = AppThemeSelection(),
     onThemeSelection: (AppThemeSelection) -> Unit = {},
+    /** Called each time the app comes to the foreground while signed in (and once on sign-in): the account's theme is fetched here. */
+    onForeground: () -> Unit = {},
 ) {
     val state by loginViewModel.state.collectAsStateWithLifecycle()
     if (state.connected) {
 		val sessionKey = state.sessionVersion.toString()
+        val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+        val latestForeground by androidx.compose.runtime.rememberUpdatedState(onForeground)
+        androidx.compose.runtime.DisposableEffect(sessionKey, lifecycle) {
+            val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_START) latestForeground()
+            }
+            lifecycle.addObserver(observer)
+            onDispose { lifecycle.removeObserver(observer) }
+        }
         val libraryViewModel: LibraryViewModel = viewModel(key = "library:$sessionKey")
         val musicViewModel: MusicViewModel = viewModel(key = "music:$sessionKey")
         val playbackViewModel: PlaybackViewModel = viewModel(key = "playback:$sessionKey")

@@ -77,6 +77,8 @@ class AppThemePreferences(private val context: Context) {
         enumValueOrDefault(preferences.getString("mode", null), AppThemeMode.System),
         if (preferences.contains("reduce_motion")) preferences.getBoolean("reduce_motion", false) else detectClientDeviceClass(context) == ClientDeviceClass.EInk,
     )
+    /** True once a palette was ever written here; a fresh install has none and simply adopts the account's. */
+    fun hasChosenPalette(): Boolean = preferences.contains("palette")
     fun save(selection: AppThemeSelection) { preferences.edit().putString("palette", selection.palette.id).putString("mode", selection.mode.name).putBoolean("reduce_motion", selection.reduceMotion).apply() }
     private inline fun <reified T : Enum<T>> enumValueOrDefault(value: String?, fallback: T): T = enumValues<T>().firstOrNull { it.name == value } ?: fallback
 }
