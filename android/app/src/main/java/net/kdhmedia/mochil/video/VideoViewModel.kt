@@ -14,13 +14,19 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import net.kdhmedia.mochil.auth.DeviceCredential
 import net.kdhmedia.mochil.auth.DeviceCredentialStore
 import net.kdhmedia.mochil.playback.PlaybackQuality
 import net.kdhmedia.mochil.playback.PlaybackQualityPreferences
+import net.kdhmedia.mochil.video.source.VideoSource
+import net.kdhmedia.mochil.video.source.VideoSourceRegistry
 
-class VideoViewModel(application: Application) : AndroidViewModel(application) {
-    private val credential = DeviceCredentialStore(application).load()
-    private val client = VideoClient()
+class VideoViewModel internal constructor(
+    application: Application,
+    private val sources: VideoSourceRegistry,
+) : AndroidViewModel(application) {
+    constructor(application: Application) : this(application, VideoSourceRegistry(DeviceCredentialCache(application)::load))
+
     private val preferences = VideoBrowsePreferences(application)
     private val playbackQuality = PlaybackQualityPreferences(application)
     private var loadJob: Job? = null
@@ -91,9 +97,9 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun play(item: VideoItem) {
-        val saved = credential ?: return
+        val source = videoSource(item.libraryId) ?: return
         val quality = playbackQuality.effective()
-        val playbackPath = if (quality == PlaybackQuality.Maximum) item.streamPath.ifBlank { item.hlsPath } else client.playbackPath(item.hlsPath, quality)
+        val playbackPath = source.streamUrl(item, quality)
         if (playbackPath.isBlank()) return
         val (window, currentIndex) = videoPlaybackWindow(mutableState.value.items, item)
         val queue = VideoPlaybackQueue(window.map { value ->
@@ -101,8 +107,8 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                 libraryId = value.libraryId,
                 itemId = value.id,
                 title = value.episodeTitle.ifBlank { value.title }, revision = value.revision,
-                url = client.absolute(saved, if (quality == PlaybackQuality.Maximum) value.streamPath.ifBlank { value.hlsPath } else client.playbackPath(value.hlsPath, quality)),
-                fallbackUrl = if (quality == PlaybackQuality.Maximum && value.streamPath.isNotBlank() && value.hlsPath.isNotBlank()) client.absolute(saved, value.hlsPath) else "",
+                url = source.streamUrl(value, quality),
+                fallbackUrl = source.fallbackUrl(value, quality),
                 positionMs = (value.resumeSeconds * 1_000).toLong().coerceAtLeast(0),
                 durationSeconds = value.durationSeconds,
                 subtitles = value.encodedSubtitles(),
@@ -114,8 +120,9 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
             putExtra(VideoPlayerActivity.EXTRA_LIBRARY_ID, item.libraryId)
             putExtra(VideoPlayerActivity.EXTRA_ITEM_ID, item.id)
             putExtra(VideoPlayerActivity.EXTRA_TITLE, item.displayTitle)
-            putExtra(VideoPlayerActivity.EXTRA_URL, client.absolute(saved, playbackPath))
-            if (quality == PlaybackQuality.Maximum && item.streamPath.isNotBlank() && item.hlsPath.isNotBlank()) putExtra(VideoPlayerActivity.EXTRA_FALLBACK_URL, client.absolute(saved, item.hlsPath))
+            putExtra(VideoPlayerActivity.EXTRA_URL, playbackPath)
+            val fallback = source.fallbackUrl(item, quality)
+            if (fallback.isNotBlank()) putExtra(VideoPlayerActivity.EXTRA_FALLBACK_URL, fallback)
             putExtra(VideoPlayerActivity.EXTRA_POSITION_MS, (item.resumeSeconds * 1_000).toLong())
             putExtra(VideoPlayerActivity.EXTRA_REVISION, item.revision)
             putExtra(VideoPlayerActivity.EXTRA_PROGRESS_REVISION, item.progressRevision)
@@ -133,10 +140,10 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun dismissContinueWatching(item: VideoItem) {
-        val saved = credential ?: return
+        val source = videoSource(item.libraryId) ?: return
         val generation = contentRequests.snapshot()
         viewModelScope.launch {
-            runCatching { withContext(Dispatchers.IO) { client.dismissContinueWatching(saved, item) } }
+            runCatching { withContext(Dispatchers.IO) { source.dismissContinueWatching(item) } }
                 .onSuccess { mutableState.update { it.copy(continueWatching = it.continueWatching.filterNot { it.libraryId == item.libraryId && it.id == item.id }) } }
                 .onFailure { failure ->
                     contentRequests.onCurrentFailure(generation, failure) {
@@ -147,10 +154,10 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setWatched(item: VideoItem, watched: Boolean) {
-        val saved = credential ?: return
+        val source = videoSource(item.libraryId) ?: return
         val generation = contentRequests.snapshot()
         viewModelScope.launch {
-            runCatching { withContext(Dispatchers.IO) { client.setWatched(saved, item, watched) } }
+            runCatching { withContext(Dispatchers.IO) { source.setWatched(item, watched) } }
                 .onSuccess {
                     mutableState.value = mutableState.value.withConfirmedWatched(item, watched)
                 }
@@ -164,20 +171,20 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Asks the server for a show's or movie's TMDB facts once; the page shows them when they arrive and nothing changes if there are none. */
     fun loadDetails(show: VideoShow?, item: VideoItem?) {
-        val saved = credential ?: return
         val libraryId = mutableState.value.libraryId
+        val source = videoSource(libraryId) ?: return
         val key = if (show != null) "show:${show.sourceName}" else "item:${item?.id.orEmpty()}"
         if (libraryId.isBlank() || key in mutableState.value.details || (show == null && item == null)) return
         val generation = detailsLibraryGeneration
         viewModelScope.launch {
-            runCatching { withContext(Dispatchers.IO) { client.details(saved, libraryId, show?.sourceName, item?.id) } }.onSuccess { found ->
+            runCatching { withContext(Dispatchers.IO) { source.details(libraryId, show?.sourceName, item?.id) } }.onSuccess { found ->
                 if (generation == detailsLibraryGeneration) mutableState.update { it.copy(details = it.details + (key to found)) }
             }
         }
     }
 
-    fun artworkUrl(path: String): String = credential?.let { client.absolute(it, path) }.orEmpty()
-    fun authorizationHeader(): String? = credential?.let { "Bearer ${it.token}" }
+    fun artworkUrl(path: String): String = videoSource()?.artworkUrl(path).orEmpty()
+    fun authorizationHeader(): String? = videoSource()?.artworkAuthorization
 
     fun loadMore() {
         val current = mutableState.value
@@ -188,8 +195,8 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     fun loadMoreItems() = loadMorePage(shows = false)
 
     private fun loadMorePage(shows: Boolean) {
-        val saved = credential ?: return
         val current = mutableState.value
+        val source = videoSource(current.libraryId) ?: return
         if (shows != (current.selectedShow == null && current.libraryKind in setOf("tv", "anime"))) return
         val offset = (if (shows) current.showNextOffset else current.itemNextOffset) ?: return
         if (current.loading || if (shows) current.showLoadingMore else current.itemLoadingMore) return
@@ -202,8 +209,8 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
             else current.copy(itemLoadingMore = true, itemPagingError = null)
         pageJob = viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) {
-                if (shows) VideoNextPage(shows = client.shows(saved, libraryId, query, offset))
-                else VideoNextPage(items = client.videos(saved, libraryId, show, season, query, offset))
+                if (shows) VideoNextPage(shows = source.shows(libraryId, query, offset))
+                else VideoNextPage(items = source.videos(libraryId, show, season, query, offset))
             } }.onSuccess { page ->
                 val latest = mutableState.value
                 val latestOffset = if (shows) latest.showNextOffset else latest.itemNextOffset
@@ -232,20 +239,18 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun loadRoot() {
-        val saved = credential ?: return fail("This device is no longer connected.")
         val current = mutableState.value
+        val source = videoSource(current.libraryId) ?: return fail("This device is no longer connected.")
         val generation = contentRequests.advance().also { pageGeneration = it }
         pageJob?.cancel()
         mutableState.value = current.copy(loading = true, showLoadingMore = false, showNextOffset = null, showPagingError = null, itemLoadingMore = false, itemNextOffset = null, itemPagingError = null, error = null)
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) {
-                val root = if (current.libraryKind in setOf("tv", "anime")) VideoNextPage(shows = client.shows(saved, current.libraryId, current.query))
-                else VideoNextPage(items = client.videos(saved, current.libraryId, query = current.query))
+                val root = if (current.libraryKind in setOf("tv", "anime")) VideoNextPage(shows = source.shows(current.libraryId, current.query))
+                else VideoNextPage(items = source.videos(current.libraryId, query = current.query))
                 currentCoroutineContext().ensureActive()
-                val watching = if (current.query.isBlank()) runCatching { client.continueWatching(saved) }.getOrDefault(emptyList()).filter {
-                    it.libraryId == current.libraryId && !it.dismissed && it.resumeSeconds > 0 && it.progressFraction < .95f && it.playable
-                }.take(12) else emptyList()
+                val watching = if (current.query.isBlank()) runCatching { source.continueWatching(current.libraryId) }.getOrDefault(emptyList()) else emptyList()
                 root.copy(watching = watching)
             } }.onSuccess { root ->
                 if (contentRequests.isCurrent(generation)) mutableState.update { it.copy(
@@ -263,15 +268,15 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun loadItems(show: VideoShow?, season: Int?) {
-        val saved = credential ?: return fail("This device is no longer connected.")
         val libraryId = mutableState.value.libraryId
+        val source = videoSource(libraryId) ?: return fail("This device is no longer connected.")
         val query = mutableState.value.query
         val generation = contentRequests.advance().also { pageGeneration = it }
         pageJob?.cancel()
         mutableState.update { it.copy(itemLoadingMore = false, itemNextOffset = null, itemPagingError = null) }
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            runCatching { withContext(Dispatchers.IO) { client.videos(saved, libraryId, show, season, query) } }
+            runCatching { withContext(Dispatchers.IO) { source.videos(libraryId, show, season, query) } }
                 .onSuccess { page -> if (contentRequests.isCurrent(generation)) mutableState.update { it.copy(items = page.items, itemNextOffset = page.nextOffset, loading = false) } }
                 .onFailure { failure ->
                     if (failure !is CancellationException && contentRequests.isCurrent(generation)) fail(failure.message ?: "Could not load these videos.")
@@ -280,6 +285,27 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun fail(message: String) { mutableState.update { it.copy(loading = false, error = message) } }
+
+    private fun videoSource(libraryId: String = mutableState.value.libraryId): VideoSource? = sources.sourceFor(libraryId)
+}
+
+/**
+ * The device credential, read once. Every source lookup asks for it, and reading encrypted storage per request would
+ * cost a key unwrap on each page.
+ */
+internal class DeviceCredentialCache(application: Application) {
+    private val store = DeviceCredentialStore(application.applicationContext)
+    private var value: DeviceCredential? = null
+    private var loaded = false
+
+    @Synchronized
+    fun load(): DeviceCredential? {
+        if (!loaded) {
+            value = store.load()
+            loaded = true
+        }
+        return value
+    }
 }
 
 private data class VideoNextPage(
