@@ -85,8 +85,10 @@ class LibraryStatusFilterTest {
     @Test fun `search composes with the filter`() {
         seed(vm.state.value.copy(status = BookStatusFilter.Unread))
         vm.search("dune")
-        waitFor("a searched request") { queries.any { "q=dune" in it } }
-        assertTrue(queries.single { "q=dune" in it && "limit=60" in it }.contains("status=unread"))
+        // Wait for the page itself, not for any request that mentions the word: the tab sizes are probed with
+        // limit=1 first, so `single` on the page used to throw when it arrived a beat later on a loaded runner.
+        waitFor("a searched page of 60") { queries.any { "q=dune" in it && "limit=60" in it } }
+        assertTrue(queries.last { "q=dune" in it && "limit=60" in it }.contains("status=unread"))
     }
 
     @Test fun `every tab is probed with one row, so the chips can state their size`() {
