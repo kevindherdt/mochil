@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -146,13 +147,17 @@ internal fun <T> DashboardRail(title: String, entries: List<T>, key: (T) -> Pair
     if (entries.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
         DashboardSectionTitle(title)
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = MOBILE_CONTENT_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(entries, key = { item -> key(item).first + "\u001f" + key(item).second }) { item ->
-                // A grid cell's width, so a rail card is the same size as a card in a shelf.
-                Box(Modifier.width(148.dp)) { card(item) }
+        // The shelf's own card, which is what the web's rail copies from its grid: the same columns less a gutter and the
+        // peek of the card after, so a rail card and a grid card are one size and the row visibly continues sideways.
+        BoxWithConstraints {
+            val cardWidth = railCardWidth(maxWidth - MOBILE_CONTENT_GUTTER * 2)
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = MOBILE_CONTENT_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(MOBILE_GRID_GAP),
+            ) {
+                items(entries, key = { item -> key(item).first + "\u001f" + key(item).second }) { item ->
+                    Box(Modifier.width(cardWidth)) { card(item) }
+                }
             }
         }
     }

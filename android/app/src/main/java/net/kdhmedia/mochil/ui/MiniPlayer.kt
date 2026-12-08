@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import net.kdhmedia.mochil.playback.PlaybackDockState
 import net.kdhmedia.mochil.playback.PlaybackTimelineState
 import net.kdhmedia.mochil.ui.theme.LocalEInkPalette
+import net.kdhmedia.mochil.ui.theme.MochilChrome
 
 @Composable
 fun MiniPlayer(state: PlaybackDockState, timeline: StateFlow<PlaybackTimelineState>, onToggle: () -> Unit, onClose: () -> Unit, onExpand: () -> Unit, navigationInset: Boolean = true) {
@@ -39,10 +41,12 @@ fun MiniPlayer(state: PlaybackDockState, timeline: StateFlow<PlaybackTimelineSta
         modifier = (if (navigationInset) Modifier.navigationBarsPadding() else Modifier).clickable(onClickLabel = "Open player", role = Role.Button, onClick = onExpand),
         tonalElevation = if (LocalEInkPalette.current) 0.dp else 3.dp,
     ) {
-        Column {
+        // 96dp, the design system's own player height (chrome.playerMiniHeight), so the bar is the same band on both
+        // surfaces; the progress line is the first 4dp of it and the controls sit centred in what is left.
+        Column(Modifier.height(MochilChrome.playerMiniHeight)) {
             MobileMiniPlayerProgress(timeline)
             Row(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                Modifier.fillMaxWidth().weight(1f).padding(start = 20.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {

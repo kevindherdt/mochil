@@ -5,6 +5,22 @@ KOReader plugin. Go module `mochil`, Go 1.26. The `OPDSHELF_*` environment varia
 `urn:opdshelf:*` feed ids are still read/produced on purpose: the first keeps old installs working,
 the second is client-visible identity. Everything a person reads says Mochil.
 
+## Code graph first (code-review-graph)
+
+Before grepping or reading files to answer "what calls X", "what breaks if I change X" or "what must I read for this diff", use the graph. The `crg` wrapper (`/root/.local/bin/crg`) prints compact text instead of JSON, so it costs less than the grep it replaces:
+
+```
+crg find <text>            # where is it
+crg callers <sym>          # who calls it (tests flagged)
+crg callees <sym>          # what it calls
+crg tests <sym>            # what covers it
+crg importers <file>       # who imports it
+crg impact <file>...       # blast radius before editing
+crg map <file>             # entities in one file, instead of reading it whole
+```
+
+One graph answer replaces many file reads. Matches are name-based, so treat them as candidates and confirm the one or two that matter with a single read. Use grep directly only for exact strings (log text, CSS classes, config keys). If the graph reports it is stale, run `code-review-graph update --brief`. The MCP tools (`mcp__code_review_graph__*`) return the same data as larger JSON and sit behind the tool bridge; prefer `crg`.
+
 ## UI rewrite in progress — read this before touching any UI
 
 The web UI is being rebuilt in TypeScript + React on one generated design system, and the Android apps are being

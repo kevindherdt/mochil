@@ -1,6 +1,55 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "0.2.13",
+   "date": "2026-12-08",
+   "new": [
+    "Seven colour schemes, the same ones the web offers, generated from one table so the two cannot drift apart.",
+    "The theme follows the account: a palette picked on the phone is the palette the browser opens with, and the other way round. The light or dark choice stays on the device.",
+    "Settings is filed under four sections of destination rows instead of a grid of tiles."
+   ],
+   "changes": [
+    "Book, album and video cards set their titles in the reading face and hold the author line at the same height across a row, so a shelf reads as a list of titles rather than a wall of covers.",
+    "The shelf header's status tabs show how many books each holds.",
+    "A Discover rail's cards are the size of the library grid's cards, with the next one showing at the edge so the row reads as continuing.",
+    "The mini player's height follows the design system's token instead of padding to whatever the text measured, so it is the same band on every screen.",
+    "The sign-in screen is drawn on the same card and in the same palette as the rest of the app.",
+    "The AI screen's heading is 'AI' rather than the name configured for it."
+   ]
+  },
+  {
+   "component": "web",
+   "version": "0.2.13",
+   "date": "2026-12-08",
+   "new": [
+    "Seven palettes, among them Catppuccin, Dusk, Mocha and Latte, and a sign-in page and app shell that follow the chosen one.",
+    "The shelves moved into the sidebar."
+   ],
+   "changes": [
+    "Headings size themselves by rank again, and a page no longer takes focus when it loads.",
+    "Card titles are set in the reading face with the author line aligned across a row, and a rail's cards are the library grid's size.",
+    "The shelf's two filter rows are one counted tab row.",
+    "Phone filter chips and toolbar menus have a 44px touch area.",
+    "Settings is four sections of destination rows instead of a grid of tiles."
+   ],
+   "performance": [
+    "The first load is about 18 kB smaller."
+   ]
+  },
+  {
+   "component": "server",
+   "version": "0.2.13",
+   "date": "2026-12-08",
+   "new": [
+    "The app and the browser share one theme: a palette chosen on the phone is what the browser opens with, and the other way round."
+   ],
+   "fixed": [
+    "Two races in the theme store are gone, so a pick made in two places at once no longer loses one of them.",
+    "Hardcover state files grow with the library instead of being rewritten whole on every change."
+   ]
+  },
+  {
    "component": "web",
    "version": "0.2.12",
    "date": "2026-12-05",

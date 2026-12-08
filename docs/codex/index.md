@@ -12,7 +12,7 @@ sources: []
 Read this before exploring an unfamiliar area, then the 2–3 pages it names.
 Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 
-**Total pages:** 20 · **Last updated:** 2026-12-06
+**Total pages:** 21 · **Last updated:** 2026-12-08
 
 ## Architecture
 
@@ -39,6 +39,7 @@ Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 - [[a-cutover-drops-the-head-tags-nothing-asserts]] — a document move silently loses the `<head>`; diff it tag by tag and assert manifest *contents*, not just that it is served.
 - [[a-static-closure-cannot-see-who-loads-a-file]] — deleting legacy assets on a reference walk misses code-built paths and external clients (Android WebView); classify by consumer instead.
 - [[a-decorative-sibling-takes-space]] — a full-bleed progress line as a flex child took 501 of the mini player's 664 px and truncated every track name; clip-proof it with geometry, not a screenshot.
+- [[a-rail-derives-its-width-from-the-grid]] — a rail with a card width of its own drifts from the grid; one number and a function, and `N` gutters or the peek cancels.
 - [[a-pr-against-the-published-repo-is-reverted]] — `publish-public.sh` replaces the tree with `rsync --delete`; make dependency bumps in the source tree, or the next export reverts them.
 - [[ua-stylesheet-sets-a-checkbox-margin]] — Chrome's UA rule puts a checkbox 4px inside the column; the offset is in no stylesheet.
 - [[unverified-export-rules]] — an export rule that has never been seen to fail is indistinguishable from one that never runs; inject the leak and watch it refuse.

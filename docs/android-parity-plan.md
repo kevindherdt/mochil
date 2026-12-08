@@ -114,10 +114,20 @@ and Latte, plus the existing login tests.
 - The author line is aligned the way the web aligns it.
 - Discover rails use the grid's card width.
 - *Done:* `CardGoldenTest` re-recorded, plus one Discover golden.
+  - The three card families (book, music album, video) share one `MochilType.cardTitle` / `.cardAuthor` in
+    `ui/theme/Type.kt`, which is the web's `.title` (14/500, leading 1.25, −0.01em) and `.author` (11.5/1.5) from
+    `web/src/ui/BookCard.module.css`. Titles hold two lines and authors one, so baselines line up across a row.
+  - The grid's numbers are now single-sourced in `PublicationItems.kt` (`MOBILE_GRID_CARD`, `MOBILE_GRID_GAP`,
+    `MOBILE_GRID_PADDING`) and `railCardWidth(available)` is GridCells.Adaptive's own arithmetic less one gutter and
+    a 16dp peek, so `DashboardRail` cannot drift from `BookGrid` the way a hardcoded 148dp did.
 
 **I. Round-1 leftovers.**
 - The mini player's height comes from `chrome.playerMiniHeight`.
 - The AI header is checked against the web.
+- *Done:* the bar is `MochilChrome.playerMiniHeight` (96dp, already pinned by `GeneratedDimensTest`) with the
+  progress line as the first 4dp and the controls centred in what is left; the chat screen's heading is `AI`, as
+  `web/src/features/lyana/screens/LyanaScreen.tsx` and `docs/rewrite-progress.md` rule, with the configured name kept
+  for the copy.
 
 ## Not in this plan
 

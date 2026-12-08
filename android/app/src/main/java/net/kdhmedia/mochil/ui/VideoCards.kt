@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.kdhmedia.mochil.video.VideoItem
 import net.kdhmedia.mochil.video.VideoShow
+import net.kdhmedia.mochil.ui.theme.MochilType
 
 /** What a title or episode shows beside its picture: how far along, in one short phrase. */
 internal data class VideoCaption(val text: String, val fraction: Float?, val done: Boolean)
@@ -89,8 +90,8 @@ internal fun VideoCard(art: @Composable (Modifier) -> Unit, aspect: Float, title
             if (caption.done) BookFinishedBadge(Modifier.align(Alignment.BottomStart).padding(8.dp))
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(caption.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 1, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MochilType.cardTitle, color = MaterialTheme.colorScheme.onSurface, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(caption.text, style = MochilType.cardAuthor, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 1, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

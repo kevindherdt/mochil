@@ -170,8 +170,9 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit, onPlay
         Scaffold(
             topBar = {
                 TopAppBar(
-                    // The name only: the chat is its own screen, and the dock behind it is the switcher.
-                    title = { Text(state.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    // "AI", never the configured name: the dock label and the page heading both have to work for a name
+                    // someone types like "my assistant's pet". The name is what the copy says ("Ask {name} …").
+                    title = { Text("AI", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     navigationIcon = { IconButton({ scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, "Conversations") } },
                     actions = {
                         if (state.voice.canSpeak || state.avatar != null) IconButton({ showVoice = true }) { Icon(Icons.Default.Settings, "Chat settings") }

@@ -3,6 +3,7 @@ package net.kdhmedia.mochil.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import net.kdhmedia.mochil.ui.theme.LocalReduceMotion
+import net.kdhmedia.mochil.ui.theme.MochilType
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.kdhmedia.mochil.audio.*
@@ -216,8 +216,8 @@ internal fun MusicAlbumCard(title: String, subtitle: String, art: @Composable ()
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp))) { art() }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(subtitle.ifEmpty { " " }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 1, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MochilType.cardTitle, color = MaterialTheme.colorScheme.onSurface, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(subtitle.ifEmpty { " " }, style = MochilType.cardAuthor, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 1, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

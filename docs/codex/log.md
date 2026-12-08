@@ -167,3 +167,10 @@ sets that margin, so reading the stylesheet said the layout was correct — meas
 trap applies to a hand-drawn checkbox, because `-webkit-appearance:none` does not drop the
 UA margin. Page `ua-stylesheet-sets-a-checkbox-margin`; the input border also moved from
 2.98:1 to over 3:1 with `color-mix(... 86%, ...)` across all seven palettes. Index 20 pages.
+
+## 2026-12-08 — a rail with a card width of its own
+- Discover's rail carried its own 148dp card width while the library grid asked `GridCells.Adaptive(136.dp)`, so one book
+  was two sizes depending on the shelf. The numbers are now single-sourced in `ui/PublicationItems.kt:123-125` and the rail
+  calls `railCardWidth()` (`:135-137`), which is `GridCells.Adaptive`'s column count less one gap per column and a 16dp
+  peek — the web's own `(100% - N * gap - peek) / N` from `web/src/ui/Rail.module.css:18-25`. Page
+  `docs/codex/gotchas/a-rail-derives-its-width-from-the-grid.md`; `discover-rail-tide-dark.png` re-recorded. Index 21 pages.

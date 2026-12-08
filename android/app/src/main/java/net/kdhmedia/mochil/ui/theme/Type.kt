@@ -7,13 +7,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import net.kdhmedia.mochil.R
 
 /**
  * The two families the web is set in (design/tokens.json typeFamily): Source Sans for everything you read or tap,
- * Newsreader for the few large headings. Both are the web's own variable fonts converted to TTF, so one file serves
- * every weight; minSdk 26 is the first Android that applies a variation, so the weight is real on every device we ship to.
+ * Newsreader for the large headings and the card titles. Both are the web's own variable fonts converted to TTF, so one
+ * file serves every weight; minSdk 26 is the first Android that applies a variation, so the weight is real on every
+ * device we ship to.
  */
 object MochilFonts {
     /** 430 is the web's body weight (`font: 430 16px/1.5`), a hair above regular so small text holds up on a dim screen. */
@@ -53,3 +55,21 @@ fun mochilTypography(): Typography = Typography(
     labelMedium = ui(MochilFontSize.s12, 16.sp, FontWeight.SemiBold),
     labelSmall = ui(MochilFontSize.s11, 16.sp, FontWeight.Medium),
 )
+
+/**
+ * The styles that have no Material slot to sit in, so all three card families set their text from one place
+ * (web/src/ui/BookCard.module.css `.title` and `.author`).
+ */
+object MochilType {
+    /**
+     * A card's title: the reading face at 14/500, leading 1.25 and the web's -0.01em tracking. Two lines' worth of room
+     * is reserved by the callers' `minLines = 2`, which is what puts every author line in a row on the same baseline.
+     * Its colour is set by the callers too (see [cardAuthor]): a card draws its own background and so never has a
+     * `Surface` supplying `LocalContentColor`, which defaults to black.
+     */
+    val cardTitle: TextStyle =
+        display(MochilFontSize.s14, (MochilFontSize.s14.value * 1.25f).sp).copy(letterSpacing = (-0.01f).em)
+
+    /** A card's author line: 11.5 at the body weight, the size and weight the web's `.author` inherits. */
+    val cardAuthor: TextStyle = ui(MochilFontSize.s11, (MochilFontSize.s11.value * 1.5f).sp)
+}
