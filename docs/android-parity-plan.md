@@ -104,8 +104,8 @@ and Latte, plus the existing login tests.
 **F. Shelf header.**
 - The status tabs show counts, using the same `limit=1` + `X-Total-Count` call as the web; `/api/android/v1/books`
   dispatches to the same handler. An unknown count is left out rather than shown as zero.
-- The search field is always visible.
-- *Done:* `LibraryHeaderTest` extended for counts and the field, and goldens at font scale 1.0 and 2.0.
+- Search stays an icon that expands into the field (owner's ruling: it need not always be visible); the header keeps that behaviour.
+- *Done:* `LibraryHeaderTest` extended for counts and the collapsed/expanded search, and goldens at font scale 1.0 and 2.0.
 
 **G. Settings sections.** The grouping from D3. *Done:* the settings goldens and the existing tests green.
 

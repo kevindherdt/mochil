@@ -67,7 +67,7 @@ internal fun Chip(label: String, selected: Boolean, onClick: () -> Unit, modifie
             Row(horizontalArrangement = Arrangement.spacedBy(MochilSpace.s4), verticalAlignment = Alignment.CenterVertically) {
                 Text(label, style = MaterialTheme.typography.labelMedium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // Faint beside the label, as the web draws it; only once known, so a chip never shows a placeholder zero.
-                if (count != null) Text(NumberFormat.getIntegerInstance().format(count), style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.6f), maxLines = 1)
+                if (count != null) Text(NumberFormat.getIntegerInstance().format(count), style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.78f), maxLines = 1)
             }
         }
     }
