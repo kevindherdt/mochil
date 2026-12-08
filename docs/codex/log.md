@@ -174,3 +174,13 @@ UA margin. Page `ua-stylesheet-sets-a-checkbox-margin`; the input border also mo
   calls `railCardWidth()` (`:135-137`), which is `GridCells.Adaptive`'s column count less one gap per column and a 16dp
   peek — the web's own `(100% - N * gap - peek) / N` from `web/src/ui/Rail.module.css:18-25`. Page
   `docs/codex/gotchas/a-rail-derives-its-width-from-the-grid.md`; `discover-rail-tide-dark.png` re-recorded. Index 21 pages.
+
+## 2026-12-08 — a test waits for what it reads
+- Two suites went red on the runner and green locally, both for the same reason: `web/tests/theme/account-and-order.test.tsx`
+  waited on the provider's state and then read the `data-palette` attribute an effect writes after the commit
+  (`web/src/features/theme/ThemeContext.tsx:124-127`), and `LibraryStatusFilterTest.kt:85-90` waited on any request
+  carrying the search word before taking `single { "limit=60" }` out of a list the tab probes had not yet filled. Waiting
+  for the tighter condition and reading it — both assertions in one `waitFor`, the page request then the page request —
+  fixed both; no assertion was loosened. The failing case's own duration (31 ms, against a 1 s `waitFor`) is what proved
+  it was scheduling and not behaviour. Page `docs/codex/gotchas/a-test-waits-for-what-it-reads.md`; main after the second
+  fix, edge run all green. Index 22 pages.
