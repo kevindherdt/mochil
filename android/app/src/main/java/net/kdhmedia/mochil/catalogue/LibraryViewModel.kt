@@ -29,6 +29,7 @@ class LibraryViewModel @JvmOverloads constructor(
     internal val opener = PublicationOpener(application)
     private val visibility = LibraryVisibilityStore(application)
     private val contentRequests = LibraryRequestGeneration()
+    private val counts = StatusCountLoader()
     // Offline fallback can temporarily force downloads; retain the user's independent choice.
     private var userDownloadedOnly = false
     private var offlineGrouping: PublicationGrouping? = null
@@ -499,6 +500,7 @@ class LibraryViewModel @JvmOverloads constructor(
                     }
                     .onFailure { failure -> if (contentRequests.isCurrentShelf(generation)) update { copy(initialLoading = false, error = failure.userMessage()) } }
             } else {
+                credential?.let { saved -> counts.load(viewModelScope, library.id, query, { catalogue.statusCount(saved, library.id, query, it) }) { f, n -> update { copy(statusCounts = if (f == null || n == null) emptyMap() else statusCounts + (f to n)) } } }
                 runCatching { catalogue.books(saved, library.id, null, query, bucket, mutableState.value.bookSort(), mutableState.value.status.wire) }
                     .onSuccess { page -> if (contentRequests.isCurrentShelf(generation)) update { copy(books = page.items, nextCursor = page.nextCursor, initialLoading = false) } }
                     .onFailure { failure -> if (contentRequests.isCurrentShelf(generation)) update { copy(initialLoading = false, error = failure.userMessage()) } }

@@ -86,7 +86,13 @@ class LibraryStatusFilterTest {
         seed(vm.state.value.copy(status = BookStatusFilter.Unread))
         vm.search("dune")
         waitFor("a searched request") { queries.any { "q=dune" in it } }
-        assertTrue(queries.single { "q=dune" in it }.contains("status=unread"))
+        assertTrue(queries.single { "q=dune" in it && "limit=60" in it }.contains("status=unread"))
+    }
+
+    @Test fun `every tab is probed with one row, so the chips can state their size`() {
+        seed(vm.state.value)
+        vm.search("dune")
+        waitFor("a probe per tab") { BookStatusFilter.entries.all { f -> queries.any { "q=dune" in it && "limit=1&" in it + "&" && (f.wire.isEmpty() || "status=${f.wire}" in it) } } }
     }
 
     @Test fun `a shelf change during paging clears the paging flag, so the new list can still load more`() {

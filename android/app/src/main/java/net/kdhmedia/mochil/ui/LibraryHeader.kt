@@ -20,7 +20,7 @@ import net.kdhmedia.mochil.ui.kit.PillRow
 import net.kdhmedia.mochil.ui.theme.MochilChrome
 
 /** The reading-status chips: which one is chosen and what a tap does. Present only where the view has a list to filter. */
-internal data class StatusChips(val active: BookStatusFilter, val onSelect: (BookStatusFilter) -> Unit)
+internal data class StatusChips(val active: BookStatusFilter, val counts: Map<BookStatusFilter, Int> = emptyMap(), val onSelect: (BookStatusFilter) -> Unit)
 
 /**
  * The Library header on the phone (web/src/features/library/screens/LibraryScreen.tsx, ScreenHeader): the libraries as pills,
@@ -66,6 +66,6 @@ internal fun LibraryHeader(
 /** The chips on their own, for the wide layout, which has no pill row. */
 @Composable
 internal fun StatusChipRow(chips: StatusChips, modifier: Modifier = Modifier) {
-    val items = remember { BookStatusFilter.entries.map { PillItem(it.name, it.label) } }
+    val items = BookStatusFilter.entries.map { PillItem(it.name, it.label, count = chips.counts[it]) }
     ChipRow(items, chips.active.name, { id -> chips.onSelect(BookStatusFilter.valueOf(id)) }, modifier)
 }

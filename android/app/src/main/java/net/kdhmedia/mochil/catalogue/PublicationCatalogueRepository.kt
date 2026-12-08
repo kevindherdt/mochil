@@ -17,6 +17,8 @@ internal class PublicationCatalogueRepository(
         io { catalogue.continuing(credential, libraryId, query) }
     suspend fun books(credential: DeviceCredential, libraryId: String, cursor: String?, query: String = "", bucket: String = "", sort: String = "", status: String = "") =
         io { catalogue.books(credential, libraryId, cursor, query, bucket, sort, status) }
+    suspend fun statusCount(credential: DeviceCredential, libraryId: String, query: String, status: BookStatusFilter) =
+        io { catalogue.statusCount(credential, libraryId, query, status) }
     suspend fun seriesBooks(credential: DeviceCredential, libraryId: String, series: String, cursor: String? = null) =
         io { catalogue.books(credential, libraryId, series, cursor) }
     suspend fun authorBooks(credential: DeviceCredential, libraryId: String, author: String, cursor: String? = null) =
