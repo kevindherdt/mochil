@@ -105,6 +105,20 @@ internal fun SettingsEntry(icon: ImageVector, label: String, description: String
     }
 }
 
+/**
+ * A section label over a group of rows. Uppercase, tracked and muted: at body size it would be the exact size and
+ * weight of the row names under it, so the rank would rest on whitespace alone (web: Text.module.css .eyebrow).
+ */
+@Composable
+internal fun SettingsSectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text.uppercase(java.util.Locale.ROOT),
+        modifier.semantics { heading() },
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
 /** A sub-page's top line: the way back, then the page name as a real heading for TalkBack. */
 @Composable
 internal fun PageHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {

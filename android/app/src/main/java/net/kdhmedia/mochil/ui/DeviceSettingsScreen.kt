@@ -25,6 +25,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedButton
@@ -60,6 +61,7 @@ import net.kdhmedia.mochil.ui.kit.LucideIcons
 import net.kdhmedia.mochil.ui.kit.MochilCard
 import net.kdhmedia.mochil.ui.kit.PageHeader
 import net.kdhmedia.mochil.ui.kit.SettingsEntry
+import net.kdhmedia.mochil.ui.kit.SettingsSectionLabel
 import net.kdhmedia.mochil.ui.theme.AppThemeSelection
 import net.kdhmedia.mochil.ui.theme.MochilChrome
 import net.kdhmedia.mochil.ui.theme.MochilSpace
@@ -138,7 +140,7 @@ fun DeviceSettingsScreen(
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = MOBILE_CONTENT_GUTTER, vertical = MochilSpace.s8)) {
         if (page == null) {
             Text("Settings", Modifier.padding(vertical = MochilSpace.s12).semantics { heading() }, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
-            Column(verticalArrangement = Arrangement.spacedBy(MochilSpace.s12)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MochilSpace.s24)) {
                 // The mock-up opens on the server: where you are connected and to what. "Paired", not "Connected": nothing here has checked.
                 MochilCard(onClick = { pageName = SettingsCategory.Server.name }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -150,12 +152,22 @@ fun DeviceSettingsScreen(
                         Icon(LucideIcons.ChevronRight, contentDescription = null, Modifier.padding(start = MochilSpace.s8).size(MochilChrome.iconSmall), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                SettingsCategory.entries.filterNot { it == SettingsCategory.Server }.forEach { entry ->
-                    val icon = androidx.compose.runtime.remember(entry) { LucideIcons.withStroke(entry.iconId, 2f) }
-                    SettingsEntry(icon, entry.label, entry.description, onClick = { pageName = entry.name })
+                // Groups are told apart by their label and the gap between them, not by a box, so the rows stay single cards.
+                SettingsSection.entries.forEach { section ->
+                    Column(verticalArrangement = Arrangement.spacedBy(MochilSpace.s8)) {
+                        SettingsSectionLabel(section.title)
+                        SettingsCategory.entries.filter { it.section == section }.forEach { entry ->
+                            HubRow(entry) { pageName = entry.name }
+                        }
+                    }
+                }
+                // About is not a peer of the groups: it is looked at once and never returned to. It sits behind a
+                // hairline that says "this is the end" better than another heading would (web: SettingsScreen's footer row).
+                Column(verticalArrangement = Arrangement.spacedBy(MochilSpace.s8)) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    HubRow(SettingsCategory.About) { pageName = SettingsCategory.About.name }
                 }
             }
-            Text("Mochil ${BuildConfig.VERSION_NAME}", Modifier.padding(vertical = MochilSpace.s16), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             PageHeader(page.label, onBack = { pageName = null })
             SettingsSurface(Modifier.padding(top = MochilSpace.s8)) { when (page) {
@@ -331,4 +343,11 @@ private fun ReleaseNoteSection(title: String, items: List<String>) {
         Text("•", modifier = Modifier.padding(end = 8.dp), color = MaterialTheme.colorScheme.primary)
         Text(note, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } }
+}
+
+/** One hub row: the category's glyph, name and one-line description, opening its page. */
+@Composable
+private fun HubRow(entry: SettingsCategory, onClick: () -> Unit) {
+    val icon = androidx.compose.runtime.remember(entry) { LucideIcons.withStroke(entry.iconId, 2f) }
+    SettingsEntry(icon, entry.label, entry.description, onClick = onClick)
 }

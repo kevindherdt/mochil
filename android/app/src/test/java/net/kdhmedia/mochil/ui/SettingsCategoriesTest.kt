@@ -6,11 +6,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsCategoriesTest {
-    @Test fun `the hub lists the phone's settings in the order people look for them`() {
-        assertEquals(
-            listOf("Server", "Appearance", "Libraries", "Sources", "Downloads", "Reading", "Playback", "Privacy", "About"),
-            SettingsCategory.entries.map { it.label },
-        )
+    private fun rowsIn(section: SettingsSection) =
+        SettingsCategory.entries.filter { it.section == section }.map { it.label }
+
+    @Test fun `the hub files its pages under three groups, in the order people need them`() {
+        assertEquals(listOf("Look and feel", "Content", "This device"), SettingsSection.entries.map { it.title })
+        assertEquals(listOf("Appearance", "Reading", "Playback"), rowsIn(SettingsSection.LookAndFeel))
+        assertEquals(listOf("Libraries", "Sources", "Downloads"), rowsIn(SettingsSection.Content))
+        assertEquals(listOf("Privacy"), rowsIn(SettingsSection.ThisDevice))
+    }
+
+    // The server is where you are connected and to what, and About is looked at once: neither is a peer of a group,
+    // so the hub draws them as the top card and the footer row and every group row must belong to a group.
+    @Test fun `the server card and the About footer sit outside the groups`() {
+        assertEquals(SettingsCategory.Server, SettingsCategory.entries.first())
+        assertEquals(SettingsCategory.About, SettingsCategory.entries.last())
+        assertNull(SettingsCategory.Server.section)
+        assertNull(SettingsCategory.About.section)
+        SettingsCategory.entries.filter { it != SettingsCategory.Server && it != SettingsCategory.About }.forEach {
+            assertTrue("${it.label} belongs to a group", it.section != null)
+        }
     }
 
     @Test fun `every category says in one short line what is inside`() {
