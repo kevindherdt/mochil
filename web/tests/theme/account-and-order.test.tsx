@@ -47,8 +47,13 @@ it("adopts the server's theme when the stored pick belongs to someone else", asy
     </ThemeProvider>,
   );
 
-  await waitFor(() => expect(getByTestId("theme").textContent).toBe("latte/light"));
-  expect(document.documentElement.dataset.palette).toBe("latte");
+  // The context and the attribute on <html> land in two different places — state during render, the attribute in
+  // an effect after the commit — so on a loaded machine the render can be visible while the attribute is still the
+  // old palette. Waiting on both keeps the assertion about the theme, not about how fast effects flush.
+  await waitFor(() => {
+    expect(getByTestId("theme").textContent).toBe("latte/light");
+    expect(document.documentElement.dataset.palette).toBe("latte");
+  });
 });
 
 // The other half: the same account's own pick is the more recent action, so it wins over the server's answer.
