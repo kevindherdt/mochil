@@ -37,6 +37,7 @@ internal class JellyfinViewModel(
     private val auth: JellyfinAuthClient = JellyfinAuthClient(),
     private val quickConnect: JellyfinQuickConnect = JellyfinQuickConnect(),
     private val store: JellyfinConnectionStore = JellyfinConnectionStore(application),
+    private val libraries: JellyfinLibraryRegistry = JellyfinLibraryRegistry(application),
 ) : AndroidViewModel(application) {
     private val deviceId = jellyfinDeviceId(application)
     private var pairingJob: Job? = null
@@ -57,7 +58,8 @@ internal class JellyfinViewModel(
         viewModelScope.launch {
             val outcome = runCatching {
                 withContext(Dispatchers.IO) {
-                    auth.authenticate(serverUrl.trim(), username.trim(), password, deviceId, jellyfinClientVersion()).also { store.put(it) }
+                    auth.authenticate(serverUrl.trim(), username.trim(), password, deviceId, jellyfinClientVersion())
+                        .also { saved -> store.put(saved); libraries.refresh(saved) }
                 }
             }
             outcome.onSuccess { _connections.value = store.list() }
@@ -90,7 +92,9 @@ internal class JellyfinViewModel(
                     is QuickConnectState.Waiting -> _signIn.value = JellyfinSignIn.Pairing(formatQuickConnectCode(state.code))
                     is QuickConnectState.Authorized -> {
                         val saved = runCatching {
-                            withContext(Dispatchers.IO) { store.put(state.connection) }
+                            withContext(Dispatchers.IO) {
+                                store.put(state.connection).also { libraries.refresh(it) }
+                            }
                         }
                         saved.onSuccess {
                             _connections.value = store.list()
@@ -118,8 +122,13 @@ internal class JellyfinViewModel(
         if (_signIn.value is JellyfinSignIn.Done) _signIn.value = JellyfinSignIn.Idle
     }
 
+    /** Libraries on this server the app has no screen for, so the row can say so once. */
+    fun droppedLibraries(connectionId: String): Int = runCatching { libraries.dropped(connectionId) }.getOrDefault(0)
+
     fun remove(connectionId: String) {
         runCatching { store.remove(connectionId) }
+        // Signing out takes that server's libraries off the rail; the other servers' rows stay.
+        runCatching { libraries.forget(connectionId) }
         _connections.value = store.list()
     }
 

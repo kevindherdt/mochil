@@ -28,6 +28,8 @@ class LibraryViewModel @JvmOverloads constructor(
     private val collectionEdits = LibraryCollectionEdits(this, catalogue)
     internal val opener = PublicationOpener(application)
     private val visibility = LibraryVisibilityStore(application)
+    private val videoLibraries = VideoLibraries(application, visibility::filter)
+    private val shelfView = LibraryShelf(navigation, visibility, videoLibraries)
     private val contentRequests = LibraryRequestGeneration()
     private val counts = StatusCountLoader()
     // Offline fallback can temporarily force downloads; retain the user's independent choice.
@@ -56,14 +58,11 @@ class LibraryViewModel @JvmOverloads constructor(
                     if (!contentRequests.isCurrentShelf(generation)) return@onSuccess
                     lastLibraryRefreshAt = SystemClock.elapsedRealtime()
                     navigation.saveLibraries(libraries)
-                    val visibleLibraries = visibility.filter(libraries)
-                    val selected = navigation.selected(visibleLibraries)
-                    val grouping = navigation.grouping(visibility.deviceClass)
-                    val sort = navigation.sort()
-                    val seriesLayout = navigation.seriesLayout()
-                    val booksLayout = navigation.booksLayout()
-                    update { copy(allLibraries = libraries, libraries = visibleLibraries, selected = selected, grouping = grouping, sort = sort, seriesLayout = seriesLayout, booksLayout = booksLayout, initialLoading = false, downloadedOnly = if (offlineOnly) userDownloadedOnly else downloadedOnly, offlineOnly = false, offlineDiagnostic = null) }
-                    if (selected?.isPublicationLibrary() == true) loadFirstPage(selected)
+                    // What gets cached is the server's own list; Jellyfin rows keep their own durable copy.
+                    val shelf = shelfView.answer(libraries)
+                    update { copy(allLibraries = shelf.all, libraries = shelf.visible, selected = shelf.selected, grouping = shelf.grouping, sort = shelf.sort, seriesLayout = shelf.seriesLayout, booksLayout = shelf.booksLayout, initialLoading = false, downloadedOnly = if (offlineOnly) userDownloadedOnly else downloadedOnly, offlineOnly = false, offlineDiagnostic = null) }
+                    if (shelf.selected?.isPublicationLibrary() == true) loadFirstPage(shelf.selected)
+                    videoLibraries.refreshInto(viewModelScope, { mutableState.value.libraries }, ::update)
                 }
                 .onFailure { failure ->
                     if (!contentRequests.isCurrentShelf(generation)) return@onFailure
@@ -74,15 +73,15 @@ class LibraryViewModel @JvmOverloads constructor(
                     val cached = navigation.cachedLibraries()
                     if (cached.isEmpty()) update { copy(initialLoading = false, error = failure.userMessage()) }
                     else {
-                        val visibleLibraries = visibility.filter(cached)
-                        val selected = navigation.selected(visibleLibraries)
+                        val shelf = shelfView.answer(cached)
                         // Decoding the index and stat-ing every file is disk work: the repository does it off the main
                         // thread, where this coroutine already is.
                         val offlineBooks = catalogue.downloadedBooks()
+                        val selected = shelf.selected
                         val hasOfflinePublications = selected?.isPublicationLibrary() == true && offlineBooks.any { it.libraryId == selected.id }
                         if (hasOfflinePublications && offlineGrouping == null) offlineGrouping = navigation.grouping(visibility.deviceClass)
                         update { copy(
-                            allLibraries = cached, libraries = visibleLibraries, selected = selected, initialLoading = false, error = null, offlineOnly = true, offlineDiagnostic = failure.offlineDiagnostic(),
+                            allLibraries = shelf.all, libraries = shelf.visible, selected = selected, initialLoading = false, error = null, offlineOnly = true, offlineDiagnostic = failure.offlineDiagnostic(),
                             downloadedBooks = offlineBooks, downloadedOnly = hasOfflinePublications,
                             grouping = if (hasOfflinePublications) PublicationGrouping.Books else grouping,
                             // The downloaded list is local: a server-side status has nothing to say about it.
@@ -366,6 +365,11 @@ class LibraryViewModel @JvmOverloads constructor(
     }
 
     /**
+     * Jellyfin views change on the server, not on this device: ask again in the background and fold in anything new.
+     * A server that is off the network keeps its last known rows, because the registry only writes on a good answer.
+     */
+
+    /**
      * The status chip above the plain list of books. It is ignored where it cannot apply (a grouped view, the downloaded list,
      * offline), so a stale tap never filters a shelf the screen is not showing a chip for.
      */
@@ -541,7 +545,5 @@ class LibraryViewModel @JvmOverloads constructor(
     internal fun update(transform: LibraryState.() -> LibraryState) {
         mutableState.update { it.transform() }
     }
-
-
 
 }

@@ -243,15 +243,15 @@ a signed-in Jellyfin session authorizes it, Mochil gets its own token.
 - Consumes: `SourceLibrary`, `LibraryNavigationStore` (`catalogue/LibraryNavigationStore.kt:57`), `jellyfin:{connectionId}:{viewId}` id rule from Task 1.
 - Produces: `internal fun jellyfinLibraryId(connectionId: String, viewId: String): String`; `internal fun jellyfinViews(views: List<JellyfinView>): List<SourceLibrary>` mapping `CollectionType` `movies` → `movies`, `tvshows` → `tv`, everything else dropped; `internal class JellyfinLibraryRegistry(store, connections) { fun refresh(connection: JellyfinConnection): Int; fun remove(connectionId: String) }` where `refresh` returns the number of libraries registered.
 
-- [ ] **Step 1: Write the failing mapping test** — `CollectionType = "movies"` maps to kind `movies`; `"tvshows"` to `tv`; `"music"`, `"books"`, `null` and an unknown value are dropped, and the screen shows one line "Music and book libraries are not supported yet" when at least one was dropped; ids are `jellyfin:abc:view-1`; a view's `RecursiveItemCount` becomes the library's item count so the rail header can show a total without walking the library; an empty view list registers nothing and does not clear existing entries from other connections.
-- [ ] **Step 2: Run it to watch it fail.**
-- [ ] **Step 3: Implement** the pure mapping plus a registry that replaces only its own connection's entries. Views come from `GET /Users/{userId}/Views` through `JellyfinTransport`, read with the header from Task 2.
-- [ ] **Step 4: Run it to watch it pass.**
-- [ ] **Step 5: Write the failing removal test** — `remove("abc")` deletes only `jellyfin:abc:*` ids and leaves `jellyfin:def:*` and every server library alone.
-- [ ] **Step 6: Run, implement, run.**
-- [ ] **Step 7: Wire startup hydration** so a cold start with no network shows the last known libraries, and a failed refresh keeps them rather than emptying the rail.
-- [ ] **Step 8: Golden** of the rail with one server library and one Jellyfin library, or an assertion on the composed list if the rail has no golden harness. Run it, then `scripts/android.sh recordDirectDebugScreenshotTest` only if the repo uses recorded goldens for this screen.
-- [ ] **Step 9: Gates and commit** — `Android: Jellyfin libraries in the rail`.
+- [x] **Step 1: Write the failing mapping test** — `CollectionType = "movies"` maps to kind `movies`; `"tvshows"` to `tv`; `"music"`, `"books"`, `null` and an unknown value are dropped, and the screen shows one line "Music and book libraries are not supported yet" when at least one was dropped; ids are `jellyfin:abc:view-1`; a view's `RecursiveItemCount` becomes the library's item count so the rail header can show a total without walking the library; an empty view list registers nothing and does not clear existing entries from other connections.
+- [x] **Step 2: Run it to watch it fail.**
+- [x] **Step 3: Implement** the pure mapping plus a registry that replaces only its own connection's entries. Views come from `GET /Users/{userId}/Views` through `JellyfinTransport`, read with the header from Task 2.
+- [x] **Step 4: Run it to watch it pass.**
+- [x] **Step 5: Write the failing removal test** — `remove("abc")` deletes only `jellyfin:abc:*` ids and leaves `jellyfin:def:*` and every server library alone.
+- [x] **Step 6: Run, implement, run.**
+- [x] **Step 7: Wire startup hydration** so a cold start with no network shows the last known libraries, and a failed refresh keeps them rather than emptying the rail.
+- [x] **Step 8: Golden** of the rail with one server library and one Jellyfin library, or an assertion on the composed list if the rail has no golden harness. Run it, then `scripts/android.sh recordDirectDebugScreenshotTest` only if the repo uses recorded goldens for this screen.
+- [x] **Step 9: Gates and commit** — `Android: Jellyfin libraries in the rail`.
 
 ---
 

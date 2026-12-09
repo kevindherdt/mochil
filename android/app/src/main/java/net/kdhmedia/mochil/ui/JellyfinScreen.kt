@@ -79,7 +79,11 @@ internal fun JellyfinScreen(onBack: () -> Unit, model: JellyfinViewModel = viewM
         } else {
             LazyColumn(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 items(connections, key = { it.id }) { connection ->
-                    JellyfinConnectionRow(connection) { removalId = connection.id }
+                    JellyfinConnectionRow(
+                        connection = connection,
+                        droppedLibraries = model.droppedLibraries(connection.id),
+                        onRemove = { removalId = connection.id },
+                    )
                     HorizontalDivider(Modifier.padding(start = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
@@ -119,7 +123,11 @@ internal fun JellyfinScreen(onBack: () -> Unit, model: JellyfinViewModel = viewM
 }
 
 @Composable
-private fun JellyfinConnectionRow(connection: JellyfinConnection, onRemove: () -> Unit) {
+private fun JellyfinConnectionRow(
+    connection: JellyfinConnection,
+    droppedLibraries: Int,
+    onRemove: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -134,6 +142,14 @@ private fun JellyfinConnectionRow(connection: JellyfinConnection, onRemove: () -
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (droppedLibraries > 0) {
+                Text(
+                    if (droppedLibraries == 1) "1 library is not supported yet — music and books stay on the server."
+                    else "$droppedLibraries libraries are not supported yet — music and books stay on the server.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         IconButton(onClick = onRemove) { Icon(Icons.Outlined.Delete, "Remove ${connection.name}") }
     }
