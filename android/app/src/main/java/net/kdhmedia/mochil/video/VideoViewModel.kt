@@ -167,7 +167,6 @@ class VideoViewModel internal constructor(
      */
     fun loadShelves(requests: List<VideoShelfRequest>, limit: Int = TV_SHELF_LIMIT) {
         if (requests == shelfRequests) return
-        android.util.Log.i("MochilShelves", "load ${requests.joinToString { it.libraryId }}")
         shelfRequests = requests
         shelfJob?.cancel()
         shelfJob = viewModelScope.launch {
