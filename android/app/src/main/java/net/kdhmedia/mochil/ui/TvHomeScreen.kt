@@ -118,12 +118,12 @@ internal fun TvHomeScreen(
     Box(Modifier.fillMaxSize()) {
         // The thing under the remote becomes the screen backdrop, so Home always looks like what you are about to watch.
         TvHomeBackdrop(focus, initial)
-        Column(Modifier.fillMaxSize().padding(start = 4.dp, end = 44.dp, top = 28.dp)) {
+        Column(Modifier.fillMaxSize().padding(start = 4.dp, end = 16.dp, top = 20.dp)) {
             TvHomeHeader(focus, initial)
             LazyColumn(
                 Modifier.weight(1f).focusRestorer().focusGroup(),
-                contentPadding = PaddingValues(bottom = 40.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (state.error != null) {
                     item {
@@ -211,8 +211,8 @@ private fun <T> TvSection(
     square: Boolean = false,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
-        LazyRow(Modifier.focusRestorer().focusGroup(), contentPadding = PaddingValues(start = 8.dp, end = 24.dp, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+        LazyRow(Modifier.focusRestorer().focusGroup(), contentPadding = PaddingValues(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(values, key = { _, value -> itemKey(value) }) { index, value ->
                 val tileTitle = name(value)
                 // Focus scrolling asks for the focused frame only, so on a short window at a large text size the tile's
@@ -223,13 +223,13 @@ private fun <T> TvSection(
                 val ring = with(LocalDensity.current) { 8.dp.toPx() }
                 // Same card as the library shelves: the art on its own, the title and detail beneath it.
                 Column(
-                    Modifier.width(if (square) 132.dp else 176.dp).bringIntoViewRequester(tile).onSizeChanged { tileSize = it },
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    Modifier.width(if (square) 104.dp else 132.dp).bringIntoViewRequester(tile).onSizeChanged { tileSize = it },
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     TvResumeFrame(
                         tileTitle, { onOpen(value) }, onDismiss?.let { dismiss -> { dismiss(value) } },
                         Modifier.fillMaxWidth().aspectRatio(if (square) 1f else 16f / 9f).then(if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
-                        RoundedCornerShape(12.dp),
+                        RoundedCornerShape(10.dp),
                         onFocused = {
                             onFocused(value)
                             val size = tileSize

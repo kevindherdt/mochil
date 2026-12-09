@@ -84,7 +84,7 @@ private val LocalTvCardFocusChanged = androidx.compose.runtime.staticComposition
 /** focusIndex maps a focus identity to its current grid slot, including any non-card header slots. */
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 120.dp, positionKey: String = "default", positions: TvGridPositionStore? = null, focusIndex: (String) -> Int = { -1 }, content: LazyGridScope.() -> Unit) {
+internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 112.dp, positionKey: String = "default", positions: TvGridPositionStore? = null, focusIndex: (String) -> Int = { -1 }, content: LazyGridScope.() -> Unit) {
     val restored = positions?.get(positionKey)
     val gridState = remember(positionKey) { LazyGridState(restored?.index ?: 0, restored?.offset ?: 0) }
     DisposableEffect(positionKey, gridState, positions) {
@@ -144,9 +144,9 @@ internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 120
                 }
             } else runCatching { rememberedCardFocus.requestFocus() }
         } }.focusRestorer().focusGroup(),
-        contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         content()
         if (paging?.error != null) item("paging-error", span = { GridItemSpan(maxLineSpan) }, contentType = "paging-error") {
