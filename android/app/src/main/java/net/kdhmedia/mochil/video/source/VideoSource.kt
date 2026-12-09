@@ -46,7 +46,48 @@ internal interface VideoSource {
      * source that authenticates per connection returns them here, and the player scopes them to the item's origin.
      */
     fun playbackHeaders(item: VideoItem): Map<String, String> = emptyMap()
+
+    /**
+     * Whether a title can only be played after asking the server about it.
+     *
+     * The Mochil server answers from the item alone, so a whole season is queued at once and autoplays. A source that
+     * has to name a media source and a play session per title cannot: its queue is prepared title by title, and the
+     * first title it cannot prepare ends the queue (see `videoPlaybackQueue`).
+     */
+    val requiresPlaybackPreparation: Boolean get() = false
+
+    /**
+     * The URL the player opens for [item], asking the server first when it needs to.
+     *
+     * Runs network I/O on a source whose [requiresPlaybackPreparation] is true: call it off the main thread. Throws
+     * the source's own error, with its own sentence, when the title cannot be played.
+     */
+    fun preparePlayback(item: VideoItem, quality: PlaybackQuality, version: String? = null): VideoPlaybackPreparation =
+        VideoPlaybackPreparation(
+            url = streamUrl(item, quality),
+            fallbackUrl = fallbackUrl(item, quality),
+            headers = playbackHeaders(item),
+        )
 }
+
+/** One version of a title as its server lists it: what a chooser offers and what `preparePlayback` may name. */
+internal data class VideoPlaybackVersion(
+    val id: String,
+    val label: String,
+    val height: Int = 0,
+    val sizeBytes: Long = 0,
+)
+
+/**
+ * What the player opens for one title: the URL, the URL to retry once when it fails, the headers that URL's host may
+ * receive, and every version the server offered for the chooser to show.
+ */
+internal data class VideoPlaybackPreparation(
+    val url: String,
+    val fallbackUrl: String = "",
+    val headers: Map<String, String> = emptyMap(),
+    val versions: List<VideoPlaybackVersion> = emptyList(),
+)
 
 internal const val MOCHIL_SOURCE_KEY = "mochil"
 internal const val JELLYFIN_SOURCE_PREFIX = "jellyfin:"

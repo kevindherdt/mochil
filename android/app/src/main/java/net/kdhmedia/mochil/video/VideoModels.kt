@@ -110,3 +110,17 @@ data class VideoShelf(val libraryId: String, val title: String, val items: List<
  * sideways like a streaming service instead of ending two-thirds across the screen.
  */
 internal const val TV_SHELF_LIMIT = 16
+
+/**
+ * A title's subtitle tracks, one line each: `index`, language, title, whether it is the default, and its URL, split by
+ * tabs.
+ *
+ * One line per track because the player splits on newlines, and tabs because a title carries spaces while the URL
+ * carries both.
+ */
+internal fun VideoItem.encodedVideoSubtitles(): String = subtitles.joinToString("\n") {
+    "${it.index}\t${it.language.videoSubtitleField()}\t${it.title.videoSubtitleField()}\t${it.default}\t" +
+        it.url.videoSubtitleField()
+}
+
+private fun String.videoSubtitleField(): String = replace(Regex("[\\t\\r\\n]"), " ")
