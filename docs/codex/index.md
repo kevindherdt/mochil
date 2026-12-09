@@ -12,7 +12,7 @@ sources: []
 Read this before exploring an unfamiliar area, then the 2–3 pages it names.
 Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 
-**Total pages:** 23 · **Last updated:** 2026-12-09
+**Total pages:** 24 · **Last updated:** 2026-12-09
 
 ## Architecture
 
@@ -37,6 +37,7 @@ Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 - [[a-csrf-token-must-survive-a-second-render]] — Firefox re-fetches the page as an image; minting per render bricks the form.
 - [[a-retry-allowance-counts-consecutive-failures]] — a bounded retry must clear on real progress (`FRAG_LOADED`), not on a parsed manifest.
 - [[a-poll-failure-is-not-a-pairing-failure]] — Quick Connect's poll runs while the user is in another app; one unanswered poll must not throw the code away.
+- [[a-jellyfin-rail-entry-is-a-server]] — a Jellyfin rail id is a connection, not a catalog; Home and the item query need the two id shapes kept apart.
 - [[a-cutover-drops-the-head-tags-nothing-asserts]] — a document move silently loses the `<head>`; diff it tag by tag and assert manifest *contents*, not just that it is served.
 - [[a-static-closure-cannot-see-who-loads-a-file]] — deleting legacy assets on a reference walk misses code-built paths and external clients (Android WebView); classify by consumer instead.
 - [[a-decorative-sibling-takes-space]] — a full-bleed progress line as a flex child took 501 of the mini player's 664 px and truncated every track name; clip-proof it with geometry, not a screenshot.

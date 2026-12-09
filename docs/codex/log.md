@@ -195,3 +195,12 @@ UA margin. Page `ua-stylesheet-sets-a-checkbox-margin`; the input border also mo
   exception out of the flow. Locked by `JellyfinQuickConnectPollerTest` (a blip then a healthy poll completes with
   the same code; a server that never answers stops after the allowance). Page
   `docs/codex/gotchas/a-poll-failure-is-not-a-pairing-failure.md`. Index 23 pages.
+
+## 2026-12-09 — a Jellyfin rail entry is a server, not a catalog
+- AIOStreams puts one Jellyfin library per catalog, so Mochil's rail grew one entry per catalog and drowned the real
+  libraries. A server is now one rail entry (`jellyfin:<connection>`, named after the connection) whose views are rows
+  grouped by the server's own `CollectionType`; catalogs keep `jellyfin:<connection>:<view>` so `ParentId` is unchanged,
+  `rememberTvVideoRows` expands a server back into one Home row per catalog, and `VideoViewModel.open` records an empty
+  state for a connection id instead of asking for items. Locked by `JellyfinCatalogSectionsTest`,
+  `JellyfinLibraryDirectoryTest`, `JellyfinCatalogRowsTest`, `VideoLibrariesTest`. Page
+  `docs/codex/gotchas/a-jellyfin-rail-entry-is-a-server.md`. Index 24 pages.
