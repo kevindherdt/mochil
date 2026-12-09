@@ -5,6 +5,34 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class VideoPlaybackQueueTest {
+    @Test fun `each entry's headers stay on the origin they were resolved for`() {
+        val debrid = VideoPlaybackEntry(
+            libraryId = "jellyfin:abc:v1",
+            itemId = "m1",
+            title = "Blade Runner",
+            url = "https://debrid.example/stream/abc",
+            fallbackUrl = "",
+            positionMs = 0,
+            durationSeconds = 7080.0,
+            subtitles = "",
+            authorization = mapOf("X-Api-Key" to "debrid-key"),
+        )
+        val server = debrid.copy(
+            itemId = "m2",
+            url = "https://jelly.example/Videos/m2/stream?static=true",
+            authorization = mapOf("X-Emby-Authorization" to "Emby Token=\"token-1\""),
+        )
+
+        val scoped = videoPlaybackHeadersByOrigin(listOf(debrid, server))
+
+        assertEquals(setOf("https://debrid.example:443", "https://jelly.example:443"), scoped.keys)
+        assertEquals(mapOf("X-Api-Key" to "debrid-key"), scoped["https://debrid.example:443"])
+        assertEquals(
+            mapOf("X-Emby-Authorization" to "Emby Token=\"token-1\""),
+            scoped["https://jelly.example:443"],
+        )
+    }
+
     @Test fun `episode queue keeps bounded neighbors and current index`() {
         val items = (1..80).map(::episode)
         val (window, index) = videoPlaybackWindow(items, items[39], maximumEntries = 20)
