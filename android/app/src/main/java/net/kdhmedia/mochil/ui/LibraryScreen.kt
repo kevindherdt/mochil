@@ -238,8 +238,6 @@ internal fun LibraryHeaderFrame(
                 state.libraries, state.selected, onSelectLibrary, statusChips, headerActions, offline, onRetry,
                 Modifier.padding(horizontal = MOBILE_CONTENT_GUTTER), switcher = !expandedNavigation, toolsRow = state.selected?.showsToolsInHeader() == true,
             )
-            // The wide layout has the drawer instead of the pills, so its chips sit on a row of their own.
-            if (expandedNavigation && statusChips != null) StatusChipRow(statusChips, Modifier.padding(horizontal = MOBILE_CONTENT_GUTTER))
             content()
         }
     }

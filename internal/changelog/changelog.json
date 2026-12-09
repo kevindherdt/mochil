@@ -2,6 +2,16 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.2.15",
+   "date": "2026-12-09",
+   "changes": [
+    "The library header names the open shelf and puts one Shelf menu beside it, as the web does, instead of drawing a pill per library. A shelf is a place rather than a filter, so eleven pills read as filters and the twelfth sat off the screen; the heading says where you are, the menu lists every shelf with the open one ticked, and changing shelf is one tap.",
+    "The shelf's name is drawn once. A long one is cut with an ellipsis rather than pushing the menu off the row.",
+    "The status chips stay where they were, under the heading, and on a wide screen they sit in the header too rather than on a row of their own."
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.2.14",
    "date": "2026-12-09",
    "new": [

@@ -1,6 +1,7 @@
 package net.kdhmedia.mochil.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -10,11 +11,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
@@ -39,9 +42,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The Library header on the phone: the libraries as pills, the status chips and the view / search buttons under them. On the web
- * (390px) the band is 80px tall with the covers starting at 96. Here every tappable row is a 44dp target, so two rows are 88dp;
- * the cover grid's own padding (taken down to the header's gutter in step 4) brings the covers into line.
+ * The Library header on the phone: the open shelf's name as a heading with one control beside it that changes shelf, and under
+ * them the status chips and the view / search buttons. On the web (390px) the band is 80px tall with the covers starting at 96.
+ * Here every tappable row is a 44dp target, so two rows are 88dp; the cover grid's own padding (taken down to the header's
+ * gutter in step 4) brings the covers into line.
+ *
+ * The shelf row was a pill per library until 0.3 of the web's shelf navigation (docs/ui-shelf-navigation.md §3): a shelf is a
+ * place rather than a filter, so what named it as one — a selected pill among eleven — became a heading and a picker.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -64,7 +71,9 @@ class LibraryHeaderTest {
     @Composable
     private fun Host(palette: AppPalette = AppPalette.Tide, mode: AppThemeMode = AppThemeMode.Dark, content: @Composable () -> Unit) {
         MochilTheme(AppThemeSelection(palette, mode), glow = false) {
-            Surface(Modifier.width(390.dp), color = MaterialTheme.colorScheme.background) { Column(Modifier.testTag("host")) { content() } }
+            Surface(Modifier.width(390.dp), color = MaterialTheme.colorScheme.background) {
+                Column(Modifier.testTag("host").padding(horizontal = MOBILE_CONTENT_GUTTER)) { content() }
+            }
         }
     }
 
@@ -79,16 +88,31 @@ class LibraryHeaderTest {
         onRetry: () -> Unit = {},
     ) = LibraryHeader(libraries, selected, onSelect, chips, actions, offline, onRetry, Modifier.testTag("header"))
 
-    @Test fun `every library is a pill, the open one is chosen, and a tap opens another`() {
+    @Test fun `the open shelf is the heading and the picker opens another`() {
         var opened: LibrarySummary? = null
         compose.setContent { Host { Header(onSelect = { opened = it }) } }
-        compose.onNodeWithText("Books").assertIsSelected()
+        compose.onNodeWithText("Books").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Switch shelf").performClick()
         compose.onNodeWithText("Anime").performClick()
         assertEquals(anime, opened)
     }
 
-    @Test fun `a notes vault is not a shelf to browse, so it has no pill`() {
+    @Test fun `the picker lists the shelves by name and ticks the open one`() {
         compose.setContent { Host { Header() } }
+        compose.onNodeWithContentDescription("Switch shelf").performClick()
+        compose.onNodeWithText("Shelves").assertIsDisplayed()
+        compose.onNodeWithText("Light Novels").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Open").assertIsDisplayed()
+    }
+
+    @Test fun `the shelf's name is drawn once, so no pill repeats the heading`() {
+        compose.setContent { Host { Header() } }
+        compose.onAllNodesWithText("Books").assertCountEquals(1)
+    }
+
+    @Test fun `a notes vault is not a shelf to browse, so it is not in the picker`() {
+        compose.setContent { Host { Header() } }
+        compose.onNodeWithContentDescription("Switch shelf").performClick()
         compose.onNodeWithText("Notes vault").assertDoesNotExist()
     }
 
@@ -165,11 +189,12 @@ class LibraryHeaderTest {
         compose.onNodeWithText("Unread").assertExists()
     }
 
-    @Test fun `the open library is brought into view when it is far along the row`() {
+    @Test fun `the picker holds every shelf however many there are`() {
         val many = (1..14).map { LibrarySummary("lib$it", "Shelf number $it", "books", 1) }
         compose.setContent { Host { Header(selected = many.last(), libraries = many) } }
-        compose.waitForIdle()
         compose.onNodeWithText("Shelf number 14").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Switch shelf").performClick()
+        compose.onNodeWithText("Shelf number 1").assertIsDisplayed()
     }
 
     @Test fun `golden Books Tide dark`() {
@@ -196,7 +221,7 @@ class LibraryHeaderTest {
         Goldens.assertMatches(compose.onNodeWithTag("host"), "library-header-counts-tide-dark-font2")
     }
 
-    @Test fun `golden a video shelf has pills and tools but no chips`() {
+    @Test fun `golden a video shelf has its picker and tools but no chips`() {
         compose.setContent { Host { Header(selected = anime, chips = null) } }
         Goldens.assertMatches(compose.onNodeWithTag("host"), "library-header-video-tide-dark")
     }
@@ -208,12 +233,10 @@ class LibraryHeaderTest {
         Goldens.assertMatches(compose.onNodeWithTag("host"), "library-header-books-tide-dark-font2")
     }
 
-    @Test fun `golden a row of many libraries fades at the edge that has more`() {
-        val many = listOf(books, novels, anime, music,
-            LibrarySummary("podcasts", "Podcasts", "podcasts", 3), LibrarySummary("audiobooks", "Audiobooks", "audiobooks", 5),
-            LibrarySummary("manga", "Manga", "manga", 7), LibrarySummary("documents", "Documents", "documents", 2))
-        compose.setContent { Host { Header(libraries = many) } }
-        Goldens.assertMatches(compose.onNodeWithTag("host"), "library-header-many-tide-dark")
+    @Test fun `golden a long shelf name is cut rather than pushing the picker off the row`() {
+        val long = LibrarySummary("long", "A shelf whose name would run the picker off the row", "books", 4)
+        compose.setContent { Host { Header(selected = long, libraries = listOf(long, books, anime)) } }
+        Goldens.assertMatches(compose.onNodeWithTag("host"), "library-header-long-name-tide-dark")
     }
 
     @Test fun `golden offline`() {
