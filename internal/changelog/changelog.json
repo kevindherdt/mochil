@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.2.16",
+   "date": "2026-12-09",
+   "changes": [
+    "Opening Settings and then Sources no longer closes the app. On 0.2.15 that screen's state holder was missing the constructor the platform builds screen state with, so the app died before the screen was drawn and before any server was contacted: an attempt to add a Jellyfin server looked like a server that refused it. The constructor exists now, so the form opens and the address, username and password reach the server."
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.2.15",
    "date": "2026-12-09",
    "changes": [

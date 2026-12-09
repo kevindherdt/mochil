@@ -41,6 +41,9 @@ class ViewModelFactoryContractTest {
         // whose constructor actually broke the OPDS screen was the one nobody checked.
         net.kdhmedia.mochil.opds.OpdsViewModel::class.java,
         net.kdhmedia.mochil.webdav.WebDavViewModel::class.java,
+        // Found the same way twice over, on 9 Dec 2026: absent from this list *and* missing the
+        // overload, so it crashed on a phone (Settings → Sources) before anyone here could see it.
+        net.kdhmedia.mochil.jellyfin.JellyfinViewModel::class.java,
     )
 
     @Test
