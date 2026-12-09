@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.2.19",
+   "date": "2026-12-09",
+   "changes": [
+    "A Quick Connect sign-in no longer ends because the phone could not reach the server for a moment. Approving the code means leaving the app to read it somewhere else, and a phone that restricts this app's data in the background answers that check with a name it cannot look up, which used to end the pairing and throw away a code that was still good for ten minutes. The code now stays on screen for two minutes of unanswered polls and the dialog says it is still trying. An address typed without http:// or https:// is also answered with a sentence instead of an error that names no cause."
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.2.18",
    "date": "2026-12-09",
    "changes": [
