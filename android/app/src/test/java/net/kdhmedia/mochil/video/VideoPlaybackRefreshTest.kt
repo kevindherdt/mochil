@@ -7,6 +7,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import net.kdhmedia.mochil.auth.DeviceCredential
 import net.kdhmedia.mochil.catalogue.ShadowDeviceCredentialStore
+import net.kdhmedia.mochil.video.source.VideoSourceRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,8 +29,8 @@ class VideoPlaybackRefreshTest {
         }
         server.start()
         try {
-            val vm = VideoViewModel(RuntimeEnvironment.getApplication())
-            VideoViewModel::class.java.getDeclaredField("credential").apply { isAccessible = true }.set(vm, DeviceCredential("http://127.0.0.1:${server.address.port}", "test", "test"))
+            val credential = DeviceCredential("http://127.0.0.1:${server.address.port}", "test", "test")
+            val vm = VideoViewModel(RuntimeEnvironment.getApplication(), VideoSourceRegistry({ credential }))
             vm.open("tv", "tv")
             vm.openShow(VideoShow("Show", "Show", "show", 2, listOf(1, 2), ""), 2)
             fun awaitPosition(expected: Double) {

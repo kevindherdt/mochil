@@ -21,7 +21,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -33,6 +32,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import net.kdhmedia.mochil.auth.DeviceCredentialStore
+import net.kdhmedia.mochil.jellyfin.JellyfinPlaybackProgress
+import net.kdhmedia.mochil.jellyfin.jellyfinVideoSources
 import net.kdhmedia.mochil.diagnostics.PerformanceDiagnostics
 import net.kdhmedia.mochil.isTelevisionDevice
 import net.kdhmedia.mochil.playback.shouldPersistPeriodicProgress
@@ -56,6 +57,8 @@ class VideoPlayerActivity : ComponentActivity() {
         VideoScrubController(lifecycleScope, BoundedLruCache(maxEntries = 24)) { seconds, bitmap -> scrubPreview.showFrame(seconds, bitmap) }
     }
     private var closeRequested = false
+    private val jellyfinProgress by lazy { JellyfinPlaybackProgress(jellyfinVideoSources(applicationContext)) }
+
     private val progressReporter by lazy {
         VideoProgressReporter(lifecycleScope, journal = deviceCredential?.let { videoProgressJournalOrNull(this, it) },
             onPersistenceFailure = { PerformanceDiagnostics.record("storage", "video_progress_save_failed") })
@@ -99,8 +102,7 @@ class VideoPlayerActivity : ComponentActivity() {
         recovery.transition(videoPlaybackIdentityKey(libraryId, itemId))
         if (libraryId.isBlank() || itemId.isBlank() || playbackEntries[activeIndex].url.isBlank()) return finish()
 
-        val httpSource = DefaultHttpDataSource.Factory().apply { credential?.let { setDefaultRequestProperties(mapOf("Authorization" to "Bearer ${it.token}")) } }
-        val dataSource = BoboMediaDataSourceFactory(this, httpSource)
+        val dataSource = videoPlaybackDataSource(this, playbackEntries, credential)
         val exoPlayer = ExoPlayer.Builder(this).setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(dataSource)).build()
         player = exoPlayer
         playerOverlay = VideoPlayerOverlay(this, onClose = ::closePlayer, onRotate = ::toggleOrientation, onAudioTracks = ::showAudioTracks, onSubtitleTracks = ::showSubtitleTracks, onPictureInPicture = ::enterVideoPictureInPicture, title = playbackEntries[activeIndex].title, television = television)
@@ -385,6 +387,10 @@ class VideoPlayerActivity : ComponentActivity() {
     }
 
     private fun saveProgress(entry: VideoPlaybackEntry, position: Long, duration: Long, finished: Boolean, explicitSeek: Boolean = false) {
+        if (jellyfinProgress.handles(entry.libraryId)) {
+            jellyfinProgress.report(entry.libraryId, entry.itemId, position, finished)
+            return
+        }
         if (entry.libraryId == "local" || entry.libraryId.startsWith("webdav:")) return
         val credential = deviceCredential ?: return
         progressReporter.submit(credential, entry, position, duration, finished, explicitSeek)
@@ -395,6 +401,7 @@ class VideoPlayerActivity : ComponentActivity() {
         closeRequested = true
         PerformanceDiagnostics.record("playback", "video_close")
         saveProgress()
+        jellyfinProgress.finish()
         if (android.os.Build.VERSION.SDK_INT >= 31 && this::playerView.isInitialized) {
             setPictureInPictureParams(pictureInPictureParams(autoEnter = false))
         }

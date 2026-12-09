@@ -12,6 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +37,7 @@ fun SourceHubScreen(onBack: () -> Unit) {
     when (active) {
         "opds" -> return OpdsScreen(onBack = { active = null })
         "webdav" -> return WebDavScreen(onBack = { active = null })
+        "jellyfin" -> return JellyfinScreen(onBack = { active = null })
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -57,6 +59,12 @@ fun SourceHubScreen(onBack: () -> Unit) {
                 detail = "Read-only access to cloud folders, books, audio, and video.",
                 icon = { Icon(Icons.Outlined.Cloud, null, tint = MaterialTheme.colorScheme.primary) },
             ) { active = "webdav" }
+            HorizontalDivider(Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            SourceRow(
+                title = "Jellyfin",
+                detail = "Films and series from your own Jellyfin server.",
+                icon = { Icon(Icons.Outlined.VideoLibrary, null, tint = MaterialTheme.colorScheme.primary) },
+            ) { active = "jellyfin" }
         }
         Text(
             "Connections and credentials stay encrypted on this device. Removing a source never changes its remote files.",
