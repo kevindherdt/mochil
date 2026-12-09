@@ -2,6 +2,20 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.3.0",
+   "date": "2026-12-09",
+   "new": [
+    "A Jellyfin server's film and television libraries sit on the shelf beside the OPDS ones. Sign in with the server address and a username and password, or with a code the server shows, and its movies, shows, seasons and episodes browse like any other library.",
+    "Films and episodes play in the app. A file the phone can read plays as it is; one it cannot is asked for again as a transcode, at the bitrate the playback setting chooses.",
+    "Subtitle tracks come from the server. A title's position is reported back while it plays, so the resume row on the server is right for the next device that opens it."
+   ],
+   "changes": [
+    "Marking a title watched, or dismissing it from Continue Watching, now reaches the server rather than staying on the phone.",
+    "The Jellyfin password is used once to sign in and never stored: the device keeps an access token in the encrypted store, in its own slot, apart from the Mochil sign-in."
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.2.13",
    "date": "2026-12-08",
    "new": [

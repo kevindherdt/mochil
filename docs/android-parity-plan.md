@@ -1,6 +1,7 @@
 # Android parity, round 2: the web's December changes and the themes
 
-**Status: DRAFT 7 Dec 2026, waiting for Kevin. Facts checked against `50b78c1a`.**
+**Status: SHIPPED — every step landed in 0.2.13; the Jellyfin source followed in 0.3.0. Kept as the record of what the round
+was for rather than a live plan.**
 Starts when the web is settled (Kevin's ruling: the web is finished before APK work resumes). Round 1 is
 `docs/android-ui-plan.md`. Its steps 0–4 and 6–8 shipped with 0.2.0, step 5 is half done, and this plan builds on that
 work rather than redoing it. Visual spec: the web app as served at `/`, plus the mock-ups. Same rules as round 1: one
