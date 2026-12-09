@@ -2,7 +2,7 @@
  "entries": [
   {
    "component": "android",
-   "version": "0.3.0",
+   "version": "0.2.14",
    "date": "2026-12-09",
    "new": [
     "A Jellyfin server's film and television libraries sit on the shelf beside the OPDS ones. Sign in with the server address and a username and password, or with a code the server shows, and its movies, shows, seasons and episodes browse like any other library.",
