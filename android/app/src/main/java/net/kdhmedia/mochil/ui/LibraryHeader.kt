@@ -122,16 +122,16 @@ private fun ShelfMenu(shelves: List<LibrarySummary>, selected: LibrarySummary, o
         TextButton(
             onClick = { open = true },
             modifier = Modifier.semantics { contentDescription = "Switch shelf" },
-            shape = RoundedCornerShape(MochilRadius.pill),
+            shape = RoundedCornerShape(MochilRadius.r8),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = MochilSpace.s12),
-            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
         ) {
             Icon(libraryGlyph(selected.kind, selected.id), contentDescription = null, modifier = Modifier.size(MochilChrome.iconSmall))
             Text("Shelf", Modifier.padding(start = MochilSpace.s4), style = MaterialTheme.typography.labelLarge)
             Icon(
                 LucideIcons.ChevronRight,
                 contentDescription = null,
-                modifier = Modifier.padding(start = MochilSpace.s4).size(MochilChrome.iconSmall).rotate(90f),
+                modifier = Modifier.padding(start = MochilSpace.s4).size(14.dp).rotate(90f),
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.widthIn(min = 200.dp)) {
