@@ -39,7 +39,7 @@ class VideoPlaybackAuthorizationTest {
     fun `an origin is scheme, host and port and nothing else`() {
         assertEquals("https://jelly.example:443", videoPlaybackOrigin("https://jelly.example/Videos/m1/stream?x=1"))
         assertEquals("https://jelly.example:8920", videoPlaybackOrigin("https://Jelly.Example:8920/Items"))
-        assertEquals("http://192.168.50.20:8096", videoPlaybackOrigin("http://192.168.50.20:8096/Videos/1"))
+        assertEquals("http://192.168.1.5:8096", videoPlaybackOrigin("http://192.168.1.5:8096/Videos/1"))
         assertNull("a relative url has no origin to trust", videoPlaybackOrigin("/Videos/1/stream"))
         assertNull(videoPlaybackOrigin(""))
     }
