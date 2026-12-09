@@ -173,6 +173,7 @@ internal fun TvConnectedApp(
             dashboardViewModel = dashboardViewModel,
             focusRail = leaveToRail,
             onPlayVideo = playVideo,
+            shelfRequests = rememberTvVideoRows(libraryViewModel),
         )
     } }
     // Above the content, below the rail: Box children paint in declaration order, so this has to come after the frame —

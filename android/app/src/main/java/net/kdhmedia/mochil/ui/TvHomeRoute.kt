@@ -27,16 +27,11 @@ internal fun TvHomeRoute(
     dashboardViewModel: DashboardViewModel,
     focusRail: () -> Unit,
     onPlayVideo: (VideoItem) -> Unit,
+    shelfRequests: List<VideoShelfRequest> = emptyList(),
 ) {
     val dashboard by dashboardViewModel.state.collectAsStateWithLifecycle()
-    val libraries by libraryViewModel.state.collectAsStateWithLifecycle()
-    // Home reads as a streaming service only if it fills with the libraries' newest titles, not just the two resume
-    // rows; the rail's video libraries decide which rows exist, so a disabled or removed library takes its row with it.
-    val shelfRequests = remember(libraries.allLibraries) {
-        libraries.allLibraries
-            .filter { LibraryKind.fromWire(it.kind).category == LibraryCategory.Video }
-            .map { VideoShelfRequest(it.id, it.name) }
-    }
+    // No catalogue observation here: the rail owns the library list, and Home's rows are handed to it already
+    // projected, so a library the rail hides or reorders takes its Home row with it instead of Home asking again.
     LaunchedEffect(shelfRequests) { videoViewModel.loadShelves(shelfRequests) }
     val shelves by videoViewModel.shelves.collectAsStateWithLifecycle()
     TvHomeScreen(

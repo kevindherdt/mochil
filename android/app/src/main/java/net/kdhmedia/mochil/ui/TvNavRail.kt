@@ -78,10 +78,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import net.kdhmedia.mochil.catalogue.LibraryCategory
 import net.kdhmedia.mochil.catalogue.LibraryShellProjection
 import net.kdhmedia.mochil.catalogue.LibrarySummary
 import net.kdhmedia.mochil.catalogue.LibraryViewModel
 import net.kdhmedia.mochil.catalogue.shellProjection
+import net.kdhmedia.mochil.video.VideoShelfRequest
 
 /**
  * Width the rail always occupies; it opens over the content, never pushing it, while it has focus. The resting width
@@ -133,6 +135,24 @@ internal fun TvNavRailHost(
     val flow = remember(libraryViewModel) { libraryViewModel.state.map { it.shellProjection() }.distinctUntilChanged() }
     val shell by flow.collectAsStateWithLifecycle(initialValue = LibraryShellProjection())
     TvNavRail(shell.libraries.inTvOrder(), tvRailSelectedKey(route, shell.selected?.id), onHome, onLibrary, onSettings, onBack, entry, modifier)
+}
+
+/**
+ * The rows Home draws above its resume rails, taken from the same projection the rail draws.
+ *
+ * Home must not observe the catalogue itself: the rail owns the library list, so a library that is hidden,
+ * reordered or disabled moves its Home row with it, and Home keeps no second opinion about what exists.
+ */
+@Composable
+internal fun rememberTvVideoRows(libraryViewModel: LibraryViewModel): List<VideoShelfRequest> {
+    val flow = remember(libraryViewModel) { libraryViewModel.state.map { it.shellProjection() }.distinctUntilChanged() }
+    val shell by flow.collectAsStateWithLifecycle(initialValue = LibraryShellProjection())
+    val ordered = shell.libraries.inTvOrder()
+    return remember(ordered) {
+        ordered
+            .filter { LibraryKind.fromWire(it.kind).category == LibraryCategory.Video }
+            .map { VideoShelfRequest(it.id, it.name) }
+    }
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)

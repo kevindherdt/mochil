@@ -179,7 +179,7 @@ internal fun TvHomeScreen(
 @Composable
 private fun TvHomeHeader(focus: androidx.compose.runtime.MutableState<TvHomeFocus?>, initial: TvHomeFocus?) {
     val shown = focus.value ?: initial
-    Column(Modifier.fillMaxWidth(.7f).padding(start = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth(.7f).padding(start = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val shown = focus.value ?: initial
         if (shown != null) {
             // The sheets put a small caps eyebrow over the billboard title saying which rail it came from; it was
@@ -190,7 +190,9 @@ private fun TvHomeHeader(focus: androidx.compose.runtime.MutableState<TvHomeFocu
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
             )
-            Text(shown.title, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 28.sp), fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // One line unless the title needs two: minLines = 2 reserved a whole extra line under every short title,
+            // which on a 540dp TV was a third of the height the next row needed.
+            Text(shown.title, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 28.sp), fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val line = listOf(shown.detail, shown.progress.takeIf { it >= .01f }?.let { "${(it * 100).toInt()}% ${if (shown.label == "Continue listening") "listened" else "watched"}" }.orEmpty()).filter(String::isNotBlank).joinToString(" · ")
             if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             // A billboard without its progress is just a poster: how far in you are is the reason to resume.
@@ -224,9 +226,9 @@ private fun <T> TvSection(
     onFocused: (T) -> Unit,
     square: Boolean = false,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
-        LazyRow(Modifier.focusRestorer().focusGroup(), contentPadding = PaddingValues(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyRow(Modifier.focusRestorer().focusGroup(), contentPadding = PaddingValues(start = 8.dp, end = 12.dp, top = 2.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(values, key = { _, value -> itemKey(value) }) { index, value ->
                 val tileTitle = name(value)
                 // Focus scrolling asks for the focused frame only, so on a short window at a large text size the tile's
@@ -258,7 +260,9 @@ private fun <T> TvSection(
                         }
                     }
                     Column(Modifier.padding(horizontal = 4.dp)) {
-                        Text(tileTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // bodyMedium, not titleSmall: at 132dp a titleSmall caption lost about a quarter of a
+                        // series name to an ellipsis, and a row of "JoJo's Bizar…" reads as broken rather than dense.
+                        Text(tileTitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(detail(value).ifBlank { " " }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -312,11 +316,12 @@ private fun videoContext(item: VideoItem): String = listOfNotNull(
     item.episode.takeIf { it > 0 }?.let { "S${item.season}E$it" },
 ).joinToString(" · ")
 
-/**
- * A shelf card leads with the series when the item is an episode. Six cards all captioned "Episode 1" tell a viewer
- * nothing about what to watch, which is what a date-ordered library row hands back.
- */
-private fun tvShelfName(item: VideoItem): String = tvCleanTitle(item.show.ifBlank { item.displayTitle })
+/** A shelf card leads with the series when the item is an episode, and without the trailing year: 132dp fits about
+ * eighteen characters, so "Baki Hanma (2021)" spent a quarter of the caption on a number nobody reads in a row. */
+private fun tvShelfName(item: VideoItem): String =
+    tvCleanTitle(item.show.ifBlank { item.displayTitle }).replace(TRAILING_YEAR, "")
+
+private val TRAILING_YEAR = Regex("\\s*\\((?:19|20)\\d{2}\\)\\s*$")
 
 /** The line under a shelf card: the season/episode marker, then the episode's own title when it has one. */
 private fun tvShelfDetail(item: VideoItem): String = if (item.show.isBlank()) {
