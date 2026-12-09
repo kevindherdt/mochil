@@ -1,7 +1,7 @@
 ---
 title: Mochil codex index
 created: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-09
 type: index
 tags: [project]
 sources: []
@@ -12,7 +12,7 @@ sources: []
 Read this before exploring an unfamiliar area, then the 2–3 pages it names.
 Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 
-**Total pages:** 23 · **Last updated:** 2026-12-09
+**Total pages:** 24 · **Last updated:** 2026-12-09
 
 ## Architecture
 
@@ -36,6 +36,7 @@ Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 - [[streaming-without-a-write-timeout]] — no global WriteTimeout, so long transfers need a per-write deadline or a stalled peer holds the slot.
 - [[a-csrf-token-must-survive-a-second-render]] — Firefox re-fetches the page as an image; minting per render bricks the form.
 - [[a-retry-allowance-counts-consecutive-failures]] — a bounded retry must clear on real progress (`FRAG_LOADED`), not on a parsed manifest.
+- [[a-second-writer-drops-the-device-rows]] — a resume that wrote only the server's list emptied the rail of its `jellyfin:*` rows until a restart.
 - [[a-poll-failure-is-not-a-pairing-failure]] — Quick Connect's poll runs while the user is in another app; one unanswered poll must not throw the code away.
 - [[a-debug-apk-cannot-install-over-the-emulator]] — the emulator runs the release-key build; a debug APK fails the signature check, and uninstalling to get past it loses the Jellyfin connection.
 - [[a-cutover-drops-the-head-tags-nothing-asserts]] — a document move silently loses the `<head>`; diff it tag by tag and assert manifest *contents*, not just that it is served.

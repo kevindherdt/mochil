@@ -196,8 +196,25 @@ UA margin. Page `ua-stylesheet-sets-a-checkbox-margin`; the input border also mo
   the same code; a server that never answers stops after the allowance). Page
   `docs/codex/gotchas/a-poll-failure-is-not-a-pairing-failure.md`. Index 23 pages.
 
-- 2026-12-09 — **A debug APK cannot install over the emulator.** The TV emulator runs the release-key
-  build, so `assembleDirectDebug` is rejected with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` and the obvious
-  workaround (uninstall) destroys the Jellyfin connection under test. Build `assembleDirectOptimized`,
-  compare `apksigner verify --print-certs` digests with the installed app, then `install -r`. Page
-  `docs/codex/gotchas/a-debug-apk-cannot-install-over-the-emulator.md`.
+## 2026-12-09 — a second writer drops the device rows
+- Two refreshes wrote the Android rail and only one composed this device's `jellyfin:*` rows: the library summary
+  refresh on every `ON_RESUME` assigned the server's list straight into `allLibraries`, so a return from the player
+  emptied the rail until the app restarted, and a first sign-in refreshed the registry with nothing listening.
+  `VideoLibraries.afterSummaries`/`recompose` now fold the device rows back in through the same compose step a cold
+  start uses, `DeviceLibraryEvents` lets the registry tell the shelf a connection changed (good answer and `forget`
+  only), and `navigation.saveLibraries` still stores the server's list alone. Locked by five `VideoLibrariesTest`
+  cases and `JellyfinLibraryRegistryTest`. Page `docs/codex/gotchas/a-second-writer-drops-the-device-rows.md`.
+  Index 24 pages.
+- Two consequences of the same tick came out of review. The network refresh wrote a shelf composed *before* its call,
+  so a sign-in that landed in between was lost for good — its tick had already been consumed — and `refreshInto` now
+  composes at the moment it writes. And a sign-out that took the selected row off the rail left the fallback library
+  selected with nothing loading it, because every tap path early-returns on an unchanged id: the collector now loads
+  the replacement itself, like `setLibraryVisible`. Locked by `DeviceLibrarySignOutTest` (RED without the load) and
+  the four `refreshInto` cases in `VideoLibrariesTest`.
+
+## 2026-12-09 — a debug APK cannot install over the emulator
+- The TV emulator runs the release-key build, so `assembleDirectDebug` is rejected with
+  `INSTALL_FAILED_UPDATE_INCOMPATIBLE` and the obvious workaround (uninstall) destroys the Jellyfin connection
+  under test. Build `:app:assembleDirectOptimized`, compare `apksigner verify --print-certs` digests with the
+  installed app, then `install -r`. Page `docs/codex/gotchas/a-debug-apk-cannot-install-over-the-emulator.md`.
+  Index 25 pages.

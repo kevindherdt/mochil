@@ -1,6 +1,7 @@
 package net.kdhmedia.mochil.jellyfin
 
 import android.content.Context
+import net.kdhmedia.mochil.catalogue.DeviceLibraryEvents
 import net.kdhmedia.mochil.catalogue.LibrarySummary
 
 /**
@@ -28,6 +29,9 @@ internal class JellyfinLibraryRegistry(
             .onSuccess { views ->
                 directory.save(connection.id, jellyfinLibraries(connection, views))
                 directory.saveDropped(connection.id, jellyfinDroppedLibraries(views))
+                // A screen that signs this server in is not the one drawing the rail: tell it the rows changed, or
+                // they stay off the rail until the app is restarted.
+                DeviceLibraryEvents.changed()
             }
     }
 
@@ -35,5 +39,8 @@ internal class JellyfinLibraryRegistry(
     fun dropped(connectionId: String): Int = directory.dropped(connectionId)
 
     /** Signing out takes that server's libraries off the rail with it. */
-    fun forget(connectionId: String) = directory.remove(connectionId)
+    fun forget(connectionId: String) {
+        directory.remove(connectionId)
+        DeviceLibraryEvents.changed()
+    }
 }
