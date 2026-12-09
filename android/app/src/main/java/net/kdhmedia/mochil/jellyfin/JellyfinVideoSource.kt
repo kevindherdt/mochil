@@ -107,7 +107,7 @@ internal class JellyfinVideoSource(
         val response = try {
             if (watched) transport.post(url, headers, "{}") else transport.delete(url, headers)
         } catch (failure: IOException) {
-            throw JellyfinError.Unreachable(failure)
+            throw JellyfinError.Unreachable(failure, connection.serverUrl)
         }
         when (response.code) {
             401, 403 -> throw JellyfinError.Auth("Jellyfin session expired — sign in again.")
@@ -147,7 +147,7 @@ internal class JellyfinVideoSource(
         val response = try {
             transport.get(url, headers)
         } catch (failure: IOException) {
-            throw JellyfinError.Unreachable(failure)
+            throw JellyfinError.Unreachable(failure, connection.serverUrl)
         }
         return when (response.code) {
             401, 403 -> throw JellyfinError.Auth("Jellyfin session expired — sign in again.")

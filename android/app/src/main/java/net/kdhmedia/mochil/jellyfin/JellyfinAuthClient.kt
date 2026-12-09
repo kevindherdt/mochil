@@ -24,7 +24,7 @@ internal class JellyfinAuthClient(private val transport: JellyfinTransport = OkH
                 body,
             )
         } catch (io: IOException) {
-            throw JellyfinError.Unreachable(io)
+            throw JellyfinError.Unreachable(io, base)
         }
         if (response.code == 401 || response.code == 403) throw JellyfinError.Auth(jellyfinAuthMessage(response.body))
         if (response.code !in 200..299) throw JellyfinError.BadResponse()

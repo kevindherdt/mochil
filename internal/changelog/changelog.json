@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.2.18",
+   "date": "2026-12-09",
+   "changes": [
+    "The message for a Jellyfin server that cannot be reached now names the address the app tried, and says the name did not resolve instead of saying the address does not exist. A report from a phone can then be checked against what was typed, because a mistyped address and a name this network cannot look up used to read the same."
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.2.17",
    "date": "2026-12-09",
    "changes": [
