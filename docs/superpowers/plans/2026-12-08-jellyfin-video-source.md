@@ -312,30 +312,35 @@ Built as: the player tries the file as it is and retries once with a transcode, 
 
 ---
 
-### Task 6: Progress, watched state and the resume row
+### Task 6: Progress, watched state, resume row
+
+Built as: a Jellyfin title's position goes to the server through `JellyfinProgressSink`, from the one place the player
+already writes progress, and Mochil's own path is untouched. No `VideoProgressSink` interface over both: the Mochil path
+carries a revision, a journal and a conflict protocol that a shared interface would flatten into the lowest common
+denominator, and the branch is one `if`.
 
 **Files:**
-- Create: `android/app/src/main/java/net/kdhmedia/mochil/video/source/VideoProgressSink.kt`
-- Create: `android/app/src/main/java/net/kdhmedia/mochil/video/source/MochilProgressSink.kt`
-- Create: `android/app/src/main/java/net/kdhmedia/mochil/jellyfin/JellyfinProgressSink.kt`
-- Create: `android/app/src/main/java/net/kdhmedia/mochil/jellyfin/JellyfinSessionClient.kt`
-- Modify: `video/source/JellyfinVideoSource.kt` (`continueWatching`, `setWatched`, `dismissContinueWatching`)
-- Test: `android/app/src/test/java/net/kdhmedia/mochil/jellyfin/JellyfinSessionClientTest.kt`
-- Test: `android/app/src/test/java/net/kdhmedia/mochil/jellyfin/JellyfinProgressSinkTest.kt`
+- Add: `jellyfin/JellyfinSessionClient.kt`, `jellyfin/JellyfinProgressSink.kt`, `jellyfin/JellyfinPlaybackProgress.kt`
+- Modify: `jellyfin/JellyfinApi.kt` (`jellyfinSessionUrl`, `jellyfinAuthHeaders`, `jellyfinPlayedUrl`, `jellyfinHideFromResumeUrl`), `jellyfin/JellyfinVideoSource.kt` (`sinkFor`/`dismissContinueWatching`)
+- Modify: `video/VideoPlayerActivity.kt` (the branch in `saveProgress`, `finish()` on close)
+- Test: `jellyfin/JellyfinProgressTest.kt`, `jellyfin/JellyfinPlaybackProgressTest.kt`
 
 **Interfaces:**
-- Consumes: `VideoProgressJournal`, `VideoProgressReporter`, `VideoPlaybackEntry`.
-- Produces: `internal interface VideoProgressSink { fun start(entry: VideoPlaybackEntry); fun progress(entry: VideoPlaybackEntry, positionMs: Long, paused: Boolean); fun stop(entry: VideoPlaybackEntry, positionMs: Long); fun setWatched(entry: VideoPlaybackEntry, watched: Boolean) }`; `internal fun ticksFromMillis(ms: Long): Long = ms * 10_000L`; `internal class JellyfinProgressSink(connection, transport, client: JellyfinSessionClient)` with a `lastSent` map enforcing last-write-wins per item.
+- `internal fun ticksFromMillis(ms: Long): Long` — Jellyfin counts 100 ns ticks.
+- `JellyfinSessionClient.playing/progress/stopped(itemId, mediaSourceId, playSessionId, positionMs, …)` — `POST /Sessions/Playing[/Progress|/Stopped]`, token in the header, an `IOException` swallowed.
+- `JellyfinProgressSink` — one session id per playback, generated locally; start once, then progress, then stop.
+- `JellyfinPlaybackProgress.report(libraryId, itemId, position, finished)` / `.finish()` — decides whether the item is Jellyfin's, stops the item a queue has moved past at the position it reached, and ends the session when the player closes.
 
-- [ ] **Step 1: Write the failing tick test** — `ticksFromMillis(0) == 0`, `ticksFromMillis(1_500) == 15_000_000`, negative input clamps to 0; a session start body carries `ItemId`, `MediaSourceId`, `PlaySessionId`, `PositionTicks` and no token in the body.
-- [ ] **Step 2: Run it to watch it fail.**
-- [ ] **Step 3: Implement `JellyfinSessionClient`** (`/Sessions/Playing`, `/Sessions/Playing/Progress`, `/Sessions/Playing/Stopped`, `/Users/{uid}/PlayedItems/{id}`).
-- [ ] **Step 4: Run it to watch it pass.**
-- [ ] **Step 5: Write the failing sink test** — two progress writes, newest wins; an older write after a newer one is dropped; a transport failure leaves the journal entry for replay and does not throw; a stop after a failure still replays.
-- [ ] **Step 6: Run, implement, run.**
-- [ ] **Step 7: `MochilProgressSink`** wraps today's `VideoProgressClient` unchanged, and `VideoPlayerActivity` writes through the sink resolved by the entry's library id.
-- [ ] **Step 8: Merge the resume row** — Jellyfin `Items/Resume` entries after the server's, deduplicated by `sourceKey + itemId`, capped at 10; test the order and the cap.
-- [ ] **Step 9: Gates and commit** — `Android: Jellyfin progress and watched state`.
+- [x] **Step 1: Write the failing report test** — ticks from milliseconds; the three session URLs; a body naming the item, the session and the position, with no token in the URL or the body; a paused report; a network failure that never reaches the player.
+- [x] **Step 2: Run it to watch it fail.**
+- [x] **Step 3: Implement `JellyfinSessionClient` and `JellyfinProgressSink`** and run.
+- [x] **Step 4: Write the failing handoff test** — a Mochil library sends nothing; the first report starts and the second moves; the next item in a queue stops the previous one where it got to; a finished item is stopped and plays again from a fresh session; closing stops once; a signed-out library is silent.
+- [x] **Step 5: Implement `JellyfinPlaybackProgress`** and wire it into the player's single progress write.
+- [x] **Step 6: Resume row** — no work needed: the rail already asks `source.continueWatching(current.libraryId)`, and `VideoSourceRegistry` already routes a `jellyfin:` library to its own source. The plan's "merge two servers into one rail" assumed one window could mix them; a window is one library, so the rail is one server's.
+- [x] **Step 7: Dismiss** — `POST /Users/{id}/Items/{item}/HideFromResume?hide=true`, and a refusal is swallowed: the tile is already gone on the phone, and a server that did not take the report is not worth interrupting a grid for.
+- [x] **Step 8: Watched state** — already `POST`/`DELETE /Users/{id}/PlayedItems/{item}`, now built in `JellyfinApi` with the rest of the URLs.
+- [ ] **Step 9: Device check** — not done; no Jellyfin server on this network. The reports, their bodies and the queue handoff are pinned by tests.
+- [x] **Step 10: Gates and commit** — `Android: report Jellyfin playback progress`.
 
 ---
 

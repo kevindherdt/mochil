@@ -31,7 +31,10 @@ class JellyfinPlaybackTest {
             return JellyfinResponse(200, body)
         }
 
-        override fun post(url: String, headers: Map<String, String>, body: String) = JellyfinResponse(200, body)
+        override fun post(url: String, headers: Map<String, String>, body: String): JellyfinResponse {
+            calls += url
+            return JellyfinResponse(200, body)
+        }
 
         override fun delete(url: String, headers: Map<String, String>) = JellyfinResponse(204, "")
     }
@@ -140,6 +143,41 @@ class JellyfinPlaybackTest {
     @Test
     fun `an item without media sources offers no tracks rather than failing the grid`() {
         assertTrue(jellyfinSubtitles(JSONObject("""{"Id":"m1"}"""), "https://jelly.example", "m1").isEmpty())
+    }
+
+    @Test
+    fun `watched state and dismissal are the server's own endpoints`() {
+        assertEquals(
+            "https://jelly.example/Users/user-1/PlayedItems/m1",
+            jellyfinPlayedUrl("https://jelly.example/", "user-1", "m1"),
+        )
+        assertEquals(
+            "https://jelly.example/Users/user-1/Items/m1/HideFromResume?hide=true",
+            jellyfinHideFromResumeUrl("https://jelly.example", "user-1", "m1"),
+        )
+    }
+
+    @Test
+    fun `dismissing a title takes it off the server's resume row without calling it watched`() {
+        val transport = Recording()
+        source(transport).dismissContinueWatching(item())
+        assertEquals(
+            listOf("https://jelly.example/Users/user-1/Items/m1/HideFromResume?hide=true"),
+            transport.calls,
+        )
+        assertTrue("dismissing is not watching", transport.calls.none { it.contains("PlayedItems") })
+    }
+
+    @Test
+    fun `a dismissal the server refuses is silent, because the tile is already gone here`() {
+        val refusing = object : JellyfinTransport {
+            override fun get(url: String, headers: Map<String, String>) = JellyfinResponse(500, "")
+            override fun post(url: String, headers: Map<String, String>, body: String) =
+                throw java.io.IOException("offline")
+
+            override fun delete(url: String, headers: Map<String, String>) = JellyfinResponse(500, "")
+        }
+        source(refusing).dismissContinueWatching(item())
     }
 
     @Test

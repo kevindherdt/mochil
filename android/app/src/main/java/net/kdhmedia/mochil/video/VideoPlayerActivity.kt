@@ -32,6 +32,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import net.kdhmedia.mochil.auth.DeviceCredentialStore
+import net.kdhmedia.mochil.jellyfin.JellyfinPlaybackProgress
+import net.kdhmedia.mochil.jellyfin.jellyfinVideoSources
 import net.kdhmedia.mochil.diagnostics.PerformanceDiagnostics
 import net.kdhmedia.mochil.isTelevisionDevice
 import net.kdhmedia.mochil.playback.shouldPersistPeriodicProgress
@@ -55,6 +57,8 @@ class VideoPlayerActivity : ComponentActivity() {
         VideoScrubController(lifecycleScope, BoundedLruCache(maxEntries = 24)) { seconds, bitmap -> scrubPreview.showFrame(seconds, bitmap) }
     }
     private var closeRequested = false
+    private val jellyfinProgress by lazy { JellyfinPlaybackProgress(jellyfinVideoSources(applicationContext)) }
+
     private val progressReporter by lazy {
         VideoProgressReporter(lifecycleScope, journal = deviceCredential?.let { videoProgressJournalOrNull(this, it) },
             onPersistenceFailure = { PerformanceDiagnostics.record("storage", "video_progress_save_failed") })
@@ -383,6 +387,10 @@ class VideoPlayerActivity : ComponentActivity() {
     }
 
     private fun saveProgress(entry: VideoPlaybackEntry, position: Long, duration: Long, finished: Boolean, explicitSeek: Boolean = false) {
+        if (jellyfinProgress.handles(entry.libraryId)) {
+            jellyfinProgress.report(entry.libraryId, entry.itemId, position, finished)
+            return
+        }
         if (entry.libraryId == "local" || entry.libraryId.startsWith("webdav:")) return
         val credential = deviceCredential ?: return
         progressReporter.submit(credential, entry, position, duration, finished, explicitSeek)
@@ -393,6 +401,7 @@ class VideoPlayerActivity : ComponentActivity() {
         closeRequested = true
         PerformanceDiagnostics.record("playback", "video_close")
         saveProgress()
+        jellyfinProgress.finish()
         if (android.os.Build.VERSION.SDK_INT >= 31 && this::playerView.isInitialized) {
             setPictureInPictureParams(pictureInPictureParams(autoEnter = false))
         }

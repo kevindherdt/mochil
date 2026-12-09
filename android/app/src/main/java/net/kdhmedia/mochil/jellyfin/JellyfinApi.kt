@@ -133,6 +133,31 @@ internal fun jellyfinSubtitleUrl(
 ): String = "${jellyfinBase(base)}/Videos/${jellyfinQueryValue(itemId)}/${jellyfinQueryValue(mediaSourceId)}" +
     "/Subtitles/$index/Stream.$format"
 
+/**
+ * A playback report: start, move, stop.
+ *
+ * Jellyfin's own clients post these so the server can keep the item's resume position and its watched state current.
+ * The position is the only thing that moves; the identity of the player never does.
+ */
+internal fun jellyfinSessionUrl(base: String, action: String): String = when (action) {
+    "Playing" -> "${jellyfinBase(base)}/Sessions/Playing"
+    else -> "${jellyfinBase(base)}/Sessions/Playing/$action"
+}
+
+/** Marking an item watched, or unmarking it: `POST` played it, `DELETE` puts it back. */
+internal fun jellyfinPlayedUrl(base: String, userId: String, itemId: String): String =
+    "${jellyfinBase(base)}/Users/${jellyfinQueryValue(userId)}/PlayedItems/${jellyfinQueryValue(itemId)}"
+
+/** Taking a title off the server's own resume row without claiming it was watched. */
+internal fun jellyfinHideFromResumeUrl(base: String, userId: String, itemId: String): String =
+    "${jellyfinBase(base)}/Users/${jellyfinQueryValue(userId)}/Items/${jellyfinQueryValue(itemId)}/HideFromResume?hide=true"
+
+/** The headers every authenticated Jellyfin request carries: the token here and nowhere else. */
+internal fun jellyfinAuthHeaders(deviceId: String, token: String): Map<String, String> = mapOf(
+    "X-Emby-Authorization" to jellyfinAuthorizationHeader(deviceId, jellyfinClientVersion(), token),
+    "Accept" to "application/json",
+)
+
 /** The view id out of a library id this app minted, or null when the id is not a whole Jellyfin library id. */
 internal fun jellyfinViewId(libraryId: String): String? {
     if (!libraryId.startsWith(JELLYFIN_LIBRARY_PREFIX)) return null

@@ -1,0 +1,100 @@
+package net.kdhmedia.mochil.jellyfin
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Handing a queue's positions to the player's own progress call, and only for the servers that keep them. */
+class JellyfinPlaybackProgressTest {
+    private val connection = JellyfinConnection(
+        id = "abc",
+        name = "jelly.example",
+        serverUrl = "https://jelly.example",
+        userId = "user-1",
+        deviceId = "device-1",
+        accessToken = "token-1",
+    )
+
+    private class Recording : JellyfinTransport {
+        val calls = mutableListOf<Pair<String, String>>()
+        override fun get(url: String, headers: Map<String, String>) = JellyfinResponse(200, "{}")
+        override fun post(url: String, headers: Map<String, String>, body: String): JellyfinResponse {
+            calls += url to body
+            return JellyfinResponse(204, "")
+        }
+
+        override fun delete(url: String, headers: Map<String, String>) = JellyfinResponse(204, "")
+    }
+
+    private fun progress(transport: JellyfinTransport) =
+        JellyfinPlaybackProgress(JellyfinVideoSources({ listOf(connection) }, transport))
+
+    private fun actions(transport: Recording) = transport.calls.map { it.first.substringAfter("/Sessions/Playing") }
+
+    @Test
+    fun `a mochil library keeps its position with mochil`() {
+        val transport = Recording()
+        val progress = progress(transport)
+        assertFalse(progress.handles("videos"))
+        progress.report("videos", "m1", 60_000, finished = false)
+        assertTrue("nothing is sent to Jellyfin for a Mochil item", transport.calls.isEmpty())
+    }
+
+    @Test
+    fun `one report starts a session and the next one moves it`() {
+        val transport = Recording()
+        val progress = progress(transport)
+        progress.report("jellyfin:abc:library", "m1", 0, finished = false)
+        progress.report("jellyfin:abc:library", "m1", 30_000, finished = false)
+        assertEquals(listOf("", "/Progress"), actions(transport))
+        assertEquals(300_000_000L, JSONObject(transport.calls.last().second).getLong("PositionTicks"))
+    }
+
+    @Test
+    fun `the next item in a queue stops the one that was playing at the position it reached`() {
+        val transport = Recording()
+        val progress = progress(transport)
+        progress.report("jellyfin:abc:library", "m1", 0, finished = false)
+        progress.report("jellyfin:abc:library", "m1", 120_000, finished = false)
+        progress.report("jellyfin:abc:library", "m2", 0, finished = false)
+
+        assertEquals(listOf("", "/Progress", "/Stopped", ""), actions(transport))
+        val stopped = JSONObject(transport.calls[2].second)
+        assertEquals("the first item stops where it had got to, not at zero", "m1", stopped.getString("ItemId"))
+        assertEquals(1_200_000_000L, stopped.getLong("PositionTicks"))
+        assertEquals("m2", JSONObject(transport.calls[3].second).getString("ItemId"))
+    }
+
+    @Test
+    fun `a finished item is stopped, and playing it again starts over`() {
+        val transport = Recording()
+        val progress = progress(transport)
+        progress.report("jellyfin:abc:library", "m1", 0, finished = false)
+        progress.report("jellyfin:abc:library", "m1", 7_000_000, finished = true)
+        progress.report("jellyfin:abc:library", "m1", 0, finished = false)
+
+        assertEquals(listOf("", "/Stopped", ""), actions(transport))
+    }
+
+    @Test
+    fun `closing the player stops the session once`() {
+        val transport = Recording()
+        val progress = progress(transport)
+        progress.report("jellyfin:abc:library", "m1", 45_000, finished = false)
+        progress.finish()
+        progress.finish()
+        assertEquals(listOf("", "/Stopped"), actions(transport))
+        assertEquals(450_000_000L, JSONObject(transport.calls.last().second).getLong("PositionTicks"))
+    }
+
+    @Test
+    fun `a library whose connection is gone reports nothing and does not throw`() {
+        val transport = Recording()
+        val progress = JellyfinPlaybackProgress(JellyfinVideoSources({ emptyList() }, transport))
+        progress.report("jellyfin:gone:library", "m1", 10_000, finished = false)
+        progress.finish()
+        assertTrue(transport.calls.isEmpty())
+    }
+}

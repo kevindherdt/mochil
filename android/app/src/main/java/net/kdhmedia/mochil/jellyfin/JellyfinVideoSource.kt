@@ -91,13 +91,19 @@ internal class JellyfinVideoSource(
             .filter { it.resumeSeconds > 0 && it.resumeSeconds < it.durationSeconds * 0.95 }
 
     /**
-     * Nothing to do here: Jellyfin's resume list is the server's own and has no "dismiss". The item stays on the rail
-     * until it is watched or the server prunes it, which is the behaviour its own clients have.
+     * Off the server's resume row, without marking it watched: the user is saying "not this one", not "I saw it".
+     *
+     * A failure is swallowed. The tile is already gone on this phone, and a report the server did not take is a worse
+     * thing to interrupt a grid for than a tile that comes back.
      */
-    override fun dismissContinueWatching(item: VideoItem) = Unit
+    override fun dismissContinueWatching(item: VideoItem) {
+        runCatching {
+            transport.post(jellyfinHideFromResumeUrl(base, connection.userId, item.id), headers, "{}")
+        }
+    }
 
     override fun setWatched(item: VideoItem, watched: Boolean) {
-        val url = "$base/Users/${connection.userId}/PlayedItems/${item.id}"
+        val url = jellyfinPlayedUrl(base, connection.userId, item.id)
         val response = try {
             if (watched) transport.post(url, headers, "{}") else transport.delete(url, headers)
         } catch (failure: IOException) {
@@ -165,12 +171,22 @@ internal class JellyfinVideoSources(
     private var cached: JellyfinVideoSource? = null
 
     fun sourceFor(key: String): VideoSource? {
+        val connection = connectionFor(key) ?: return null
+        cached?.let { if (it.connection == connection) return it }
+        return runCatching { JellyfinVideoSource(connection, transport) }.getOrNull()?.also { cached = it }
+    }
+
+    /** Where the player reports a title's position: the same connection, read fresh so a sign-out takes effect. */
+    fun sinkFor(key: String): JellyfinProgressSink? {
+        val connection = connectionFor(key) ?: return null
+        return runCatching { JellyfinProgressSink(JellyfinSessionClient(connection, transport)) }.getOrNull()
+    }
+
+    private fun connectionFor(key: String): JellyfinConnection? {
         if (!key.startsWith(JELLYFIN_SOURCE_PREFIX)) return null
         val id = key.substring(JELLYFIN_SOURCE_PREFIX.length).substringBefore(':')
         if (id.isBlank()) return null
-        val connection = runCatching { connections() }.getOrNull()?.firstOrNull { it.id == id } ?: return null
-        cached?.let { if (it.connection == connection) return it }
-        return runCatching { JellyfinVideoSource(connection, transport) }.getOrNull()?.also { cached = it }
+        return runCatching { connections() }.getOrNull()?.firstOrNull { it.id == id }
     }
 }
 
