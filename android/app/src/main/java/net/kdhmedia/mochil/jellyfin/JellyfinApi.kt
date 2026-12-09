@@ -94,34 +94,34 @@ internal fun jellyfinImageUrl(base: String, itemId: String, tag: String, maxHeig
         "quality=90",
     ).joinToString("&")
 
-/** The original file, streamed as-is: no transcoding on a LAN, which is what a phone wants from a home server. */
-internal fun jellyfinStreamUrl(base: String, itemId: String): String =
-    "${jellyfinBase(base)}/Videos/${jellyfinQueryValue(itemId)}/stream?static=true&mediaSourceId=${jellyfinQueryValue(itemId)}"
-
 /**
- * A transcoded stream, for a file this phone cannot play as it is.
+ * The original file of one media source, streamed as-is: no transcoding on a LAN, which is what a phone wants from a
+ * home server.
  *
- * The player retries once with this after a direct-play failure. The query names the codecs the phone is certain to
- * decode and nothing about the token: Jellyfin reads the access token from the request header
- * (`docs/ANDROID_STANDALONE_SOURCES.md`).
+ * `static=true` asks for the file itself; [mediaSourceId] and [playSessionId] name the version and the play the server
+ * already agreed to, both taken from its `PlaybackInfo` reply. An empty either leaves the server to pick, which is what
+ * a title the app has not played yet is.
  */
-internal fun jellyfinHlsUrl(
+internal fun jellyfinStreamUrl(
     base: String,
     itemId: String,
-    deviceId: String,
-    maxBitrate: Int? = null,
-): String = "${jellyfinBase(base)}/Videos/${jellyfinQueryValue(itemId)}/master.m3u8?" + listOfNotNull(
-    "MediaSourceId=${jellyfinQueryValue(itemId)}",
-    "DeviceId=${jellyfinQueryValue(deviceId)}",
-    "VideoCodec=h264",
-    "AudioCodec=aac",
-    "TranscodingContainer=ts",
-    "SegmentContainer=ts",
-    "TranscodingProtocol=hls",
-    "Context=Streaming",
-    "EnableAutoStreamCopy=false",
-    maxBitrate?.takeIf { it > 0 }?.let { "MaxStreamingBitrate=$it" },
+    mediaSourceId: String = "",
+    playSessionId: String = "",
+): String = "${jellyfinBase(base)}/Videos/${jellyfinQueryValue(itemId)}/stream?" + listOfNotNull(
+    "static=true",
+    mediaSourceId.takeIf { it.isNotBlank() }?.let { "mediaSourceId=${jellyfinQueryValue(it)}" },
+    playSessionId.takeIf { it.isNotBlank() }?.let { "PlaySessionId=${jellyfinQueryValue(it)}" },
 ).joinToString("&")
+
+/**
+ * The question that must be asked before a title can play: which versions exist, under which play session, and with
+ * which request headers each one may be fetched.
+ *
+ * The access token stays in the request header, never in this URL (`docs/ANDROID_STANDALONE_SOURCES.md`).
+ */
+internal fun jellyfinPlaybackInfoUrl(base: String, itemId: String, mediaSourceId: String = ""): String =
+    "${jellyfinBase(base)}/Items/${jellyfinQueryValue(itemId)}/PlaybackInfo" +
+        (mediaSourceId.takeIf { it.isNotBlank() }?.let { "?MediaSourceId=${jellyfinQueryValue(it)}" } ?: "")
 
 /** One subtitle track as WebVTT, converted by the server: the player only reads text it can render. */
 internal fun jellyfinSubtitleUrl(

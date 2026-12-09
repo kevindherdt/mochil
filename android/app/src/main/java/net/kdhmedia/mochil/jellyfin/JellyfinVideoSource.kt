@@ -9,6 +9,7 @@ import net.kdhmedia.mochil.video.VideoPage
 import net.kdhmedia.mochil.video.VideoShow
 import net.kdhmedia.mochil.video.VideoTitleDetails
 import net.kdhmedia.mochil.video.source.JELLYFIN_SOURCE_PREFIX
+import net.kdhmedia.mochil.video.source.VideoPlaybackPreparation
 import net.kdhmedia.mochil.video.source.VideoSource
 import org.json.JSONObject
 
@@ -123,15 +124,69 @@ internal class JellyfinVideoSource(
         else -> "$base/${path.trimStart('/')}"
     }
 
-    /** One file, streamed as-is: a home server on the LAN does not need to transcode for this phone. */
-    override fun streamUrl(item: VideoItem, quality: PlaybackQuality): String = item.streamPath.ifBlank { jellyfinStreamUrl(base, item.id) }
+    /**
+     * Where this title sits on the server, for a grid: `playable` only needs a non-blank path.
+     *
+     * The URL that actually plays is resolved per title by [preparePlayback]; nothing opens this one, because this
+     * server can only answer it after it has been asked which version to serve.
+     */
+    override fun streamUrl(item: VideoItem, quality: PlaybackQuality): String =
+        item.streamPath.ifBlank { jellyfinStreamUrl(base, item.id) }
 
     /**
-     * The transcode the player retries with when the file as it is does not play: HEVC in MKV, AC3 audio, a subtitle
-     * format the phone's decoder refuses. One retry, then the player's own recovery takes over.
+     * Nothing to retry blindly: a direct stream that fails is a failure.
+     *
+     * The one second URL this server can offer is a transcode, and it names it in the version it just described
+     * (`TranscodingUrl`), which [preparePlayback] reads. The old `/master.m3u8` guess answered `501 Transcoding is not
+     * available` here and spent a retry before the same error.
      */
-    override fun fallbackUrl(item: VideoItem, quality: PlaybackQuality): String =
-        jellyfinHlsUrl(base, item.id, connection.deviceId, quality.jellyfinMaxBitrateKbps())
+    override fun fallbackUrl(item: VideoItem, quality: PlaybackQuality): String = ""
+
+    /** This server names a version and a play session per title, so nothing is playable until it has been asked. */
+    override val requiresPlaybackPreparation: Boolean = true
+
+    /**
+     * Asks the server which version to play, and returns the link for that version.
+     *
+     * One network round trip, so it runs off the main thread (`VideoViewModel.play`). [version] names one of the
+     * `MediaSource`s a previous call listed; without it the server's first playable version plays.
+     */
+    override fun preparePlayback(
+        item: VideoItem,
+        quality: PlaybackQuality,
+        version: String?,
+    ): VideoPlaybackPreparation = jellyfinPlaybackPreparation(
+        info = playbackInfo(item.id, quality, version),
+        itemId = item.id,
+        base = base,
+        authorization = playbackHeaders(item),
+        version = version,
+    )
+
+    /**
+     * The reply that makes a title playable, or the sentence explaining why it is not.
+     *
+     * The body carries the flags the server reads for whether a header-gated debrid source is offered at all
+     * (`jellyfinPlaybackInfoBody`). An error body is read too: `404 NotAllowed` and `NoCompatibleStream` both arrive as
+     * a readable reason, and reading it is what keeps a specific failure from being reported as a generic one.
+     */
+    private fun playbackInfo(itemId: String, quality: PlaybackQuality, version: String?): JellyfinPlaybackInfo {
+        val url = jellyfinPlaybackInfoUrl(base, itemId, version.orEmpty())
+        val response = try {
+            transport.post(url, headers, jellyfinPlaybackInfoBody(quality.jellyfinMaxBitrateKbps()))
+        } catch (failure: IOException) {
+            throw JellyfinError.Unreachable(failure, connection.serverUrl)
+        }
+        val info = runCatching { jellyfinPlaybackInfo(response.body) }.getOrNull()
+        return when (response.code) {
+            401, 403 -> throw JellyfinError.Auth("Jellyfin session expired — sign in again.")
+            in 200..299 -> info ?: throw JellyfinError.BadResponse()
+            else -> throw JellyfinError.NoCompatibleStream(
+                info?.takeIf { it.errorCode.isNotBlank() }?.let { jellyfinNoStreamMessage(it) }
+                    ?: "The server refused to play this title (HTTP ${response.code}).",
+            )
+        }
+    }
 
     /**
      * The token this connection streams with, and nothing else: the player scopes it to the server's own origin.

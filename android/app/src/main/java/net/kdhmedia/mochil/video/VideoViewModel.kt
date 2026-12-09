@@ -2,6 +2,7 @@ package net.kdhmedia.mochil.video
 
 import android.app.Application
 import android.content.Intent
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -9,6 +10,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +40,7 @@ class VideoViewModel internal constructor(
     private val preferences = VideoBrowsePreferences(application)
     private val playbackQuality = PlaybackQualityPreferences(application)
     private var loadJob: Job? = null
+    private var playbackJob: Job? = null
     private var pageJob: Job? = null
     private val contentRequests = VideoRequestGeneration()
     private val searchDebounce = VideoSearchDebounce(viewModelScope, contentRequests)
@@ -110,51 +113,58 @@ class VideoViewModel internal constructor(
         }
     }
 
+    /**
+     * Opens [item], asking its source about the title first when the source needs it.
+     *
+     * A source that answers from the item alone — the Mochil server — is queued and started on this call, as it always
+     * was. A source whose versions live behind a question (Jellyfin's `PlaybackInfo`) is asked off the main thread,
+     * because that is a network round trip, and a title it cannot play is reported in the source's own words instead of
+     * opening a player that can only fail.
+     */
     fun play(item: VideoItem) {
         val source = videoSource(item.libraryId) ?: return
         val quality = playbackQuality.effective()
-        val playbackPath = source.streamUrl(item, quality)
-        if (playbackPath.isBlank()) return
-        val (window, currentIndex) = videoPlaybackWindow(mutableState.value.items, item)
-        val queue = VideoPlaybackQueue(window.map { value ->
-            VideoPlaybackEntry(
-                libraryId = value.libraryId,
-                itemId = value.id,
-                title = value.episodeTitle.ifBlank { value.title }, revision = value.revision,
-                url = source.streamUrl(value, quality),
-                fallbackUrl = source.fallbackUrl(value, quality),
-                positionMs = (value.resumeSeconds * 1_000).toLong().coerceAtLeast(0),
-                durationSeconds = value.durationSeconds,
-                subtitles = value.encodedSubtitles(),
-                progressRevision = value.progressRevision,
-                finished = value.finished,
-                // A Jellyfin entry plays with that server's token; the player scopes it to the server's origin.
-                authorization = source.playbackHeaders(value),
-            )
-        }, currentIndex)
+        val items = mutableState.value.items
+        if (!source.requiresPlaybackPreparation) {
+            startPlayer(item, videoPlaybackQueue(items, item, source, quality))
+            return
+        }
+        // One play at a time: a second press while the server is answering would start a second player on top.
+        if (playbackJob?.isActive == true) return
+        playbackJob = viewModelScope.launch {
+            val queue = try {
+                withContext(Dispatchers.IO) { videoPlaybackQueue(items, item, source, quality) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (unplayable: Throwable) {
+                // The sentence the server gave ("no compatible stream"), not the player's generic failure: there is no
+                // player to show it, and nothing about this title would change if there were.
+                Toast.makeText(getApplication(), unplayable.message.orEmpty(), Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            startPlayer(item, queue)
+        }
+    }
+
+    /** Starts the player for the entry a queue says is current; a queue with nothing playable opens no player. */
+    private fun startPlayer(item: VideoItem, queue: VideoPlaybackQueue) {
+        val entry = queue.entries.getOrNull(queue.currentIndex) ?: return
         val intent = Intent(getApplication(), VideoPlayerActivity::class.java).apply {
             putExtra(VideoPlayerActivity.EXTRA_LIBRARY_ID, item.libraryId)
             putExtra(VideoPlayerActivity.EXTRA_ITEM_ID, item.id)
             putExtra(VideoPlayerActivity.EXTRA_TITLE, item.displayTitle)
-            putExtra(VideoPlayerActivity.EXTRA_URL, playbackPath)
-            val fallback = source.fallbackUrl(item, quality)
-            if (fallback.isNotBlank()) putExtra(VideoPlayerActivity.EXTRA_FALLBACK_URL, fallback)
+            putExtra(VideoPlayerActivity.EXTRA_URL, entry.url)
+            if (entry.fallbackUrl.isNotBlank()) putExtra(VideoPlayerActivity.EXTRA_FALLBACK_URL, entry.fallbackUrl)
             putExtra(VideoPlayerActivity.EXTRA_POSITION_MS, (item.resumeSeconds * 1_000).toLong())
             putExtra(VideoPlayerActivity.EXTRA_REVISION, item.revision)
             putExtra(VideoPlayerActivity.EXTRA_PROGRESS_REVISION, item.progressRevision)
             putExtra(VideoPlayerActivity.EXTRA_FINISHED, item.finished)
             putExtra(VideoPlayerActivity.EXTRA_DURATION_SECONDS, item.durationSeconds)
-            putExtra(VideoPlayerActivity.EXTRA_SUBTITLES, item.encodedSubtitles())
+            putExtra(VideoPlayerActivity.EXTRA_SUBTITLES, item.encodedVideoSubtitles())
             putExtra(VideoPlayerActivity.EXTRA_QUEUE, encodeVideoPlaybackQueue(queue))
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         getApplication<Application>().startActivity(intent)
-    }
-
-    private fun String.singleLine(): String = replace(Regex("[\\t\\r\\n]"), " ")
-
-    private fun VideoItem.encodedSubtitles(): String = subtitles.joinToString("\n") {
-        "${it.index}\t${it.language.singleLine()}\t${it.title.singleLine()}\t${it.default}\t${it.url.singleLine()}"
     }
 
     /**
