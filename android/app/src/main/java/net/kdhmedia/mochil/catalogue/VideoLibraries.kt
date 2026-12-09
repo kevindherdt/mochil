@@ -37,21 +37,12 @@ internal class VideoLibraries(
     }
 
     /**
-     * Ask every video server again and hand back a shelf to draw, or null when the rail would not change.
+     * Ask every video server again. Blocking network calls: run it off the main thread.
      *
-     * Blocking network calls: run it off the main thread. A server that is off the network answers with its last known
-     * rows, so a failed refresh is not a reason to change the rail at all.
-     *
-     * The comparison is against the [current] shelf, not against what the registry held a moment ago: the two differ
-     * exactly when this device learnt about a server or a library after the rail was last drawn — signing in from
-     * Settings, deleting a connection — and answering null there left the rail short until the app restarted.
+     * A server that is off the network answers with its last known rows, so a failed refresh is not a reason to change
+     * the rail at all: the shelf is composed afterwards, from what the registry holds by then.
      */
-    fun refresh(current: List<LibrarySummary>): Pair<List<LibrarySummary>, List<LibrarySummary>>? {
-        registry.refreshAll()
-        val all = compose(serverRowsOf(current))
-        if (all == current) return null
-        return all to visible(all)
-    }
+    fun refreshAll() = registry.refreshAll()
 
     /**
      * The shelf a summary refresh draws: the server has just answered [server], and this device's own rows are folded
@@ -72,7 +63,8 @@ internal class VideoLibraries(
         return all to visible(all)
     }
 
-    private fun serverRowsOf(shelf: List<LibrarySummary>): List<LibrarySummary> =
+    /** The rail without this device's own rows: what the server itself answered, in the order it answered. */
+    fun serverRowsOf(shelf: List<LibrarySummary>): List<LibrarySummary> =
         shelf.filterNot { it.id.startsWith(JELLYFIN_LIBRARY_PREFIX) }
 }
 
@@ -91,12 +83,28 @@ internal fun LibraryState.afterDeviceLibraryChange(video: VideoLibraries): Libra
 /**
  * Keeps the rail in step with a sign-in or sign-out made on another screen's view model — Settings owns the connection,
  * [LibraryViewModel] draws the rail — because a restart was otherwise the only way to see the new rows.
+ *
+ * [load] runs when the change took the selected row off the rail: the shelf it held is gone, and tapping the row that
+ * replaced it is a no-op because it is already selected.
  */
 internal fun CoroutineScope.followDeviceLibraries(
     video: VideoLibraries,
+    current: () -> LibraryState,
     update: (LibraryState.() -> LibraryState) -> Unit,
+    load: (LibrarySummary) -> Unit,
 ) {
-    launch { DeviceLibraryEvents.revision.drop(1).collect { update { afterDeviceLibraryChange(video) } } }
+    launch {
+        DeviceLibraryEvents.revision.drop(1).collect {
+            val before = current()
+            val after = before.afterDeviceLibraryChange(video)
+            if (after == before) return@collect
+            update { after }
+            val selected = after.selected ?: return@collect
+            // Only a row that is no publication library can be taken away from under a selection — a video server is
+            // never the shelf that is being read — so no group request is left in flight for the shelf being replaced.
+            if (selected.id != before.selected?.id && !after.offlineOnly && selected.isPublicationLibrary()) load(selected)
+        }
+    }
 }
 
 /**
@@ -114,18 +122,25 @@ internal object DeviceLibraryEvents {
 }
 
 /**
- * [refresh] on its own dispatcher, written back through the view model's own state setter on the main thread, so the
- * view model never touches network I/O itself.
+ * [refreshAll] on its own dispatcher, then composed and written back on the main thread.
+ *
+ * The compose step runs against the shelf the writer is holding, not against a copy read before the servers answered: a
+ * sign-in that lands during the call is drawn by its own tick, and writing an older snapshot over it lost the new rows
+ * for good because their tick had already been consumed.
  */
 internal fun VideoLibraries.refreshInto(
     scope: CoroutineScope,
-    current: () -> List<LibrarySummary>,
     update: (LibraryState.() -> LibraryState) -> Unit,
 ) {
     scope.launch(Dispatchers.IO) {
-        val merged = refresh(current()) ?: return@launch
+        refreshAll()
         withContext(Dispatchers.Main.immediate) {
-            update { copy(allLibraries = merged.first, libraries = merged.second) }
+            update {
+                // The first shelf request composes the whole rail when it lands; until then there is nothing to fold into.
+                if (initialLoading) return@update this
+                val (all, visible) = afterSummaries(serverRowsOf(allLibraries))
+                if (all == allLibraries) this else copy(allLibraries = all, libraries = visible)
+            }
         }
     }
 }

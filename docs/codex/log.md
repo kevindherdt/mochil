@@ -205,3 +205,9 @@ UA margin. Page `ua-stylesheet-sets-a-checkbox-margin`; the input border also mo
   only), and `navigation.saveLibraries` still stores the server's list alone. Locked by five `VideoLibrariesTest`
   cases and `JellyfinLibraryRegistryTest`. Page `docs/codex/gotchas/a-second-writer-drops-the-device-rows.md`.
   Index 24 pages.
+- Two consequences of the same tick came out of review. The network refresh wrote a shelf composed *before* its call,
+  so a sign-in that landed in between was lost for good — its tick had already been consumed — and `refreshInto` now
+  composes at the moment it writes. And a sign-out that took the selected row off the rail left the fallback library
+  selected with nothing loading it, because every tap path early-returns on an unchanged id: the collector now loads
+  the replacement itself, like `setLibraryVisible`. Locked by `DeviceLibrarySignOutTest` (RED without the load) and
+  the four `refreshInto` cases in `VideoLibrariesTest`.

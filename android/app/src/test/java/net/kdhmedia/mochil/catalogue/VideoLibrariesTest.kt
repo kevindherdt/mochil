@@ -1,15 +1,21 @@
 package net.kdhmedia.mochil.catalogue
 
 import android.content.Context
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import net.kdhmedia.mochil.jellyfin.JellyfinLibraryDirectory
 import net.kdhmedia.mochil.jellyfin.JellyfinLibraryRegistry
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /**
  * What the rail does when the device learns about a video server while the shelf is already drawn.
@@ -34,42 +40,69 @@ class VideoLibrariesTest {
             JellyfinLibraryRegistry(context, directory = directory),
         )
 
+    /** [VideoLibraries.refreshInto] the way the view model runs it, and the shelf it left on screen. */
+    private fun refreshedShelf(state: LibraryState, video: VideoLibraries = shelf()): LibraryState {
+        val onScreen = MutableStateFlow(state)
+        val written = CountDownLatch(1)
+        video.refreshInto(CoroutineScope(Dispatchers.Main)) { transform ->
+            onScreen.update { it.transform() }
+            written.countDown()
+        }
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (written.count > 0L && System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        assertEquals("the refresh writes the rail back", 0L, written.count)
+        return onScreen.value
+    }
+
     @Test
     fun `a library added after the rail was drawn is on the next refresh`() {
         // The rail as it was composed a moment ago, before the server answered.
-        val drawn = listOf(books)
+        val drawn = LibraryState(allLibraries = listOf(books), libraries = listOf(books), selected = books, initialLoading = false)
         directory.save("abc", listOf(films, shows))
 
-        val merged = shelf().refresh(drawn)
+        val refreshed = refreshedShelf(drawn)
 
-        assertNotNull("the refresh has a shelf to hand back", merged)
-        assertEquals(listOf(books, films, shows), merged!!.first)
+        assertEquals(listOf(books, films, shows), refreshed.allLibraries)
+        assertEquals(listOf(books, films, shows), refreshed.libraries)
+        assertEquals(books, refreshed.selected)
     }
 
     @Test
     fun `a rail that already carries the device's rows is left alone`() {
         directory.save("abc", listOf(films, shows))
+        val rail = listOf(books, films, shows)
+        val drawn = LibraryState(allLibraries = rail, libraries = rail, selected = books, initialLoading = false)
 
-        assertNull(shelf().refresh(listOf(books, films, shows)))
+        assertEquals(drawn, refreshedShelf(drawn))
     }
 
     @Test
     fun `a hidden library stays on the shelf while leaving the rail`() {
         directory.save("abc", listOf(films, shows))
         val hidden = shelf { libraries -> libraries.filterNot { it.id == shows.id } }
+        val drawn = LibraryState(allLibraries = listOf(books), libraries = listOf(books), selected = books, initialLoading = false)
 
-        assertNull("a rail that already carries the rows is left alone", hidden.refresh(listOf(books, films, shows)))
-        val changed = hidden.refresh(listOf(books))
-        assertEquals(listOf(books, films, shows), changed!!.first)
-        assertEquals(listOf(books, films), changed.second)
+        val refreshed = refreshedShelf(drawn, hidden)
+
+        assertEquals(listOf(books, films, shows), refreshed.allLibraries)
+        assertEquals(listOf(books, films), refreshed.libraries)
     }
 
     @Test
     fun `signing out takes the server's rows off the rail`() {
         directory.save("abc", listOf(films, shows))
+        val drawn = LibraryState(
+            allLibraries = listOf(books, films, shows),
+            libraries = listOf(books, films, shows),
+            selected = books,
+            initialLoading = false,
+        )
         directory.remove("abc")
 
-        assertNull("nothing follows a server that is gone", shelf().refresh(listOf(books)))
+        assertEquals(listOf(books), refreshedShelf(drawn).allLibraries)
     }
 
     @Test

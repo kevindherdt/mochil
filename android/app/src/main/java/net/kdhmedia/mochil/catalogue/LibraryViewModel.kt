@@ -45,7 +45,7 @@ class LibraryViewModel @JvmOverloads constructor(
     init {
         refreshDownloadedBooks()
         refresh()
-        viewModelScope.followDeviceLibraries(videoLibraries, ::update)
+        viewModelScope.followDeviceLibraries(videoLibraries, { mutableState.value }, ::update, ::loadFirstPage)
     }
 
     fun refresh() {
@@ -63,8 +63,8 @@ class LibraryViewModel @JvmOverloads constructor(
                     val shelf = shelfView.answer(libraries)
                     update { copy(allLibraries = shelf.all, libraries = shelf.visible, selected = shelf.selected, grouping = shelf.grouping, sort = shelf.sort, seriesLayout = shelf.seriesLayout, booksLayout = shelf.booksLayout, initialLoading = false, downloadedOnly = if (offlineOnly) userDownloadedOnly else downloadedOnly, offlineOnly = false, offlineDiagnostic = null) }
                     if (shelf.selected?.isPublicationLibrary() == true) loadFirstPage(shelf.selected)
-                    // The whole shelf, not the visible subset: what is compared is the rail the user is looking at.
-                    videoLibraries.refreshInto(viewModelScope, { mutableState.value.allLibraries }, ::update)
+                    // Composed from the whole shelf, so a hidden server library cannot reappear on the rail.
+                    videoLibraries.refreshInto(viewModelScope, ::update)
                 }
                 .onFailure { failure ->
                     if (!contentRequests.isCurrentShelf(generation)) return@onFailure
