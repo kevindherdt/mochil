@@ -18,8 +18,8 @@ import net.kdhmedia.mochil.jellyfin.JellyfinLibraryRegistry
 internal class VideoLibraries(
     context: Context,
     private val visible: (List<LibrarySummary>) -> List<LibrarySummary>,
+    private val registry: JellyfinLibraryRegistry = JellyfinLibraryRegistry(context),
 ) {
-    private val registry = JellyfinLibraryRegistry(context)
 
     /** What the rail shows for the device's own video servers, readable before any network call. */
     fun libraries(): List<LibrarySummary> = registry.libraries()
@@ -31,19 +31,22 @@ internal class VideoLibraries(
     }
 
     /**
-     * Ask every video server again and hand back a shelf to draw, or null when nothing changed.
+     * Ask every video server again and hand back a shelf to draw, or null when the rail would not change.
      *
      * Blocking network calls: run it off the main thread. A server that is off the network answers with its last known
      * rows, so a failed refresh is not a reason to change the rail at all.
+     *
+     * The comparison is against the [current] shelf, not against what the registry held a moment ago: the two differ
+     * exactly when this device learnt about a server or a library after the rail was last drawn — signing in from
+     * Settings, deleting a connection — and answering null there left the rail short until the app restarted.
      */
     fun refresh(current: List<LibrarySummary>): Pair<List<LibrarySummary>, List<LibrarySummary>>? {
-        val before = libraries()
         registry.refreshAll()
         val after = libraries()
-        if (after == before && after.isNotEmpty()) return null
         val serverOnly = current.filterNot { it.id.startsWith(JELLYFIN_LIBRARY_PREFIX) }
-        if (after.isEmpty() && before.isEmpty()) return null
-        return (serverOnly + after) to (serverOnly + visible(after))
+        val all = serverOnly + after
+        if (all == current) return null
+        return all to (serverOnly + visible(after))
     }
 }
 

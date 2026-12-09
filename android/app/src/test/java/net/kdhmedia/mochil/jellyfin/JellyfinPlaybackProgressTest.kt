@@ -1,5 +1,6 @@
 package net.kdhmedia.mochil.jellyfin
 
+import java.util.concurrent.Executor
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,8 +29,14 @@ class JellyfinPlaybackProgressTest {
         override fun delete(url: String, headers: Map<String, String>) = JellyfinResponse(204, "")
     }
 
+    /** Reports are queued in production; a test drains them itself so it can see what was queued and when. */
+    private val direct = Executor { it.run() }
+
     private fun progress(transport: JellyfinTransport) =
-        JellyfinPlaybackProgress(JellyfinVideoSources({ listOf(connection) }, transport))
+        JellyfinPlaybackProgress(JellyfinVideoSources({ listOf(connection) }, transport, direct))
+
+    private fun queuedProgress(transport: JellyfinTransport, queue: MutableList<Runnable>) =
+        JellyfinPlaybackProgress(JellyfinVideoSources({ listOf(connection) }, transport, Executor { queue += it }))
 
     private fun actions(transport: Recording) = transport.calls.map { it.first.substringAfter("/Sessions/Playing") }
 
@@ -90,9 +97,41 @@ class JellyfinPlaybackProgressTest {
     }
 
     @Test
+    fun `a report runs off the thread that asks for it`() {
+        val transport = Recording()
+        val queue = mutableListOf<Runnable>()
+        val progress = queuedProgress(transport, queue)
+        progress.report("jellyfin:abc:library", "m1", 5_000, finished = false)
+
+        // The caller is ExoPlayer's position callback on the main thread: a socket write here is a crash, not a delay.
+        assertTrue("nothing is sent while the caller waits", transport.calls.isEmpty())
+        assertEquals("the report is handed to the queue instead", 1, queue.size)
+        queue.removeAt(0).run()
+        assertEquals(listOf(""), actions(transport))
+    }
+
+    @Test
+    fun `a burst of positions costs one write carrying the newest one`() {
+        val transport = Recording()
+        val queue = mutableListOf<Runnable>()
+        val progress = queuedProgress(transport, queue)
+        progress.report("jellyfin:abc:library", "m1", 0, finished = false)
+        queue.removeAt(0).run()
+
+        progress.report("jellyfin:abc:library", "m1", 1_000, finished = false)
+        progress.report("jellyfin:abc:library", "m1", 2_000, finished = false)
+        progress.report("jellyfin:abc:library", "m1", 3_000, finished = false)
+
+        assertEquals("three positions, one write", 1, queue.size)
+        queue.removeAt(0).run()
+        assertEquals(listOf("", "/Progress"), actions(transport))
+        assertEquals(30_000_000L, JSONObject(transport.calls.last().second).getLong("PositionTicks"))
+    }
+
+    @Test
     fun `a library whose connection is gone reports nothing and does not throw`() {
         val transport = Recording()
-        val progress = JellyfinPlaybackProgress(JellyfinVideoSources({ emptyList() }, transport))
+        val progress = JellyfinPlaybackProgress(JellyfinVideoSources({ emptyList() }, transport, direct))
         progress.report("jellyfin:gone:library", "m1", 10_000, finished = false)
         progress.finish()
         assertTrue(transport.calls.isEmpty())

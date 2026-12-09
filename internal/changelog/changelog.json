@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.2.20",
+   "date": "2026-12-09",
+   "changes": [
+    "Playing a title from a Jellyfin library no longer crashes the app. The player sent the position to the server from the thread that draws the picture, and Android stops an app that talks to the network there, so the first second of every Jellyfin title closed the app. Those reports now go out on a background thread, and a burst of them is folded into one: seeking across a title costs a single report of where you actually landed.",
+    "A Jellyfin server added in Settings reaches the library rail on the next refresh instead of after a restart. The rail was compared against its own record of what it already knew rather than against what was on screen, so a shelf drawn before the sign-in finished never learnt about the new libraries. Hiding one library on this device no longer drops the other hidden ones from that comparison either."
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.2.19",
    "date": "2026-12-09",
    "changes": [

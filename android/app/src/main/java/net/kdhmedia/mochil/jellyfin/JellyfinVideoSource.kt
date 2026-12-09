@@ -2,6 +2,7 @@ package net.kdhmedia.mochil.jellyfin
 
 import android.content.Context
 import java.io.IOException
+import java.util.concurrent.Executor
 import net.kdhmedia.mochil.playback.PlaybackQuality
 import net.kdhmedia.mochil.video.VideoItem
 import net.kdhmedia.mochil.video.VideoPage
@@ -167,6 +168,7 @@ internal class JellyfinVideoSource(
 internal class JellyfinVideoSources(
     private val connections: () -> List<JellyfinConnection>,
     private val transport: JellyfinTransport = OkHttpJellyfinTransport(),
+    private val reports: Executor = progressReports(),
 ) {
     private var cached: JellyfinVideoSource? = null
 
@@ -179,7 +181,9 @@ internal class JellyfinVideoSources(
     /** Where the player reports a title's position: the same connection, read fresh so a sign-out takes effect. */
     fun sinkFor(key: String): JellyfinProgressSink? {
         val connection = connectionFor(key) ?: return null
-        return runCatching { JellyfinProgressSink(JellyfinSessionClient(connection, transport)) }.getOrNull()
+        return runCatching {
+            JellyfinProgressSink(JellyfinSessionClient(connection, transport), reports = reports)
+        }.getOrNull()
     }
 
     private fun connectionFor(key: String): JellyfinConnection? {

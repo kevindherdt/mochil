@@ -62,7 +62,8 @@ class LibraryViewModel @JvmOverloads constructor(
                     val shelf = shelfView.answer(libraries)
                     update { copy(allLibraries = shelf.all, libraries = shelf.visible, selected = shelf.selected, grouping = shelf.grouping, sort = shelf.sort, seriesLayout = shelf.seriesLayout, booksLayout = shelf.booksLayout, initialLoading = false, downloadedOnly = if (offlineOnly) userDownloadedOnly else downloadedOnly, offlineOnly = false, offlineDiagnostic = null) }
                     if (shelf.selected?.isPublicationLibrary() == true) loadFirstPage(shelf.selected)
-                    videoLibraries.refreshInto(viewModelScope, { mutableState.value.libraries }, ::update)
+                    // The whole shelf, not the visible subset: what is compared is the rail the user is looking at.
+                    videoLibraries.refreshInto(viewModelScope, { mutableState.value.allLibraries }, ::update)
                 }
                 .onFailure { failure ->
                     if (!contentRequests.isCurrentShelf(generation)) return@onFailure
