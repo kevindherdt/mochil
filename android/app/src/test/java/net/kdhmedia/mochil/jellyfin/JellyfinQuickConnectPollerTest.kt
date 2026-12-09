@@ -48,7 +48,7 @@ class JellyfinQuickConnectPollerTest {
         assertEquals(2, states.size)
         assertTrue(states[0] is QuickConnectState.Waiting)
         val failed = states[1] as QuickConnectState.Failed
-        assertEquals(jellyfinUnreachableMessage(IOException("connection refused")), failed.message)
+        assertEquals(jellyfinUnreachableMessage(IOException("connection refused"), server), failed.message)
         assertEquals(1, polls)
     }
 

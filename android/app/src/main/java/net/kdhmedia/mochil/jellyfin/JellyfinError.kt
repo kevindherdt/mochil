@@ -3,6 +3,7 @@ package net.kdhmedia.mochil.jellyfin
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
+import java.net.URI
 import java.net.UnknownHostException
 import javax.net.ssl.SSLHandshakeException
 
@@ -22,7 +23,8 @@ internal sealed class JellyfinError(message: String, cause: Throwable? = null) :
      * "could not be reached" is the same text for a misspelt name and for a port the network will not route, and the
      * two have different fixes.
      */
-    class Unreachable(cause: Throwable? = null) : JellyfinError(jellyfinUnreachableMessage(cause), cause)
+    class Unreachable(cause: Throwable? = null, serverUrl: String? = null) :
+        JellyfinError(jellyfinUnreachableMessage(cause, serverUrl), cause)
 
     /** Something answered, but not a Jellyfin sign-in reply the app understands. */
     class BadResponse : JellyfinError("That address did not answer like a Jellyfin server.")
@@ -32,21 +34,26 @@ internal sealed class JellyfinError(message: String, cause: Throwable? = null) :
  * The sentence a failed connection deserves. A phone fails here in five ways, and only one of them means the server
  * is wrong: the name does not resolve, nothing listens on the port, the certificate is refused, the network silently
  * drops the packets, or the app never got that far. OkHttp nests the interesting part, so the whole cause chain counts.
+ *
+ * The host the app actually tried belongs in the sentence. Without it a "that address" report cannot be checked
+ * against what was typed, and a name mangled on the way in reads exactly like a name that does not exist.
  */
-internal fun jellyfinUnreachableMessage(cause: Throwable?): String {
+internal fun jellyfinUnreachableMessage(cause: Throwable?, serverUrl: String? = null): String {
     val chain = generateSequence(cause) { it.cause }.take(6).toList()
     fun isA(type: Class<out Throwable>) = chain.any { type.isInstance(it) }
+    val host = serverUrl?.let { runCatching { URI(it).host }.getOrNull() }?.takeIf { it.isNotBlank() }
     return when {
         isA(UnknownHostException::class.java) ->
-            "That address does not exist on this network. Check the spelling, or whether the phone is on a network that knows the name."
+            (host?.let { "The name $it does not resolve" } ?: "The server's name does not resolve") +
+                " on this network. Check the spelling, or whether this phone can look names up right now."
         isA(SSLHandshakeException::class.java) ->
-            "The address answered but its certificate was refused. Use the https:// address the server was set up with."
+            "${host ?: "The address"} answered but its certificate was refused. Use the exact https:// address the server was set up with."
         isA(ConnectException::class.java) ->
-            "Nothing is listening at that address. Check the port, and that the server is running."
+            "Nothing is listening at ${host ?: "that address"}. Check the port, and that the server is running."
         isA(SocketTimeoutException::class.java) ->
-            "The server did not answer in time. The address looks right but this network cannot reach it."
+            "${host ?: "The server"} did not answer in time. The address looks right but this network cannot reach it."
         isA(IOException::class.java) ->
-            "The connection to that address was refused before the server could answer."
+            "The connection to ${host ?: "that address"} was refused before the server could answer."
         else -> "The Jellyfin server could not be reached at that address."
     }
 }

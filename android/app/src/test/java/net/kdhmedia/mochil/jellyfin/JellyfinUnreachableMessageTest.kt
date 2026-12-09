@@ -18,7 +18,28 @@ class JellyfinUnreachableMessageTest {
     @Test
     fun `a name that does not resolve says so`() {
         val message = jellyfinUnreachableMessage(UnknownHostException("aiostreams.example"))
-        assertTrue(message, message.contains("does not exist on this network"))
+        assertTrue(message, message.contains("does not resolve on this network"))
+    }
+
+    /** The host the app tried belongs in the sentence: otherwise a mangled address reads like a name that is gone. */
+    @Test
+    fun `the failing host is named, so the report can be checked against what was typed`() {
+        val message = jellyfinUnreachableMessage(
+            UnknownHostException("unable to resolve host"),
+            "https://aiostreams.example/jellyfin",
+        )
+        assertEquals(
+            "The name aiostreams.example does not resolve on this network. " +
+                "Check the spelling, or whether this phone can look names up right now.",
+            message,
+        )
+    }
+
+    /** A server typed without a scheme never reaches the network layer, so a bad URL must not throw in the message. */
+    @Test
+    fun `an unparseable server url still produces a sentence`() {
+        val message = jellyfinUnreachableMessage(UnknownHostException("name"), "not a url")
+        assertTrue(message, message.contains("does not resolve"))
     }
 
     @Test
@@ -66,8 +87,11 @@ class JellyfinUnreachableMessageTest {
 
     @Test
     fun `the unreachable error carries the cause and its sentence`() {
-        val error = JellyfinError.Unreachable(ConnectException("refused"))
-        assertEquals(jellyfinUnreachableMessage(ConnectException("refused")), error.message)
+        val error = JellyfinError.Unreachable(ConnectException("refused"), "https://jellyfin.example")
+        assertEquals(
+            jellyfinUnreachableMessage(ConnectException("refused"), "https://jellyfin.example"),
+            error.message,
+        )
         assertTrue(error.cause is ConnectException)
     }
 }

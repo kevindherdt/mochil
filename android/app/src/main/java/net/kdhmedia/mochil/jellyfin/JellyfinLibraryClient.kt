@@ -20,7 +20,7 @@ internal class JellyfinLibraryClient(private val transport: JellyfinTransport = 
                 ),
             )
         } catch (io: IOException) {
-            throw JellyfinError.Unreachable(io)
+            throw JellyfinError.Unreachable(io, connection.serverUrl)
         }
 
         if (response.code == 401 || response.code == 403) throw JellyfinError.Auth("Jellyfin refused that server's key.")
