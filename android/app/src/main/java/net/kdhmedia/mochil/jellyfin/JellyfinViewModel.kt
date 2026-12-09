@@ -139,7 +139,7 @@ internal class JellyfinViewModel @JvmOverloads constructor(
     private fun signInMessage(error: Throwable): String = when (error) {
         is JellyfinError -> error.message.orEmpty()
         is IllegalArgumentException, is IllegalStateException -> error.message.orEmpty()
-        is IOException -> "The Jellyfin server could not be reached at that address."
+        is IOException -> jellyfinUnreachableMessage(error)
         else -> "The server could not be added."
     }.ifBlank { "The server could not be added." }
 }

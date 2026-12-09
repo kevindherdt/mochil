@@ -113,7 +113,7 @@ class JellyfinQuickConnectTest {
         val error = capture { JellyfinQuickConnect(transport).initiate(server, deviceId, version) }
 
         assertTrue(error is JellyfinError.Unreachable)
-        assertEquals("The Jellyfin server could not be reached at that address.", error.message)
+        assertEquals(jellyfinUnreachableMessage(IOException("connection refused")), error.message)
     }
 
     @Test
