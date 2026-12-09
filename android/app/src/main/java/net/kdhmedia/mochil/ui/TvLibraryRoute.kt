@@ -3,7 +3,11 @@ package net.kdhmedia.mochil.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.kdhmedia.mochil.audio.MusicQueueViewModel
 import net.kdhmedia.mochil.audio.canPersistMusicPlaybackQueue
@@ -14,6 +18,7 @@ import net.kdhmedia.mochil.catalogue.LibraryViewModel
 import net.kdhmedia.mochil.playback.PlaybackViewModel
 import net.kdhmedia.mochil.podcast.PodcastState
 import net.kdhmedia.mochil.podcast.PodcastViewModel
+import net.kdhmedia.mochil.video.VideoCatalog
 import net.kdhmedia.mochil.video.VideoItem
 import net.kdhmedia.mochil.video.VideoState
 import net.kdhmedia.mochil.video.VideoViewModel
@@ -78,19 +83,60 @@ internal fun TvLibraryRoute(
         loadMore = podcastViewModel::loadMore,
     )
     when (kind) {
-        "movies", "tv", "anime" -> {
+        "movies", "tv", "anime", "video" -> {
             val video by videoViewModel.state.collectAsStateWithLifecycle()
-            val back = { if (video.selectedShow != null) videoViewModel.closeShow() else onHome() }
+            // A Jellyfin connection's entry has no grid of its own: it lists the server's catalogs as rows, and a row
+            // opens the ordinary TV grid under that catalog's own id and kind. Every other video library has no
+            // sections, so this branch behaves exactly as it did before.
+            val connectionId = library.selected?.id
+            val sections = rememberJellyfinSections(connectionId)
+            var openCatalog by remember(connectionId) { mutableStateOf<VideoCatalog?>(null) }
+            val catalog = openCatalog
+            LaunchedEffect(connectionId, catalog, sections) {
+                if (catalog == null && connectionId != null && sections.isEmpty()) {
+                    videoViewModel.open(connectionId, library.selected?.kind.orEmpty().lowercase())
+                }
+            }
+            val back = {
+                when {
+                    catalog != null -> openCatalog = null
+                    video.selectedShow != null -> videoViewModel.closeShow()
+                    else -> onHome()
+                }
+            }
             BackHandler(onBack = back)
-            TvLibraryScreen(
-                library, MusicState(), video, PodcastState(), libraryViewModel.authorizationHeader(), artwork,
-                TvLibraryActions(
-                    TvNavigationActions(back, onSelectLibrary, videoViewModel::search, videoViewModel::retry),
-                    publicationActions, baseAudioActions, videoActions, basePodcastActions,
-                ),
-                video.query,
-                gridPositions,
-            )
+            if (catalog == null && sections.isNotEmpty()) {
+                TvJellyfinCatalogRows(
+                    sections = sections,
+                    onOpen = { chosen ->
+                        openCatalog = chosen
+                        videoViewModel.open(chosen.libraryId, chosen.kind)
+                    },
+                )
+            } else {
+                val selected = library.selected
+                val screenLibrary = if (catalog != null && selected != null) {
+                    library.copy(
+                        selected = selected.copy(
+                            id = catalog.libraryId,
+                            name = catalog.name,
+                            kind = catalog.kind,
+                            count = catalog.count,
+                        ),
+                    )
+                } else {
+                    library
+                }
+                TvLibraryScreen(
+                    screenLibrary, MusicState(), video, PodcastState(), libraryViewModel.authorizationHeader(), artwork,
+                    TvLibraryActions(
+                        TvNavigationActions(back, onSelectLibrary, videoViewModel::search, videoViewModel::retry),
+                        publicationActions, baseAudioActions, videoActions, basePodcastActions,
+                    ),
+                    video.query,
+                    gridPositions,
+                )
+            }
         }
         "music", "audiobooks" -> {
             val music by musicViewModel.state.collectAsStateWithLifecycle()

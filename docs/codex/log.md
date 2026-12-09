@@ -217,4 +217,12 @@ UA margin. Page `ua-stylesheet-sets-a-checkbox-margin`; the input border also mo
   `INSTALL_FAILED_UPDATE_INCOMPATIBLE` and the obvious workaround (uninstall) destroys the Jellyfin connection
   under test. Build `:app:assembleDirectOptimized`, compare `apksigner verify --print-certs` digests with the
   installed app, then `install -r`. Page `docs/codex/gotchas/a-debug-apk-cannot-install-over-the-emulator.md`.
-  Index 25 pages.
+  Index 26 pages.
+## 2026-12-09 — a Jellyfin rail entry is a server, not a catalog
+- AIOStreams puts one Jellyfin library per catalog, so Mochil's rail grew one entry per catalog and drowned the real
+  libraries. A server is now one rail entry (`jellyfin:<connection>`, named after the connection) whose views are rows
+  grouped by the server's own `CollectionType`; catalogs keep `jellyfin:<connection>:<view>` so `ParentId` is unchanged,
+  `rememberTvVideoRows` expands a server back into one Home row per catalog, and `VideoViewModel.open` records an empty
+  state for a connection id instead of asking for items. Locked by `JellyfinCatalogSectionsTest`,
+  `JellyfinLibraryDirectoryTest`, `JellyfinCatalogRowsTest`, `VideoLibrariesTest`. Page
+  `docs/codex/gotchas/a-jellyfin-rail-entry-is-a-server.md`. Index 24 pages.

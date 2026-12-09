@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.kdhmedia.mochil.auth.DeviceCredential
 import net.kdhmedia.mochil.auth.DeviceCredentialStore
+import net.kdhmedia.mochil.jellyfin.jellyfinIsConnectionLibrary
 import net.kdhmedia.mochil.jellyfin.jellyfinVideoSources
 import net.kdhmedia.mochil.playback.PlaybackQuality
 import net.kdhmedia.mochil.playback.PlaybackQualityPreferences
@@ -59,6 +60,12 @@ class VideoViewModel internal constructor(
     fun open(libraryId: String, kind: String) {
         if (mutableState.value.libraryId == libraryId && mutableState.value.libraryKind == kind) return
         detailsLibraryGeneration++
+        // A Jellyfin connection is a list of catalogs, not a catalogue: its screen draws the rows from the directory,
+        // so there is nothing to ask a server for and no loading state to show.
+        if (jellyfinIsConnectionLibrary(libraryId)) {
+            mutableState.value = VideoState(libraryId = libraryId, libraryKind = kind, layout = preferences.layout(kind))
+            return
+        }
         mutableState.value = VideoState(libraryId = libraryId, libraryKind = kind, layout = preferences.layout(kind), loading = true)
         loadRoot()
     }

@@ -54,3 +54,6 @@ __pycache__/
 # moved out to an archive outside this repository; they are still in git history. New one-off
 # audits belong in the archive, not here — pages worth keeping go to docs/codex/.
 /docs/*_2026-??-??*.md
+
+# kanban worker worktrees (builder branches live here)
+.worktrees/

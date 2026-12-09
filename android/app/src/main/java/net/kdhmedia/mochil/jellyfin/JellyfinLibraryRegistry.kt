@@ -3,6 +3,7 @@ package net.kdhmedia.mochil.jellyfin
 import android.content.Context
 import net.kdhmedia.mochil.catalogue.DeviceLibraryEvents
 import net.kdhmedia.mochil.catalogue.LibrarySummary
+import net.kdhmedia.mochil.video.VideoSection
 
 /**
  * Keeps the rail's Jellyfin entries in step with the servers this device is signed in to.
@@ -27,13 +28,19 @@ internal class JellyfinLibraryRegistry(
     fun refresh(connection: JellyfinConnection) {
         runCatching { client.views(connection) }
             .onSuccess { views ->
-                directory.save(connection.id, jellyfinLibraries(connection, views))
+                directory.save(connection, views)
                 directory.saveDropped(connection.id, jellyfinDroppedLibraries(views))
                 // A screen that signs this server in is not the one drawing the rail: tell it the rows changed, or
                 // they stay off the rail until the app is restarted.
                 DeviceLibraryEvents.changed()
             }
     }
+
+    /** The catalogs one connection last offered, for the screen that lists them as rows. */
+    fun views(connectionId: String): List<JellyfinView> = directory.views(connectionId)
+
+    /** The grouped rows that screen draws, from the last refresh — no network call on a screen's behalf. */
+    fun sections(connectionId: String): List<VideoSection> = jellyfinVideoSections(connectionId, directory.views(connectionId))
 
     /** Libraries this server has that the app cannot show yet, from the last good refresh. */
     fun dropped(connectionId: String): Int = directory.dropped(connectionId)

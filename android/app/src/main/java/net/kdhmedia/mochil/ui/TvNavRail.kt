@@ -6,6 +6,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import net.kdhmedia.mochil.catalogue.LibraryKind
+import net.kdhmedia.mochil.jellyfin.jellyfinConnectionIdOf
+import net.kdhmedia.mochil.jellyfin.jellyfinIsConnectionLibrary
 import net.kdhmedia.mochil.ui.theme.MochilChrome
 import net.kdhmedia.mochil.ui.theme.MochilRadius
 import net.kdhmedia.mochil.ui.theme.MochilSpace
@@ -147,11 +149,22 @@ internal fun TvNavRailHost(
 internal fun rememberTvVideoRows(libraryViewModel: LibraryViewModel): List<VideoShelfRequest> {
     val flow = remember(libraryViewModel) { libraryViewModel.state.map { it.shellProjection() }.distinctUntilChanged() }
     val shell by flow.collectAsStateWithLifecycle(initialValue = LibraryShellProjection())
+    val registry = rememberJellyfinRegistry()
     val ordered = shell.libraries.inTvOrder()
-    return remember(ordered) {
+    return remember(ordered, registry) {
         ordered
             .filter { LibraryKind.fromWire(it.kind).category == LibraryCategory.Video }
-            .map { VideoShelfRequest(it.id, it.name) }
+            .flatMap { library ->
+                // A video server's rail entry is not a catalog: its Home rows are the catalogs inside it, so a server
+                // signed in with three libraries still fills three rows. Anything else is its own row.
+                if (jellyfinIsConnectionLibrary(library.id)) {
+                    registry.sections(jellyfinConnectionIdOf(library.id)).flatMap { section ->
+                        section.catalogs.map { VideoShelfRequest(it.libraryId, it.name) }
+                    }
+                } else {
+                    listOf(VideoShelfRequest(library.id, library.name))
+                }
+            }
     }
 }
 

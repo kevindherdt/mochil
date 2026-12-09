@@ -39,6 +39,7 @@ Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 - [[a-second-writer-drops-the-device-rows]] — a resume that wrote only the server's list emptied the rail of its `jellyfin:*` rows until a restart.
 - [[a-poll-failure-is-not-a-pairing-failure]] — Quick Connect's poll runs while the user is in another app; one unanswered poll must not throw the code away.
 - [[a-debug-apk-cannot-install-over-the-emulator]] — the emulator runs the release-key build; a debug APK fails the signature check, and uninstalling to get past it loses the Jellyfin connection.
+- [[a-jellyfin-rail-entry-is-a-server]] — a Jellyfin rail id is a connection, not a catalog; Home and the item query need the two id shapes kept apart.
 - [[a-cutover-drops-the-head-tags-nothing-asserts]] — a document move silently loses the `<head>`; diff it tag by tag and assert manifest *contents*, not just that it is served.
 - [[a-static-closure-cannot-see-who-loads-a-file]] — deleting legacy assets on a reference walk misses code-built paths and external clients (Android WebView); classify by consumer instead.
 - [[a-decorative-sibling-takes-space]] — a full-bleed progress line as a flex child took 501 of the mini player's 664 px and truncated every track name; clip-proof it with geometry, not a screenshot.
