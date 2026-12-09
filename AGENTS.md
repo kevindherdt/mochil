@@ -134,6 +134,12 @@ Host port `8099` → container `8080`. Verify with `docker inspect` health plus
 `curl -fsS http://127.0.0.1:8099/healthz`. Add `-f compose.calibre.yaml` only for
 Calibre-backed libraries.
 
+**Deploy targets.** The dev instance above (`http://192.168.50.13:8099`, container `opds-mochil-1`, volume
+`opds_mochil-data`) is the one agents deploy to and the one Kevin looks at; its test login is the browser-vault entry
+"mochil local account". Production (`https://mochil.kdhmedia.net`) stays on its pinned image until Kevin approves a
+release, and this tree is never pushed anywhere (its history holds an old plaintext key) — the public mirror only
+receives `scripts/publish-public.sh` output. An agent on a card blocks for input rather than doing either.
+
 ## Gotchas that cost real time
 
 - **Accounts and reading state live under the cache directory**, not `config/`: with
