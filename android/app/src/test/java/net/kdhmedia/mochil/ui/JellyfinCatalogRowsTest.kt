@@ -53,4 +53,22 @@ class JellyfinCatalogRowsTest {
 
         compose.onNodeWithText("Movies").assertDoesNotExist()
     }
+
+    @Test
+    fun `two sections with the same title both draw`() {
+        // Two mixed catalogs can share a name ("Anime" from two sources), and a mixed catalog can be named "Movies",
+        // which is also a fixed heading. The rows are keyed on catalog ids, so this is two headings, not a lazy-list
+        // key collision (which throws during composition and takes the whole screen down).
+        val first = VideoCatalog("jellyfin:abc:3", "Anime A", "movies", 12)
+        val second = VideoCatalog("jellyfin:abc:4", "Anime B", "movies", 8)
+        val sameTitle = listOf(VideoSection("Anime", listOf(first)), VideoSection("Anime", listOf(second)))
+
+        var opened: VideoCatalog? = null
+        compose.setContent { JellyfinCatalogRows(sameTitle, onOpen = { opened = it }) }
+
+        compose.onNodeWithText("Anime A").assertIsDisplayed()
+        compose.onNodeWithText("Anime B").assertIsDisplayed()
+        compose.onNodeWithText("Anime B").performClick()
+        assertEquals(second, opened)
+    }
 }

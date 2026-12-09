@@ -102,8 +102,11 @@ internal fun JellyfinCatalogRows(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        sections.forEach { section ->
-            item(key = "section:${section.title}") {
+        sections.forEachIndexed { index, section ->
+            // Keyed on the catalog a section starts with, not on its title: a mixed catalog is drawn under its own
+            // name and the server may repeat one, so two sections can share a title -- and a repeated lazy-list key
+            // throws during composition. Library ids are unique by construction.
+            item(key = "section:${section.catalogs.firstOrNull()?.libraryId ?: index}") {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         section.title,
@@ -166,8 +169,9 @@ internal fun TvJellyfinCatalogRows(
         contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 12.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        sections.forEach { section ->
-            item(key = "section:${section.title}") {
+        sections.forEachIndexed { index, section ->
+            // Same key rule as the phone screen: titles can repeat, catalog ids cannot.
+            item(key = "section:${section.catalogs.firstOrNull()?.libraryId ?: index}") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         section.title,

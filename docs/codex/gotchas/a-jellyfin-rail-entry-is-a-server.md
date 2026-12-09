@@ -24,25 +24,33 @@ There are now two id shapes and they mean different things:
 
 - `jellyfin:<connection>` is the **rail entry and the browse screen**. `jellyfinIsConnectionLibrary` recognises it
   (`JellyfinLibraryDirectory.kt:40`) and `jellyfinLibraries` builds exactly one summary per connection, named after the
-  connection, with the number of drawable catalogs as its count (`JellyfinLibraryDirectory.kt:106`).
+  connection, with the number of drawable catalogs as its count (`JellyfinLibraryDirectory.kt:111`).
 - `jellyfin:<connection>:<view>` is a **catalog**, and it is the only id the item query accepts. `JellyfinApi` splits
   on the last colon, so a connection id yields nothing and the call fails closed rather than asking the server for a
   `ParentId` that does not exist.
 
-The grouping is the server's own `CollectionType` — `movies`, `tvshows`, `boxsets`, or absent for a mixed catalog
-(`JellyfinLibraryDirectory.kt:73`). Do not invent a classifier from view names: "Latest Movies" and "Netflix" are both
-movies, and the server already said so. Sections are drawn in the order Movies, Series, Collections, then the mixed
-views under their own names, each group in the server's order; an empty group is not drawn
+The grouping is the server's own `CollectionType` — `movies`, `tvshows`, or absent for a mixed catalog
+(`JellyfinLibraryDirectory.kt:79`). Do not invent a classifier from view names: "Latest Movies" and "Netflix" are both
+movies, and the server already said so. Sections are drawn in the order Movies, Series, then the mixed views under
+their own names, each group in the server's order; an empty group is not drawn
 (`JellyfinCatalogSections.kt:13`).
 
-Views are cached per connection (`JellyfinLibraryDirectory.kt:138`), so the screen opens from the directory with no
+`boxsets` is the one `CollectionType` that maps to no section, and the reason is worth keeping: a collection
+catalog's entries are `BoxSet` folders (AIOStreams computes the item type in its own `dto.ts`, `contentItemType()`), and
+the server's `/Items` drops every entry whose type is not in the requested set, so the grid's hard-coded
+`IncludeItemTypes=Movie` answers with an empty page and a zero total. Browsing a collection therefore needs a screen
+that lists a `BoxSet`'s members (`ParentId=<boxset id>`), which the app does not have; drawing the heading anyway is
+the "reads as a broken server" the section filtering exists to avoid. Such a catalog is counted by
+`jellyfinDroppedLibraries` so the settings row can say the server has libraries the app cannot show yet.
+
+Views are cached per connection (`JellyfinLibraryDirectory.kt:139`), so the screen opens from the directory with no
 request, and a stored entry from the per-view shape is dropped on read instead of migrated — a view id in the rail
 opens a grid nobody asked for.
 
 ## The places that must agree
 
 - **The rail and its screens** — `JellyfinCatalogRows` draws the rows, and opening one hands back the catalog so the
-  existing grid runs (`JellyfinCatalogRows.kt:95`, TV at `:159`).
+  existing grid runs (`JellyfinCatalogRows.kt:95`, TV at `:162`).
 - **Home** — `rememberTvVideoRows` expands a server entry back into one row per catalog (`TvNavRail.kt:149`). Without
   that, collapsing the rail would silently delete a plain Jellyfin server's Home rows, which is the regression the
   card's acceptance named.

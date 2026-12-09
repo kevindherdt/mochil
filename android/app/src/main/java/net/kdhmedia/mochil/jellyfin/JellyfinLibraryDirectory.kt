@@ -62,19 +62,24 @@ internal sealed interface JellyfinSectionKey {
 
 internal const val JELLYFIN_SECTION_MOVIES = "Movies"
 internal const val JELLYFIN_SECTION_SERIES = "Series"
-internal const val JELLYFIN_SECTION_COLLECTIONS = "Collections"
 
 /**
  * The group a view's `CollectionType` belongs to.
  *
  * Music, books and photo libraries map to nothing on purpose: their rows would open an empty video grid, which reads
  * as a broken server rather than an unbuilt feature.
+ *
+ * `boxsets` maps to nothing for the same reason, by a different route. A collection catalog's entries are `BoxSet`
+ * items (`contentItemType()` in AIOStreams' `packages/core/src/jellyfin/dto.ts`), and its `/Items` handler drops every
+ * entry whose type is not in the requested set, so the grid's `IncludeItemTypes=Movie` answers with an empty page. A
+ * `BoxSet` is a folder, not a playable movie: browsing one means a screen that lists the collection's members
+ * (`ParentId=<boxset id>`), which this app does not have yet. Until it does, such a catalog is counted as unsupported
+ * (see [jellyfinDroppedLibraries]) instead of being drawn as a heading over an empty grid.
  */
 internal fun jellyfinSectionKey(collectionType: String?): JellyfinSectionKey? =
     when (collectionType?.trim()?.lowercase()) {
         "movies" -> JellyfinSectionKey.Group(JELLYFIN_SECTION_MOVIES)
         "tvshows" -> JellyfinSectionKey.Group(JELLYFIN_SECTION_SERIES)
-        "boxsets" -> JellyfinSectionKey.Group(JELLYFIN_SECTION_COLLECTIONS)
         null, "" -> JellyfinSectionKey.OwnName
         else -> null
     }
@@ -82,8 +87,8 @@ internal fun jellyfinSectionKey(collectionType: String?): JellyfinSectionKey? =
 /**
  * The kind a catalog opens with: a series catalog browses shows first, every other catalog is a grid of items.
  *
- * These are two different screens rather than two filters, and a `boxsets` catalog has no show list to offer, so it
- * browses like a movie library.
+ * These are two different screens rather than two filters. Only a view that [jellyfinSectionKey] gives a screen
+ * reaches this: a `boxsets` catalog is never drawn, so it never picks a kind.
  */
 internal fun jellyfinCatalogKind(collectionType: String?): String =
     if (collectionType?.trim()?.lowercase() == "tvshows") "tv" else "movies"
