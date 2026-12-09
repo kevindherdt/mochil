@@ -93,11 +93,17 @@ internal fun JellyfinScreen(onBack: () -> Unit, model: JellyfinViewModel = viewM
         }
     }
     if (adding) {
-        JellyfinConnectionDialog(
-            signIn = signIn,
-            onDismiss = { adding = false; model.consumeSignInResult() },
-            onSignIn = { url, user, password -> model.signIn(url, user, password) },
-        )
+        val pairing = signIn as? JellyfinSignIn.Pairing
+        if (pairing != null) {
+            JellyfinPairingDialog(code = pairing.code, onCancel = { model.cancelQuickConnect() })
+        } else {
+            JellyfinConnectionDialog(
+                signIn = signIn,
+                onDismiss = { adding = false; model.consumeSignInResult() },
+                onSignIn = { url, user, password -> model.signIn(url, user, password) },
+                onQuickConnect = { url -> model.startQuickConnect(url) },
+            )
+        }
     }
 
     removalId?.let { id ->
@@ -138,6 +144,7 @@ private fun JellyfinConnectionDialog(
     signIn: JellyfinSignIn,
     onDismiss: () -> Unit,
     onSignIn: (serverUrl: String, username: String, password: String) -> Unit,
+    onQuickConnect: (serverUrl: String) -> Unit,
 ) {
     var serverUrl by rememberSaveable { mutableStateOf("") }
     var username by rememberSaveable { mutableStateOf("") }
@@ -183,6 +190,19 @@ private fun JellyfinConnectionDialog(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
+                TextButton(
+                    onClick = { onQuickConnect(serverUrl) },
+                    enabled = !working && serverUrl.isNotBlank(),
+                    modifier = Modifier.align(Alignment.Start),
+                ) {
+                    Text("Use Quick Connect")
+                }
+                Text(
+                    "Jellyfin shows a code there; approve it in a session you are already signed in to and this device " +
+                        "gets its own key. No password is typed on this screen.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         },
         confirmButton = {
@@ -195,5 +215,38 @@ private fun JellyfinConnectionDialog(
             }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !working) { Text("Cancel") } },
+    )
+}
+
+/**
+ * The code, big enough to read across a room, and nothing else: the one thing to do here is approve it in another
+ * Jellyfin session, or close this and stop asking.
+ */
+@Composable
+private fun JellyfinPairingDialog(code: String, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Quick Connect") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Approve this code in Jellyfin, under Quick Connect:",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = code,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "Waiting for approval…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
     )
 }

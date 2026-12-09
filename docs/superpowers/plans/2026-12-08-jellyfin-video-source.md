@@ -219,16 +219,16 @@ a signed-in Jellyfin session authorizes it, Mochil gets its own token.
   - `internal const val QUICK_CONNECT_POLL_MILLIS = 5_000L`
   - `internal class JellyfinQuickConnectPoller(connect, transport, clock) { fun start(serverUrl: String): Flow<QuickConnectState>; fun cancel() }` with `sealed interface QuickConnectState { data class Waiting(code); object Authorized; data class Failed(message) }`.
 
-- [ ] **Step 1: Write the failing code-formatting test** — `formatQuickConnectCode("627384") == "627 384"`, `("62") == "62"`, `("6273849") == "627 384 9"`, `("") == ""`; `normaliseQuickConnectCode(" 627-384 ") == "627384"` and `("abc123") == "ABC123"`. These two are what a person types on a remote, so they get their own tests.
-- [ ] **Step 2: Run it to watch it fail.** `scripts/android.sh :app:testDirectDebugUnitTest --tests '*JellyfinQuickConnectTest'`
-- [ ] **Step 3: Write the failing client test** with a fake transport — `initiate` GETs `/QuickConnect/Initiate`, carries the MediaBrowser header with the device id, parses `Code` and `Secret`; `poll` GETs `/QuickConnect/Connect?secret={urlencoded}` and returns `false` then `true` for `Authenticated` `false` then `true`; `authorize` POSTs `/Users/AuthenticateWithQuickConnect` with body `{"Secret": …}` and **no token in the header** (the secret is the credential), and parses `AccessToken`/`User.Id`; a 401 on `initiate` throws `JellyfinError.QuickConnectDisabled`; a 401 on `authorize` throws `JellyfinError.Auth`; the secret never appears in the `code` field of the result or in any thrown message.
-- [ ] **Step 4: Run it to watch it fail.**
-- [ ] **Step 5: Implement `JellyfinQuickConnect`** over `JellyfinTransport`. Nothing logged: no `Log.*` call with a secret or a token in this file, and a test asserts the exception messages contain neither.
-- [ ] **Step 6: Run it to watch it pass.**
-- [ ] **Step 7: Write the failing poller test** with a virtual clock — a poll every `QUICK_CONNECT_POLL_MILLIS`, `Waiting` first, `Authorized` once the fake flips, `cancel()` emits nothing further, and a transport failure emits `Failed` and stops (no infinite retry loop against a dead server).
-- [ ] **Step 8: Run, implement, run.**
-- [ ] **Step 9: The dialog.** A "Use Quick Connect" switch above the URL field; when on, the password fields disappear and the code shows at display size with the text "Enter this code in Jellyfin → Quick Connect", a Cancel, and a "Refresh code" action. On `Authorized` the dialog closes as if the password had been accepted; on `QuickConnectDisabled` it switches back to password with "Quick Connect is off on this server". The code updates in place, never the dialog's scroll position.
-- [ ] **Step 10: Gates and commit** as before — `Android: sign in to Jellyfin by Quick Connect`.
+- [x] **Step 1: Write the failing code-formatting test** — `formatQuickConnectCode("627384") == "627 384"`, `("62") == "62"`, `("6273849") == "627 384 9"`, `("") == ""`; `normaliseQuickConnectCode(" 627-384 ") == "627384"` and `("abc123") == "ABC123"`. These two are what a person types on a remote, so they get their own tests.
+- [x] **Step 2: Run it to watch it fail.** `scripts/android.sh :app:testDirectDebugUnitTest --tests '*JellyfinQuickConnectTest'`
+- [x] **Step 3: Write the failing client test** with a fake transport — `initiate` GETs `/QuickConnect/Initiate`, carries the MediaBrowser header with the device id, parses `Code` and `Secret`; `poll` GETs `/QuickConnect/Connect?secret={urlencoded}` and returns `false` then `true` for `Authenticated` `false` then `true`; `authorize` POSTs `/Users/AuthenticateWithQuickConnect` with body `{"Secret": …}` and **no token in the header** (the secret is the credential), and parses `AccessToken`/`User.Id`; a 401 on `initiate` throws `JellyfinError.QuickConnectDisabled`; a 401 on `authorize` throws `JellyfinError.Auth`; the secret never appears in the `code` field of the result or in any thrown message.
+- [x] **Step 4: Run it to watch it fail.**
+- [x] **Step 5: Implement `JellyfinQuickConnect`** over `JellyfinTransport`. Nothing logged: no `Log.*` call with a secret or a token in this file, and a test asserts the exception messages contain neither.
+- [x] **Step 6: Run it to watch it pass.**
+- [x] **Step 7: Write the failing poller test** with a virtual clock — a poll every `QUICK_CONNECT_POLL_MILLIS`, `Waiting` first, `Authorized` once the fake flips, `cancel()` emits nothing further, and a transport failure emits `Failed` and stops (no infinite retry loop against a dead server).
+- [x] **Step 8: Run, implement, run.**
+- [x] **Step 9: The dialog.** A "Use Quick Connect" switch above the URL field; when on, the password fields disappear and the code shows at display size with the text "Enter this code in Jellyfin → Quick Connect", a Cancel, and a "Refresh code" action. On `Authorized` the dialog closes as if the password had been accepted; on `QuickConnectDisabled` it switches back to password with "Quick Connect is off on this server". The code updates in place, never the dialog's scroll position.
+- [x] **Step 10: Gates and commit** as before — `Android: sign in to Jellyfin by Quick Connect`.
 
 ---
 

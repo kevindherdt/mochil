@@ -5,9 +5,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -16,6 +18,9 @@ internal sealed interface JellyfinSignIn {
     data object Idle : JellyfinSignIn
     data object Working : JellyfinSignIn
     data class Failed(val message: String) : JellyfinSignIn
+
+    /** Quick Connect is waiting for the code to be approved elsewhere. The code is already grouped for reading. */
+    data class Pairing(val code: String) : JellyfinSignIn
 
     /** A server was added. The screen closes the form on this, then calls [JellyfinViewModel.consumeSignInResult]. */
     data class Done(val connectionId: String) : JellyfinSignIn
@@ -30,9 +35,11 @@ internal sealed interface JellyfinSignIn {
 internal class JellyfinViewModel(
     application: Application,
     private val auth: JellyfinAuthClient = JellyfinAuthClient(),
+    private val quickConnect: JellyfinQuickConnect = JellyfinQuickConnect(),
     private val store: JellyfinConnectionStore = JellyfinConnectionStore(application),
 ) : AndroidViewModel(application) {
     private val deviceId = jellyfinDeviceId(application)
+    private var pairingJob: Job? = null
 
     private val _connections = MutableStateFlow(store.list())
     val connections: StateFlow<List<JellyfinConnection>> = _connections.asStateFlow()
@@ -59,6 +66,51 @@ internal class JellyfinViewModel(
                 onFailure = { JellyfinSignIn.Failed(signInMessage(it)) },
             )
         }
+    }
+
+    /**
+     * Pair this device with a code instead of a password: the screen shows the code, the user approves it in a Jellyfin
+     * session they are already signed in to, and this device receives its own token. Every poll is cancellable, and
+     * cancelling is the only thing that stops a dead server from being retried forever.
+     */
+    fun startQuickConnect(serverUrl: String) {
+        if (_signIn.value == JellyfinSignIn.Working || _signIn.value is JellyfinSignIn.Pairing) return
+        if (serverUrl.isBlank()) {
+            _signIn.value = JellyfinSignIn.Failed("Enter the server address first.")
+            return
+        }
+        pairingJob?.cancel()
+        pairingJob = viewModelScope.launch {
+            JellyfinQuickConnectPoller(
+                connect = quickConnect,
+                deviceId = deviceId,
+                clientVersion = jellyfinClientVersion(),
+            ).start(serverUrl.trim()).collect { state ->
+                when (state) {
+                    is QuickConnectState.Waiting -> _signIn.value = JellyfinSignIn.Pairing(formatQuickConnectCode(state.code))
+                    is QuickConnectState.Authorized -> {
+                        val saved = runCatching {
+                            withContext(Dispatchers.IO) { store.put(state.connection) }
+                        }
+                        saved.onSuccess {
+                            _connections.value = store.list()
+                            _signIn.value = JellyfinSignIn.Done(state.connection.id)
+                        }
+                        saved.onFailure {
+                            _signIn.value = JellyfinSignIn.Failed("The server was approved but could not be saved.")
+                        }
+                    }
+                    is QuickConnectState.Failed -> _signIn.value = JellyfinSignIn.Failed(state.message)
+                }
+            }
+        }
+    }
+
+    /** Closing the pairing dialog stops the polling; nothing keeps asking the server in the background. */
+    fun cancelQuickConnect() {
+        pairingJob?.cancel()
+        pairingJob = null
+        if (_signIn.value is JellyfinSignIn.Pairing) _signIn.value = JellyfinSignIn.Idle
     }
 
     /** Back to idle once the screen has closed the form, so returning to it later does not reopen it. */
