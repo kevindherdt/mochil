@@ -166,6 +166,73 @@ class VideoLibrariesTest {
     }
 
     @Test
+    fun `a first sign-in lands while a page is still loading`() {
+        // Every first-page load sets initialLoading, so a tick that arrives while the reader is opening a library must
+        // still draw the new rows: the tick is consumed and nothing composes again while that load is in flight.
+        val onScreen = LibraryState(
+            allLibraries = listOf(books),
+            libraries = listOf(books),
+            selected = books,
+            initialLoading = true,
+        )
+        directory.save("abc", listOf(films, shows))
+
+        val redrawn = onScreen.afterDeviceLibraryChange(shelf())
+
+        assertEquals(listOf(books, films, shows), redrawn.allLibraries)
+        assertEquals(listOf(books, films, shows), redrawn.libraries)
+        assertEquals(books, redrawn.selected)
+        assertEquals("the page load keeps running", true, redrawn.initialLoading)
+    }
+
+    @Test
+    fun `a device change before the rail is drawn waits for the shelf`() {
+        // The cold-start window: the first shelf request composes the whole rail when it lands, so there is nothing to
+        // fold into yet.
+        val onScreen = LibraryState(initialLoading = true)
+        directory.save("abc", listOf(films, shows))
+
+        assertEquals(onScreen, onScreen.afterDeviceLibraryChange(shelf()))
+    }
+
+    @Test
+    fun `a device change keeps a field another writer changed`() {
+        directory.save("abc", listOf(films))
+        // What the collector read before the change.
+        val read = LibraryState(
+            allLibraries = listOf(books),
+            libraries = listOf(books),
+            selected = books,
+            initialLoading = false,
+            seriesLayout = PublicationLayout.Covers,
+        )
+        // A non-main writer (a finished download, the layout listener) moved the state on before the write landed.
+        val live = MutableStateFlow(read.copy(seriesLayout = PublicationLayout.List))
+        val written = CountDownLatch(1)
+        CoroutineScope(Dispatchers.Main).followDeviceLibraries(
+            shelf(),
+            { read },
+            { transform ->
+                live.update { it.transform() }
+                written.countDown()
+            },
+        ) { }
+        // Let the collector subscribe before the tick, or drop(1) takes the tick as its first value.
+        shadowOf(Looper.getMainLooper()).idle()
+        DeviceLibraryEvents.changed()
+
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (written.count > 0L && System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+
+        assertEquals("the device change writes the rail back", 0L, written.count)
+        assertEquals(listOf(books, films), live.value.allLibraries)
+        assertEquals("the newer layout survives the write", PublicationLayout.List, live.value.seriesLayout)
+    }
+
+    @Test
     fun `a device change does not end an offline shelf`() {
         val offline = LibraryState(
             allLibraries = listOf(books),

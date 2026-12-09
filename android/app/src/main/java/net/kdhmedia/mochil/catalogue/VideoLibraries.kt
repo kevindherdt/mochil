@@ -74,8 +74,10 @@ internal class VideoLibraries(
  * Called on the main thread from the shelf's view model; the rows come from disk, which the registry has just written.
  */
 internal fun LibraryState.afterDeviceLibraryChange(video: VideoLibraries): LibraryState {
-    // The first shelf request composes the whole rail when it lands; until then there is nothing to fold into.
-    if (initialLoading) return this
+    // The first shelf request composes the whole rail when it lands; until then there is nothing to fold into. Only that
+    // cold-start window is skipped: a first-page load after the rail is drawn must still take the new rows, because the
+    // tick is consumed and nothing else composes while the load is in flight.
+    if (initialLoading && allLibraries.isEmpty()) return this
     val (all, visible) = video.recompose(allLibraries)
     return if (all == allLibraries) this else withDeviceLibraries(all, visible)
 }
@@ -98,7 +100,9 @@ internal fun CoroutineScope.followDeviceLibraries(
             val before = current()
             val after = before.afterDeviceLibraryChange(video)
             if (after == before) return@collect
-            update { after }
+            // Only the rail is written back: the state read inside the transform may have moved on (a finished
+            // download, the layout listener) and writing the snapshot taken above would revert it.
+            update { withDeviceLibraries(after.allLibraries, after.libraries) }
             val selected = after.selected ?: return@collect
             // Only a row that is no publication library can be taken away from under a selection — a video server is
             // never the shelf that is being read — so no group request is left in flight for the shelf being replaced.

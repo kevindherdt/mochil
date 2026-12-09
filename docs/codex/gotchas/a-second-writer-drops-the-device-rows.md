@@ -48,6 +48,11 @@ holds then (`android/app/src/main/java/net/kdhmedia/mochil/catalogue/VideoLibrar
 servers answered would be written over whatever landed in between, and the tick that carried that change has already
 been consumed — the loss is permanent, not delayed.
 
+The same reasoning bounds the one guard on the device path: it skips only the *cold start*, when there is nothing on the
+rail to fold into (`allLibraries.isEmpty()`), not every load (`android/app/src/main/java/net/kdhmedia/mochil/catalogue/VideoLibraries.kt:80`).
+`initialLoading` is set for any first-page load, so guarding on it alone ate a tick that arrived while a library was
+being opened, and nothing composed afterwards.
+
 ## A selection that moves on its own needs a fetch
 
 The same tick can take away the row that was selected: a video server is the only library that can disappear from the
