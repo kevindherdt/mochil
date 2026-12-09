@@ -195,3 +195,13 @@ UA margin. Page `ua-stylesheet-sets-a-checkbox-margin`; the input border also mo
   exception out of the flow. Locked by `JellyfinQuickConnectPollerTest` (a blip then a healthy poll completes with
   the same code; a server that never answers stops after the allowance). Page
   `docs/codex/gotchas/a-poll-failure-is-not-a-pairing-failure.md`. Index 23 pages.
+
+## 2026-12-09 — a second writer drops the device rows
+- Two refreshes wrote the Android rail and only one composed this device's `jellyfin:*` rows: the library summary
+  refresh on every `ON_RESUME` assigned the server's list straight into `allLibraries`, so a return from the player
+  emptied the rail until the app restarted, and a first sign-in refreshed the registry with nothing listening.
+  `VideoLibraries.afterSummaries`/`recompose` now fold the device rows back in through the same compose step a cold
+  start uses, `DeviceLibraryEvents` lets the registry tell the shelf a connection changed (good answer and `forget`
+  only), and `navigation.saveLibraries` still stores the server's list alone. Locked by five `VideoLibrariesTest`
+  cases and `JellyfinLibraryRegistryTest`. Page `docs/codex/gotchas/a-second-writer-drops-the-device-rows.md`.
+  Index 24 pages.

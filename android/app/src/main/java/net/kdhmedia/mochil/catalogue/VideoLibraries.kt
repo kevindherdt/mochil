@@ -3,6 +3,12 @@ package net.kdhmedia.mochil.catalogue
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.kdhmedia.mochil.jellyfin.JELLYFIN_LIBRARY_PREFIX
@@ -26,7 +32,7 @@ internal class VideoLibraries(
 
     /** The server's shelf with the device's rows appended. */
     fun compose(server: List<LibrarySummary>): List<LibrarySummary> {
-        val local = registry.libraries()
+        val local = libraries()
         return if (local.isEmpty()) server else server + local
     }
 
@@ -42,12 +48,69 @@ internal class VideoLibraries(
      */
     fun refresh(current: List<LibrarySummary>): Pair<List<LibrarySummary>, List<LibrarySummary>>? {
         registry.refreshAll()
-        val after = libraries()
-        val serverOnly = current.filterNot { it.id.startsWith(JELLYFIN_LIBRARY_PREFIX) }
-        val all = serverOnly + after
+        val all = compose(serverRowsOf(current))
         if (all == current) return null
-        return all to (serverOnly + visible(after))
+        return all to visible(all)
     }
+
+    /**
+     * The shelf a summary refresh draws: the server has just answered [server], and this device's own rows are folded
+     * back in through the same compose step a cold start uses. Assigning the server's list straight into the rail
+     * dropped every `jellyfin:*` row, so a return from the player emptied it until the app restarted.
+     */
+    fun afterSummaries(server: List<LibrarySummary>): Pair<List<LibrarySummary>, List<LibrarySummary>> {
+        val all = compose(server)
+        return all to visible(all)
+    }
+
+    /**
+     * The shelf after this device learnt about a video server — signed in, signed out or re-listed — with no network
+     * call: the rows already on screen minus the device's own, composed again with what the registry holds now.
+     */
+    fun recompose(current: List<LibrarySummary>): Pair<List<LibrarySummary>, List<LibrarySummary>> {
+        val all = compose(serverRowsOf(current))
+        return all to visible(all)
+    }
+
+    private fun serverRowsOf(shelf: List<LibrarySummary>): List<LibrarySummary> =
+        shelf.filterNot { it.id.startsWith(JELLYFIN_LIBRARY_PREFIX) }
+}
+
+/**
+ * The rail after this device's own video servers changed, or this state itself when nothing moved.
+ *
+ * Called on the main thread from the shelf's view model; the rows come from disk, which the registry has just written.
+ */
+internal fun LibraryState.afterDeviceLibraryChange(video: VideoLibraries): LibraryState {
+    // The first shelf request composes the whole rail when it lands; until then there is nothing to fold into.
+    if (initialLoading) return this
+    val (all, visible) = video.recompose(allLibraries)
+    return if (all == allLibraries) this else withDeviceLibraries(all, visible)
+}
+
+/**
+ * Keeps the rail in step with a sign-in or sign-out made on another screen's view model — Settings owns the connection,
+ * [LibraryViewModel] draws the rail — because a restart was otherwise the only way to see the new rows.
+ */
+internal fun CoroutineScope.followDeviceLibraries(
+    video: VideoLibraries,
+    update: (LibraryState.() -> LibraryState) -> Unit,
+) {
+    launch { DeviceLibraryEvents.revision.drop(1).collect { update { afterDeviceLibraryChange(video) } } }
+}
+
+/**
+ * A tick after this device's own video libraries changed, so the rail can be composed again.
+ *
+ * A process-wide object because the two sides never share a view model: the settings screen owns the connection and
+ * [LibraryViewModel] draws the rail. Without it the rail kept the shelf it was composed with before the sign-in and
+ * only a restart showed the new server's libraries.
+ */
+internal object DeviceLibraryEvents {
+    private val mutableRevision = MutableStateFlow(0L)
+    val revision: StateFlow<Long> = mutableRevision.asStateFlow()
+
+    fun changed() = mutableRevision.update { it + 1 }
 }
 
 /**

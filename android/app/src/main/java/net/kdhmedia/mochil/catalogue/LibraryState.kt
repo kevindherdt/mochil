@@ -63,6 +63,20 @@ internal fun libraryRetryTarget(
 internal fun LibraryState.withRefreshedLibraries(
     all: List<LibrarySummary>,
     visible: List<LibrarySummary>,
+): LibraryState = shelved(all, visible).copy(offlineOnly = false, offlineDiagnostic = null)
+
+/**
+ * The same shelf walk for a change this device made on its own — a video server signed in or out — which says nothing
+ * about whether the server is reachable, so the offline flags stay as they are.
+ */
+internal fun LibraryState.withDeviceLibraries(
+    all: List<LibrarySummary>,
+    visible: List<LibrarySummary>,
+): LibraryState = shelved(all, visible)
+
+private fun LibraryState.shelved(
+    all: List<LibrarySummary>,
+    visible: List<LibrarySummary>,
 ): LibraryState {
     val refreshedSelection = selected?.let { old -> visible.firstOrNull { it.id == old.id } }
         ?: visible.firstOrNull { it.isPublicationLibrary() }
@@ -72,8 +86,6 @@ internal fun LibraryState.withRefreshedLibraries(
         allLibraries = all,
         libraries = visible,
         selected = refreshedSelection,
-        offlineOnly = false,
-        offlineDiagnostic = null,
         books = if (changedShelf) emptyList() else books,
         // A different library starts unfiltered, as if it had been chosen from the pills.
         status = if (changedShelf) BookStatusFilter.All else status,

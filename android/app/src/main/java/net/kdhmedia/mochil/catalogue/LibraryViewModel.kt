@@ -45,6 +45,7 @@ class LibraryViewModel @JvmOverloads constructor(
     init {
         refreshDownloadedBooks()
         refresh()
+        viewModelScope.followDeviceLibraries(videoLibraries, ::update)
     }
 
     fun refresh() {
@@ -117,13 +118,15 @@ class LibraryViewModel @JvmOverloads constructor(
                         val shelfStillOwned = contentRequests.isCurrentShelf(shelfGeneration)
                         val navigationChanged = !shelfStillOwned || mutableState.value.selected?.id != selectedId
                         navigation.saveLibraries(refreshed)
-                        val visible = visibility.filter(refreshed)
+                        // What gets cached above is the server's own list; the rail draws the server's rows with this
+                        // device's video servers folded back in, the same compose step a cold start runs.
+                        val (all, visible) = videoLibraries.afterSummaries(refreshed)
                         val previousID = mutableState.value.selected?.id
                         val wasOffline = mutableState.value.offlineOnly
                         val restoredGrouping = if (wasOffline && !navigationChanged && !userDownloadedOnly) offlineGrouping else null
                         offlineGrouping = null
                         update {
-                            withRefreshedLibraries(refreshed, visible).let {
+                            withRefreshedLibraries(all, visible).let {
                                 if (wasOffline) it.copy(downloadedOnly = userDownloadedOnly, grouping = restoredGrouping ?: it.grouping) else it
                             }
                         }
@@ -364,11 +367,6 @@ class LibraryViewModel @JvmOverloads constructor(
         update { copy(query = normalized, bucket = "", selectedBook = null, selectedSeries = null, selectedAuthor = null, expandedSeries = null) }
         loadFirstPage(library)
     }
-
-    /**
-     * Jellyfin views change on the server, not on this device: ask again in the background and fold in anything new.
-     * A server that is off the network keeps its last known rows, because the registry only writes on a good answer.
-     */
 
     /**
      * The status chip above the plain list of books. It is ignored where it cannot apply (a grouped view, the downloaded list,
