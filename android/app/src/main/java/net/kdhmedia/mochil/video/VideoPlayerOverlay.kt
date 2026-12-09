@@ -4,13 +4,16 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import net.kdhmedia.mochil.R
+import net.kdhmedia.mochil.video.source.VideoPlaybackVersion
 
 @android.annotation.SuppressLint("ViewConstructor")
 internal class VideoPlayerOverlay(
@@ -20,6 +23,8 @@ internal class VideoPlayerOverlay(
     onAudioTracks: () -> Unit,
     onSubtitleTracks: () -> Unit,
     onPictureInPicture: () -> Unit,
+    onVersions: () -> Unit = {},
+    versionCount: Int = 0,
     title: String = "",
     television: Boolean = false,
 ) : FrameLayout(context) {
@@ -29,6 +34,9 @@ internal class VideoPlayerOverlay(
     private var subtitlesAvailable = false
     private val audioAction: TextView = menuAction("Audio track", R.drawable.ic_player_audio) { onAudioTracks() }
     private val subtitleAction: TextView = menuAction("Subtitle track", R.drawable.ic_player_subtitles) { onSubtitleTracks() }
+    // The copies of the title now playing. Hidden until the entry says it has more than one, because a title with a
+    // single copy has nothing to choose and an entry that cannot say would open an empty panel.
+    private val versionsAction: TextView = menuAction("Versions", R.drawable.ic_player_versions) { onVersions() }
     private val menu: LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.END
@@ -42,6 +50,7 @@ internal class VideoPlayerOverlay(
             addView(menuAction("Rotate", R.drawable.ic_player_rotate) { onRotate() })
             addView(menuAction("Picture in picture", R.drawable.ic_player_pip) { onPictureInPicture() })
         }
+        addView(versionsAction)
         addView(menuAction("Close video", R.drawable.ic_player_close) { onClose() })
         visibility = GONE
     }
@@ -120,6 +129,32 @@ internal class VideoPlayerOverlay(
         visibility = GONE
     }
 
+    /**
+     * The copies of the title now playing, shown over the picture when the person asks to pick one.
+     *
+     * A debrid title can list a hundred copies, so the rows live in a scroll view whose height follows what was listed
+     * up to a ceiling: a menu-sized box for two copies, a full-height one for a hundred. Each playable row is focusable
+     * by itself, which is what gives a remote something to walk; a notice row keeps the server's sentence and is never
+     * focusable, because it describes a copy that does not exist.
+     */
+    private val versionHeading = TextView(context).apply {
+        setTextColor(Color.WHITE)
+        textSize = 17f
+        setPadding(dp(16), dp(12), dp(16), dp(4))
+    }
+    private val versionRows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val versionScroll = ScrollView(context).apply {
+        isFocusable = false
+        addView(versionRows, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    }
+    private val versionPanel = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        background = roundedBackground(0xE618181B.toInt(), dp(12).toFloat())
+        addView(versionHeading, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(versionScroll, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        visibility = GONE
+    }
+
     init {
         isClickable = false
         if (!television) {
@@ -132,10 +167,76 @@ internal class VideoPlayerOverlay(
         addView(menu, LayoutParams(dp(210), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = dp(68); marginEnd = dp(12) })
         if (television) addView(trackMenu, LayoutParams(dp(210), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = dp(68); marginEnd = dp(12) })
         addView(messagePanel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { marginStart = dp(24); marginEnd = dp(24); bottomMargin = dp(190) })
+        addView(
+            versionPanel,
+            LayoutParams(if (television) dp(560) else LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply {
+                marginStart = dp(24)
+                marginEnd = dp(24)
+            },
+        )
         refreshAvailability()
+        setVersionCount(versionCount)
     }
 
     fun setTitle(value: String) { heading.text = value }
+
+    /**
+     * How many copies the title now playing lists. The menu entry appears only when there is a choice to make, and it is
+     * set again when the queue moves to another episode, because each title carries its own copies.
+     */
+    fun setVersionCount(count: Int) {
+        val choices = count.coerceAtLeast(0)
+        versionsAction.text = if (choices > 1) "Versions ($choices)" else "Versions"
+        versionsAction.contentDescription = versionsAction.text
+        versionsAction.visibility = if (choices > 1) VISIBLE else GONE
+        if (choices <= 1 && versionPanel.visibility == VISIBLE) closeVersions()
+    }
+
+    /**
+     * Shows [versions] in the server's own order — that order is the person's formatter ranking — and hands the row a
+     * person picks to [onPick]. A row without a link of its own is drawn as the sentence the server sent and is not
+     * focusable, so a remote can never land on a copy that cannot play.
+     */
+    fun showVersions(versions: List<VideoPlaybackVersion>, onPick: (VideoPlaybackVersion) -> Unit) {
+        versionRows.removeAllViews()
+        var choices = 0
+        var height = 0
+        versions.forEach { version ->
+            val title = version.label.ifBlank { "Untitled copy" }
+            val details = version.details.joinToString(" · ")
+            height += dp(if (details.isBlank()) 44 else 64)
+            versionRows.addView(
+                TextView(context).apply {
+                    text = if (details.isBlank()) title else "$title\n$details"
+                    setTextColor(if (version.playable) Color.WHITE else 0xFF9A9AA0.toInt())
+                    textSize = 15f
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(16), dp(8), dp(16), dp(8))
+                    maxLines = 3
+                    ellipsize = TextUtils.TruncateAt.END
+                    contentDescription = if (version.playable) "$title, ${details.ifBlank { "ready to play" }}" else "$title, not available"
+                    isFocusable = version.playable
+                    if (version.playable) {
+                        choices += 1
+                        background = focusBackground()
+                        setOnClickListener { closeVersions(); onPick(version) }
+                    }
+                    layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+                },
+            )
+        }
+        versionHeading.text = "Versions ($choices)"
+        versionScroll.layoutParams = LinearLayout.LayoutParams(
+            LayoutParams.MATCH_PARENT,
+            height.coerceIn(dp(96), dp(if (isTelevision) 420 else 300)),
+        )
+        closeMenu()
+        versionPanel.visibility = VISIBLE
+        (0 until versionRows.childCount).map { versionRows.getChildAt(it) }
+            .firstOrNull { it.isFocusable }?.requestFocus()
+    }
+
+    fun closeVersions() { versionPanel.visibility = GONE }
 
     /** The Mochil controller could not be built; the stock one is showing, so say why in the title bar. */
     fun useStockControls(reason: String) {
@@ -223,6 +324,11 @@ internal class VideoPlayerOverlay(
     }
 
     fun dismissMenu(): Boolean {
+        if (versionPanel.visibility == VISIBLE) {
+            closeVersions()
+            more.requestFocus()
+            return true
+        }
         val anchor = when {
             trackMenu.visibility == VISIBLE -> tracks
             menu.visibility == VISIBLE -> more
