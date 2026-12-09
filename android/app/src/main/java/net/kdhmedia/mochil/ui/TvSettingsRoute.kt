@@ -12,6 +12,7 @@ import net.kdhmedia.mochil.catalogue.LibraryVisibilityProjection
 import net.kdhmedia.mochil.catalogue.visibilityProjection
 import net.kdhmedia.mochil.diagnostics.CrashReportViewModel
 import net.kdhmedia.mochil.diagnostics.PerformanceDiagnosticsViewModel
+import net.kdhmedia.mochil.jellyfin.JellyfinViewModel
 import net.kdhmedia.mochil.ui.theme.AppThemeSelection
 import net.kdhmedia.mochil.update.AppUpdateViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -34,6 +35,10 @@ internal fun TvSettingsRoute(
     val libraries by libraryVisibilityFlow.collectAsStateWithLifecycle(LibraryVisibilityProjection())
     val crashReports: CrashReportViewModel = viewModel()
     val performance: PerformanceDiagnosticsViewModel = viewModel()
+    // Same view model the phone Sources screen uses, so a server added on the TV is the same record on the phone.
+    val jellyfin: JellyfinViewModel = viewModel()
+    val jellyfinConnections by jellyfin.connections.collectAsStateWithLifecycle()
+    val jellyfinSignIn by jellyfin.signIn.collectAsStateWithLifecycle()
     val crashState by crashReports.state.collectAsStateWithLifecycle()
     val performanceState by performance.state.collectAsStateWithLifecycle()
     BackHandler(onBack = onBack)
@@ -57,5 +62,11 @@ internal fun TvSettingsRoute(
         visibleLibraryIds = libraries.visibleLibraryIds,
         deviceClass = libraryViewModel.deviceClass(),
         onLibraryVisibility = libraryViewModel::setLibraryVisible,
+        jellyfinConnections = jellyfinConnections,
+        jellyfinSignIn = jellyfinSignIn,
+        onJellyfinQuickConnect = jellyfin::startQuickConnect,
+        onJellyfinCancelPairing = jellyfin::cancelQuickConnect,
+        onJellyfinRemove = jellyfin::remove,
+        onJellyfinDismissResult = jellyfin::consumeSignInResult,
     )
 }
