@@ -1,6 +1,18 @@
 package net.kdhmedia.mochil.video
 
-data class VideoSubtitle(val index: Int, val language: String, val title: String, val default: Boolean)
+/**
+ * One subtitle track.
+ *
+ * [url] is absolute when the source serves subtitles itself (Jellyfin does); blank means the track is fetched through
+ * the Mochil server's own subtitle path, which is what a Mochil library always has.
+ */
+data class VideoSubtitle(
+    val index: Int,
+    val language: String,
+    val title: String,
+    val default: Boolean,
+    val url: String = "",
+)
 
 data class VideoItem(
     val id: String,

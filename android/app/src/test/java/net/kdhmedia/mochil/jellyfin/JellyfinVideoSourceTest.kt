@@ -135,7 +135,10 @@ class JellyfinVideoSourceTest {
         assertEquals("https://jelly.example/Images/x.png", source.artworkUrl("/Images/x.png"))
         assertEquals(item.streamPath, source.streamUrl(item, PlaybackQuality.Maximum))
         assertTrue(item.streamPath, item.streamPath.startsWith("https://jelly.example/Videos/m0/stream"))
-        assertTrue("nothing better to retry for a static stream", source.fallbackUrl(item, PlaybackQuality.Low).isBlank())
+        assertTrue(
+            "a file the phone cannot decode is retried as a transcode, not as the same file",
+            source.fallbackUrl(item, PlaybackQuality.Low).startsWith("https://jelly.example/Videos/m0/master.m3u8?"),
+        )
         assertTrue(source.artworkAuthorization.orEmpty().contains("Token=\"token-1\""))
     }
 

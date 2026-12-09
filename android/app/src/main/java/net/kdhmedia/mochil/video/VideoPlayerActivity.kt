@@ -21,7 +21,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -99,8 +98,7 @@ class VideoPlayerActivity : ComponentActivity() {
         recovery.transition(videoPlaybackIdentityKey(libraryId, itemId))
         if (libraryId.isBlank() || itemId.isBlank() || playbackEntries[activeIndex].url.isBlank()) return finish()
 
-        val httpSource = DefaultHttpDataSource.Factory().apply { credential?.let { setDefaultRequestProperties(mapOf("Authorization" to "Bearer ${it.token}")) } }
-        val dataSource = BoboMediaDataSourceFactory(this, httpSource)
+        val dataSource = videoPlaybackDataSource(this, playbackEntries, credential)
         val exoPlayer = ExoPlayer.Builder(this).setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(dataSource)).build()
         player = exoPlayer
         playerOverlay = VideoPlayerOverlay(this, onClose = ::closePlayer, onRotate = ::toggleOrientation, onAudioTracks = ::showAudioTracks, onSubtitleTracks = ::showSubtitleTracks, onPictureInPicture = ::enterVideoPictureInPicture, title = playbackEntries[activeIndex].title, television = television)

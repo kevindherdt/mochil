@@ -98,6 +98,41 @@ internal fun jellyfinImageUrl(base: String, itemId: String, tag: String, maxHeig
 internal fun jellyfinStreamUrl(base: String, itemId: String): String =
     "${jellyfinBase(base)}/Videos/${jellyfinQueryValue(itemId)}/stream?static=true&mediaSourceId=${jellyfinQueryValue(itemId)}"
 
+/**
+ * A transcoded stream, for a file this phone cannot play as it is.
+ *
+ * The player retries once with this after a direct-play failure. The query names the codecs the phone is certain to
+ * decode and nothing about the token: Jellyfin reads the access token from the request header
+ * (`docs/ANDROID_STANDALONE_SOURCES.md`).
+ */
+internal fun jellyfinHlsUrl(
+    base: String,
+    itemId: String,
+    deviceId: String,
+    maxBitrate: Int? = null,
+): String = "${jellyfinBase(base)}/Videos/${jellyfinQueryValue(itemId)}/master.m3u8?" + listOfNotNull(
+    "MediaSourceId=${jellyfinQueryValue(itemId)}",
+    "DeviceId=${jellyfinQueryValue(deviceId)}",
+    "VideoCodec=h264",
+    "AudioCodec=aac",
+    "TranscodingContainer=ts",
+    "SegmentContainer=ts",
+    "TranscodingProtocol=hls",
+    "Context=Streaming",
+    "EnableAutoStreamCopy=false",
+    maxBitrate?.takeIf { it > 0 }?.let { "MaxStreamingBitrate=$it" },
+).joinToString("&")
+
+/** One subtitle track as WebVTT, converted by the server: the player only reads text it can render. */
+internal fun jellyfinSubtitleUrl(
+    base: String,
+    itemId: String,
+    mediaSourceId: String,
+    index: Int,
+    format: String = "vtt",
+): String = "${jellyfinBase(base)}/Videos/${jellyfinQueryValue(itemId)}/${jellyfinQueryValue(mediaSourceId)}" +
+    "/Subtitles/$index/Stream.$format"
+
 /** The view id out of a library id this app minted, or null when the id is not a whole Jellyfin library id. */
 internal fun jellyfinViewId(libraryId: String): String? {
     if (!libraryId.startsWith(JELLYFIN_LIBRARY_PREFIX)) return null

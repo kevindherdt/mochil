@@ -286,26 +286,29 @@ a signed-in Jellyfin session authorizes it, Mochil gets its own token.
 
 ### Task 5: Playing a Jellyfin title
 
+Built as: the player tries the file as it is and retries once with a transcode, and a Jellyfin entry carries the header its own server needs. No `PlaybackInfo` round trip — the phone discovers what it cannot decode by failing, which is one round trip instead of two and needs no server to be trusted before playback starts. `PlaybackInfo` returns for Task 6, where `PlaySessionId` is what progress reporting uses.
+
 **Files:**
-- Create: `android/app/src/main/java/net/kdhmedia/mochil/jellyfin/JellyfinPlaybackInfo.kt`
-- Create: `android/app/src/main/java/net/kdhmedia/mochil/jellyfin/JellyfinDataSourceFactory.kt`
-- Modify: `video/source/JellyfinVideoSource.kt` (`streamUrl`, `fallbackUrl`, `subtitleUrl`), `video/VideoPlayerActivity.kt` (accept a source-supplied data source factory through the queue, not a new extra per call)
-- Test: `android/app/src/test/java/net/kdhmedia/mochil/jellyfin/JellyfinPlaybackInfoTest.kt`
-- Test: `android/app/src/test/java/net/kdhmedia/mochil/jellyfin/JellyfinDataSourceTest.kt`
+- Modify: `jellyfin/JellyfinApi.kt` (`jellyfinHlsUrl`, `jellyfinSubtitleUrl`), `jellyfin/JellyfinVideoSource.kt` (`fallbackUrl`, `playbackHeaders`, `jellyfinMaxBitrateKbps`), `jellyfin/JellyfinMapping.kt` (`jellyfinSubtitles`)
+- Modify: `video/VideoPlaybackQueue.kt` (entry `authorization`, origin scoping), `video/VideoPlayerActivity.kt` (`ResolvingDataSource` by origin), `video/VideoMediaItems.kt` (absolute subtitle URL), `video/VideoViewModel.kt` (`play()` passes the source's headers), `video/VideoModels.kt` (`VideoSubtitle.url`), `video/source/VideoSource.kt` (`playbackHeaders` default)
+- Test: `jellyfin/JellyfinPlaybackTest.kt`, `video/VideoPlaybackAuthorizationTest.kt`
 
 **Interfaces:**
-- Consumes: `PlaybackQuality`, `VideoPlaybackEntry`.
-- Produces: `internal fun jellyfinDirectUrl(base: String, itemId: String, mediaSourceId: String): String`; `internal fun jellyfinHlsUrl(base: String, itemId: String, mediaSourceId: String, maxBitrate: Int?): String`; `internal fun jellyfinPlaybackChoice(info: JellyfinPlaybackInfo, quality: PlaybackQuality): JellyfinPlaybackChoice` with `data class JellyfinPlaybackChoice(val url: String, val direct: Boolean, val playSessionId: String)`; `internal class JellyfinDataSourceFactory(base: OkHttpClient, connection: JellyfinConnection) : DataSource.Factory` that adds the auth header only for the connection's origin.
+- `internal fun jellyfinHlsUrl(base: String, itemId: String, deviceId: String, maxBitrate: Int? = null): String` — h264/aac over HLS, token only in the header.
+- `internal fun jellyfinSubtitleUrl(base: String, itemId: String, mediaSourceId: String, index: Int, format: String = "vtt"): String`.
+- `internal fun PlaybackQuality.jellyfinMaxBitrateKbps(): Int?` — `Maximum` is no ceiling.
+- `VideoSource.playbackHeaders(item): Map<String, String>` — empty for Mochil, the emby header for Jellyfin.
+- `VideoPlaybackEntry.authorization` travels through the queue as JSON and reaches requests only for its own `scheme://host:port`.
 
-- [ ] **Step 1: Write the failing choice test** — `SupportsDirectPlay = true` and `Maximum` → direct URL, `direct == true`; `SupportsDirectPlay = false` → HLS URL, `direct == false`; `Maximum` with a capped `PlaybackQuality` → HLS with `maxStreamingBitrate` equal to the quality's kbps; no media source → throws `JellyfinError.BadResponse`; a choice never contains `Token=` or `api_key`.
-- [ ] **Step 2: Run it to watch it fail.**
-- [ ] **Step 3: Implement** the URL builders and the choice function.
-- [ ] **Step 4: Run it to watch it pass.**
-- [ ] **Step 5: Write the failing data-source test** — a request to the connection's origin carries `Authorization`; a request to a different host does not; `api_key` is absent from every produced URL.
-- [ ] **Step 6: Run, implement with `OkHttpDataSource`-equivalent over `DataSource.Factory` (or `DefaultHttpDataSource.Factory` with `setDefaultRequestProperties`), run.**
-- [ ] **Step 7: Wire the player** so a Jellyfin entry plays the chosen URL, falls back once to the HLS URL on a direct-play failure (`VideoPlaybackRecovery`), and lists external text subtitles while disabled "requires conversion" entries for burn-in-only tracks.
-- [ ] **Step 8: Device check** against a real server: one movie direct-plays, one forced transcode plays, seeking works, subtitles select.
-- [ ] **Step 9: Gates and commit** — `Android: play from Jellyfin`.
+- [x] **Step 1: Write the failing playback test** — transcode URL names h264/aac/hls and carries no `api_key`/`Token=`; a capped quality adds `MaxStreamingBitrate`, `Maximum` does not; the fallback is a transcode of the same item, not the same file; the entry's header is the emby one and never a Mochil `Bearer`; subtitle URL points at the item's media source as WebVTT.
+- [x] **Step 2: Run it to watch it fail.**
+- [x] **Step 3: Implement** the URL builders and `jellyfinSubtitles`.
+- [x] **Step 4: Run it to watch it pass.**
+- [x] **Step 5: Write the failing header test** — headers survive the queue codec; two entries for one origin are one header; a request to another host gets nothing; a hostile header name, an empty value and an oversized value are dropped when the queue is decoded.
+- [x] **Step 6: Implement with `ResolvingDataSource` over `DefaultHttpDataSource`**, resolving per `DataSpec` by origin, and run.
+- [x] **Step 7: Wire the player** so a Jellyfin entry plays the static stream, falls back once to the transcode when it cannot, and brings its text subtitles with it. Image-based tracks (PGS, VOBSUB) are not listed: a transcode burns them into the picture, so they arrive without being chosen — listing them would offer a track that never appears.
+- [ ] **Step 8: Device check** against a real server: one movie direct-plays, one forced transcode plays, seeking works, subtitles select. **Not done — there is no Jellyfin server on this network;** the URLs, the mapping and the header scoping are pinned by tests instead.
+- [x] **Step 9: Gates and commit** — `Android: play from Jellyfin`.
 
 ---
 

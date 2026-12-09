@@ -21,6 +21,19 @@ import org.json.JSONObject
  * The access token travels in [artworkAuthorization] for artwork and in the request header for everything else. It is
  * never a query parameter (`docs/ANDROID_STANDALONE_SOURCES.md`).
  */
+/**
+ * The ceiling a transcode runs under, derived from the quality the app already asks for.
+ *
+ * A phone on wifi plays what the file is; a capped quality slows a transcode instead of filling the buffer with
+ * megabytes the user did not ask for.
+ */
+internal fun PlaybackQuality.jellyfinMaxBitrateKbps(): Int? = when (this) {
+    PlaybackQuality.Maximum -> null
+    PlaybackQuality.High -> 8_000
+    PlaybackQuality.Medium -> 4_000
+    PlaybackQuality.Low -> 1_500
+}
+
 internal class JellyfinVideoSource(
     internal val connection: JellyfinConnection,
     private val transport: JellyfinTransport,
@@ -106,8 +119,21 @@ internal class JellyfinVideoSource(
     /** One file, streamed as-is: a home server on the LAN does not need to transcode for this phone. */
     override fun streamUrl(item: VideoItem, quality: PlaybackQuality): String = item.streamPath.ifBlank { jellyfinStreamUrl(base, item.id) }
 
-    /** A static stream has no second form to retry; the player's own recovery handles a stall. */
-    override fun fallbackUrl(item: VideoItem, quality: PlaybackQuality): String = ""
+    /**
+     * The transcode the player retries with when the file as it is does not play: HEVC in MKV, AC3 audio, a subtitle
+     * format the phone's decoder refuses. One retry, then the player's own recovery takes over.
+     */
+    override fun fallbackUrl(item: VideoItem, quality: PlaybackQuality): String =
+        jellyfinHlsUrl(base, item.id, connection.deviceId, quality.jellyfinMaxBitrateKbps())
+
+    /**
+     * The token this connection streams with, and nothing else: the player scopes it to the server's own origin.
+     *
+     * `Accept` is left out on purpose — a request that asks for JSON is a request that gets an error page instead of a
+     * byte range.
+     */
+    override fun playbackHeaders(item: VideoItem): Map<String, String> =
+        mapOf("X-Emby-Authorization" to headers.getValue("X-Emby-Authorization"))
 
     private fun viewId(libraryId: String): String = jellyfinViewId(libraryId) ?: throw JellyfinError.BadResponse()
 

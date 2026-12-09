@@ -38,6 +38,14 @@ internal interface VideoSource {
 
     /** The URL to retry once when [streamUrl] fails at the player, or empty when there is nothing better to try. */
     fun fallbackUrl(item: VideoItem, quality: PlaybackQuality): String
+
+    /**
+     * Headers the player must send to fetch this item's stream and subtitles.
+     *
+     * Empty for the Mochil server, whose stream is fetched with the device credential the player already holds. A
+     * source that authenticates per connection returns them here, and the player scopes them to the item's origin.
+     */
+    fun playbackHeaders(item: VideoItem): Map<String, String> = emptyMap()
 }
 
 internal const val MOCHIL_SOURCE_KEY = "mochil"

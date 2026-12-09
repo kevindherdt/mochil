@@ -122,6 +122,8 @@ class VideoViewModel internal constructor(
                 subtitles = value.encodedSubtitles(),
                 progressRevision = value.progressRevision,
                 finished = value.finished,
+                // A Jellyfin entry plays with that server's token; the player scopes it to the server's origin.
+                authorization = source.playbackHeaders(value),
             )
         }, currentIndex)
         val intent = Intent(getApplication(), VideoPlayerActivity::class.java).apply {
@@ -143,8 +145,10 @@ class VideoViewModel internal constructor(
         getApplication<Application>().startActivity(intent)
     }
 
+    private fun String.singleLine(): String = replace(Regex("[\\t\\r\\n]"), " ")
+
     private fun VideoItem.encodedSubtitles(): String = subtitles.joinToString("\n") {
-        "${it.index}\t${it.language.replace(Regex("[\\t\\r\\n]"), " ")}\t${it.title.replace(Regex("[\\t\\r\\n]"), " ")}\t${it.default}"
+        "${it.index}\t${it.language.singleLine()}\t${it.title.singleLine()}\t${it.default}\t${it.url.singleLine()}"
     }
 
     fun dismissContinueWatching(item: VideoItem) {

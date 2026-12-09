@@ -3,6 +3,7 @@ package net.kdhmedia.mochil.jellyfin
 import net.kdhmedia.mochil.video.VideoCastMember
 import net.kdhmedia.mochil.video.VideoItem
 import net.kdhmedia.mochil.video.VideoShow
+import net.kdhmedia.mochil.video.VideoSubtitle
 import net.kdhmedia.mochil.video.VideoTitleDetails
 import org.json.JSONObject
 
@@ -61,7 +62,7 @@ internal fun jellyfinItem(json: JSONObject, connection: JellyfinConnection, libr
         streamPath = jellyfinStreamUrl(base, id),
         hlsPath = "",
         resumeSeconds = userData.optLong("PlaybackPositionTicks", 0L) / TICKS_PER_SECOND,
-        subtitles = emptyList(),
+        subtitles = jellyfinSubtitles(json, base, id),
         finished = userData.optBoolean("Played", false),
         episodeTitle = if (isEpisode) name else "",
         revision = json.optString("Etag"),
@@ -73,6 +74,31 @@ internal fun jellyfinItem(json: JSONObject, connection: JellyfinConnection, libr
         // A static stream is the file as it is: the card may say "Direct Play" without a guess.
         directPlay = true,
     )
+}
+
+/**
+ * The text subtitle tracks of an item, already pointing at the server.
+ *
+ * Image-based tracks (PGS, VOBSUB) are left out on purpose: they cannot be handed to the player as text, and a
+ * transcode burns them into the picture, so the user sees them without choosing anything. Listing them would offer a
+ * track that fails to appear.
+ */
+internal fun jellyfinSubtitles(json: JSONObject, base: String, itemId: String): List<VideoSubtitle> {
+    val sources = json.objects("MediaSources")
+    val source = sources.firstOrNull() ?: return emptyList()
+    val sourceId = source.optString("Id").ifBlank { itemId }
+    return source.objects("MediaStreams").mapNotNull { stream ->
+        if (stream.optString("Type") != "Subtitle") return@mapNotNull null
+        if (!stream.optBoolean("IsTextSubtitleStream", true)) return@mapNotNull null
+        val index = stream.optInt("Index", -1).takeIf { it >= 0 } ?: return@mapNotNull null
+        VideoSubtitle(
+            index = index,
+            language = stream.optString("Language"),
+            title = stream.optString("DisplayTitle").ifBlank { stream.optString("Title") },
+            default = stream.optBoolean("IsDefault", false),
+            url = jellyfinSubtitleUrl(base, itemId, sourceId, index),
+        )
+    }
 }
 
 /** The tallest video stream the server probed, which is what the player's aspect ratio is decided on. */
