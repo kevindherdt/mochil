@@ -99,6 +99,17 @@ data class VideoState(
     val pagingError: String? get() = if (showingShows) showPagingError else itemPagingError
 }
 
+/** One catalog inside a server's rail entry; opening it browses that catalogue under its own library id. */
+data class VideoCatalog(
+    val libraryId: String,
+    val name: String,
+    val kind: String,
+    val count: Int = 0,
+)
+
+/** A named group of catalogs on a server's browse screen, drawn in the order the list arrives in. */
+data class VideoSection(val title: String, val catalogs: List<VideoCatalog>)
+
 /** What Home asks the catalogue for: which video libraries to fill, in rail order. */
 data class VideoShelfRequest(val libraryId: String, val title: String)
 

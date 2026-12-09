@@ -15,65 +15,140 @@ internal data class JellyfinView(
 
 internal const val JELLYFIN_LIBRARY_PREFIX = "jellyfin:"
 
+/**
+ * The rail kind for a whole connection.
+ *
+ * A server exposes one library per catalog (AIOStreams builds them that way), so the rail entry cannot be a catalogue
+ * itself: its screen is the list of catalogs, each of which opens the ordinary video grid under its own id.
+ */
+internal const val JELLYFIN_CONNECTION_KIND = "video"
+
 /** `jellyfin:{connectionId}:{viewId}` — the shape [net.kdhmedia.mochil.video.source.videoSourceKeyFor] parses back. */
 internal fun jellyfinLibraryId(connectionId: String, viewId: String): String =
     "$JELLYFIN_LIBRARY_PREFIX$connectionId:$viewId"
 
+/** `jellyfin:{connectionId}` — the single rail entry a server contributes, whatever it exposes. */
+internal fun jellyfinConnectionLibraryId(connectionId: String): String =
+    "$JELLYFIN_LIBRARY_PREFIX$connectionId"
+
 /**
- * A Jellyfin view's `CollectionType` in the app's library vocabulary, or null when the app has no screen for it.
+ * True for a rail entry that stands for a whole server rather than for one catalog.
  *
- * Music, books and photo libraries are dropped on purpose: they would appear in the rail as a library that opens an
- * empty video grid, which reads as a broken server rather than an unbuilt feature.
+ * A catalog id carries a second colon (`jellyfin:{connection}:{view}`); a connection id does not. Video screens use
+ * this to know there is nothing to query: the entry's screen is the catalog list the directory already holds.
  */
-internal fun jellyfinLibraryKind(collectionType: String?): String? = when (collectionType?.lowercase()) {
-    "movies" -> "movies"
-    "tvshows" -> "tv"
-    else -> null
+internal fun jellyfinIsConnectionLibrary(libraryId: String): Boolean {
+    if (!libraryId.startsWith(JELLYFIN_LIBRARY_PREFIX)) return false
+    val rest = libraryId.removePrefix(JELLYFIN_LIBRARY_PREFIX)
+    return rest.isNotEmpty() && !rest.contains(':')
 }
 
-/**
- * The rail entries one connection contributes, in the order the server listed them.
- *
- * A view without an id or a name, or with a type the app cannot show, is not an entry: the count of what was dropped is
- * returned so a settings screen can say "3 libraries skipped" rather than staying silent.
- */
-/** How many of a server's views the app has no screen for, so the settings row can say so once. */
-internal fun jellyfinDroppedLibraries(views: List<JellyfinView>): Int =
-    views.count { view -> jellyfinLibraryKind(view.collectionType) == null }
+/** The connection id inside a [jellyfinConnectionLibraryId]; anything else is returned unchanged. */
+internal fun jellyfinConnectionIdOf(libraryId: String): String = libraryId.removePrefix(JELLYFIN_LIBRARY_PREFIX)
 
-internal fun jellyfinLibraries(connection: JellyfinConnection, views: List<JellyfinView>): List<LibrarySummary> =
-    views.mapNotNull { view ->
-        val kind = jellyfinLibraryKind(view.collectionType) ?: return@mapNotNull null
-        if (view.id.isBlank() || view.name.isBlank()) return@mapNotNull null
-        LibrarySummary(
-            id = jellyfinLibraryId(connection.id, view.id),
-            name = view.name,
-            kind = kind,
-            count = view.itemCount,
-        )
+/**
+ * Where a view is drawn on its server's browse screen, or null when the app has no screen for it.
+ *
+ * This is the whole classifier: it reads the server's own `CollectionType` (AIOStreams' `collectionTypeFor()`) and
+ * never guesses from a view's name or contents.
+ */
+internal sealed interface JellyfinSectionKey {
+    /** One of the server's groups, drawn in the screen's fixed order. */
+    data class Group(val title: String) : JellyfinSectionKey
+
+    /** A mixed catalog: the server gave no `CollectionType`, so it stands under its own name. */
+    data object OwnName : JellyfinSectionKey
+}
+
+internal const val JELLYFIN_SECTION_MOVIES = "Movies"
+internal const val JELLYFIN_SECTION_SERIES = "Series"
+internal const val JELLYFIN_SECTION_COLLECTIONS = "Collections"
+
+/**
+ * The group a view's `CollectionType` belongs to.
+ *
+ * Music, books and photo libraries map to nothing on purpose: their rows would open an empty video grid, which reads
+ * as a broken server rather than an unbuilt feature.
+ */
+internal fun jellyfinSectionKey(collectionType: String?): JellyfinSectionKey? =
+    when (collectionType?.trim()?.lowercase()) {
+        "movies" -> JellyfinSectionKey.Group(JELLYFIN_SECTION_MOVIES)
+        "tvshows" -> JellyfinSectionKey.Group(JELLYFIN_SECTION_SERIES)
+        "boxsets" -> JellyfinSectionKey.Group(JELLYFIN_SECTION_COLLECTIONS)
+        null, "" -> JellyfinSectionKey.OwnName
+        else -> null
     }
 
 /**
- * The Jellyfin libraries the rail shows, kept on the device so a phone that boots without a network still lists the
+ * The kind a catalog opens with: a series catalog browses shows first, every other catalog is a grid of items.
+ *
+ * These are two different screens rather than two filters, and a `boxsets` catalog has no show list to offer, so it
+ * browses like a movie library.
+ */
+internal fun jellyfinCatalogKind(collectionType: String?): String =
+    if (collectionType?.trim()?.lowercase() == "tvshows") "tv" else "movies"
+
+/** How many of a server's views the app has no screen for, so the settings row can say so once. */
+internal fun jellyfinDroppedLibraries(views: List<JellyfinView>): Int =
+    views.count { jellyfinSectionKey(it.collectionType) == null }
+
+/** The views a connection's browse screen can draw, in the order the server listed them. */
+internal fun jellyfinDrawableViews(views: List<JellyfinView>): List<JellyfinView> =
+    views
+        .filter { it.id.isNotBlank() && it.name.isNotBlank() && jellyfinSectionKey(it.collectionType) != null }
+        .distinctBy { it.id }
+
+/**
+ * The one rail entry a connection contributes, named after the connection ("AIOStreams"), or none.
+ *
+ * None when the server exposes nothing the app can browse: an entry that opens an empty screen is worse than no entry.
+ */
+internal fun jellyfinLibraries(connection: JellyfinConnection, views: List<JellyfinView>): List<LibrarySummary> {
+    val drawable = jellyfinDrawableViews(views)
+    if (drawable.isEmpty()) return emptyList()
+    return listOf(
+        LibrarySummary(
+            id = jellyfinConnectionLibraryId(connection.id),
+            name = connection.name,
+            kind = JELLYFIN_CONNECTION_KIND,
+            count = drawable.size,
+        ),
+    )
+}
+
+/**
+ * The Jellyfin servers the rail shows, kept on the device so a phone that boots without a network still lists the
  * last known servers instead of an empty shelf.
  *
- * Kept apart from the server's own library directory on purpose: signing out of a Jellyfin server must remove exactly
- * that server's entries, and nothing else can then overwrite them.
+ * A server's entry and the catalogs inside it are stored together: the rail draws the entry, its screen draws the
+ * rows, and neither can then describe a server the other has not heard of. Kept apart from the server's own library
+ * directory on purpose — signing out of a Jellyfin server must remove exactly that server's entry, and nothing else
+ * can overwrite it.
  */
 internal class JellyfinLibraryDirectory(context: Context) {
     private val preferences = context.getSharedPreferences("jellyfin_libraries", Context.MODE_PRIVATE)
 
-    fun libraries(): List<LibrarySummary> = decode(preferences.getString(KEY, null))
+    fun libraries(): List<LibrarySummary> = decode().map { it.summary }
 
-    /** Replaces the entries for one connection and leaves every other server untouched. */
-    fun save(connectionId: String, libraries: List<LibrarySummary>) {
-        val others = libraries().filterNot { it.id.startsWith("$JELLYFIN_LIBRARY_PREFIX$connectionId:") }
-        preferences.edit().putString(KEY, encode(others + libraries)).apply()
+    /** The catalogs one connection last offered, in the server's own order. */
+    fun views(connectionId: String): List<JellyfinView> =
+        decode().firstOrNull { it.summary.id == jellyfinConnectionLibraryId(connectionId) }?.views.orEmpty()
+
+    /** Replaces one connection's entry — its rail row and the catalogs inside it — and leaves every other server alone. */
+    fun save(connection: JellyfinConnection, views: List<JellyfinView>) {
+        val drawable = jellyfinDrawableViews(views)
+        val id = jellyfinConnectionLibraryId(connection.id)
+        val others = decode().filterNot { it.summary.id == id }
+        val entry = jellyfinLibraries(connection, drawable).firstOrNull()?.let { Entry(it, drawable) }
+        preferences.edit().putString(KEY, encode(others + listOfNotNull(entry))).apply()
     }
 
     fun remove(connectionId: String) {
-        val remaining = libraries().filterNot { it.id.startsWith("$JELLYFIN_LIBRARY_PREFIX$connectionId:") }
-        preferences.edit().putString(KEY, encode(remaining)).remove(droppedKey(connectionId)).apply()
+        val id = jellyfinConnectionLibraryId(connectionId)
+        preferences.edit()
+            .putString(KEY, encode(decode().filterNot { it.summary.id == id }))
+            .remove(droppedKey(connectionId))
+            .apply()
     }
 
     /** Libraries this server has that the app cannot show yet, from the last good refresh. */
@@ -85,25 +160,60 @@ internal class JellyfinLibraryDirectory(context: Context) {
 
     private fun droppedKey(connectionId: String) = "dropped:$connectionId"
 
-    private fun encode(libraries: List<LibrarySummary>): String = JSONArray().apply {
-        libraries.forEach { library ->
+    private data class Entry(val summary: LibrarySummary, val views: List<JellyfinView>)
+
+    private fun encode(entries: List<Entry>): String = JSONArray().apply {
+        entries.forEach { entry ->
             put(
                 JSONObject()
-                    .put("id", library.id)
-                    .put("name", library.name)
-                    .put("kind", library.kind)
-                    .put("count", library.count),
+                    .put("id", entry.summary.id)
+                    .put("name", entry.summary.name)
+                    .put("kind", entry.summary.kind)
+                    .put("count", entry.summary.count)
+                    .put("views", JSONArray().apply {
+                        entry.views.forEach { view ->
+                            put(
+                                JSONObject()
+                                    .put("id", view.id)
+                                    .put("name", view.name)
+                                    .apply { view.collectionType?.let { put("collectionType", it) } }
+                                    .put("count", view.itemCount),
+                            )
+                        }
+                    }),
             )
         }
     }.toString()
 
-    private fun decode(raw: String?): List<LibrarySummary> = runCatching {
-        val values = JSONArray(raw ?: "[]")
+    private fun decode(): List<Entry> = runCatching {
+        val values = JSONArray(preferences.getString(KEY, null) ?: "[]")
         List(values.length()) { index ->
             values.getJSONObject(index).run {
-                LibrarySummary(getString("id"), getString("name"), optString("kind"), optInt("count"))
+                Entry(
+                    summary = LibrarySummary(getString("id"), getString("name"), optString("kind"), optInt("count")),
+                    views = optJSONArray("views").let { array ->
+                        List(array?.length() ?: 0) { viewIndex ->
+                            array!!.getJSONObject(viewIndex).run {
+                                JellyfinView(
+                                    id = getString("id"),
+                                    name = getString("name"),
+                                    collectionType = if (isNull("collectionType")) null else getString("collectionType"),
+                                    itemCount = optInt("count"),
+                                )
+                            }
+                        }
+                    },
+                )
             }
-        }.filter { it.id.startsWith(JELLYFIN_LIBRARY_PREFIX) && it.name.isNotBlank() }
+        }
+            // A connection entry always carries at least one catalog. An id with a third segment is a row written by
+            // the one-entry-per-view version, which this screen cannot place; the next refresh replaces it.
+            .filter {
+                it.summary.id.startsWith(JELLYFIN_LIBRARY_PREFIX) &&
+                    it.summary.name.isNotBlank() &&
+                    it.views.isNotEmpty() &&
+                    jellyfinIsConnectionLibrary(it.summary.id)
+            }
     }.getOrDefault(emptyList())
 
     private companion object {

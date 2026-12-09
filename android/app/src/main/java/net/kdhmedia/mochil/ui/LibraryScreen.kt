@@ -1,6 +1,7 @@
 package net.kdhmedia.mochil.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +47,7 @@ import net.kdhmedia.mochil.catalogue.PublicationGrouping
 import net.kdhmedia.mochil.catalogue.PublicationLayout
 import net.kdhmedia.mochil.catalogue.SeriesSummary
 import net.kdhmedia.mochil.catalogue.isPublicationLibrary
+import net.kdhmedia.mochil.video.VideoCatalog
 import net.kdhmedia.mochil.video.VideoItem
 import net.kdhmedia.mochil.video.VideoShow
 import net.kdhmedia.mochil.video.VideoState
@@ -162,11 +164,40 @@ fun LibraryScreen(
                 }
                 state.selected?.kind?.lowercase() in setOf("movies", "tv", "anime", "video", "videos") -> {
                     val selected = requireNotNull(state.selected)
-                    LaunchedEffect(selected.id) { videos.open(selected.id, selected.kind.lowercase()) }
-                    VideoScreen(
-                        videos.state, videos.artworkUrl, videos.authorizationHeader, videos.openShow, videos.closeShow,
-                        videos.selectSeason, videos.setLayout, videos.setSearchOpen, videos.search, videos.play, videos.dismissContinueWatching, videos.setWatched, videos.loadMoreShows, videos.loadMoreItems, videos.retry, videos.loadMovieDetails,
-                    )
+                    // A Jellyfin connection is a list of catalogs, not a catalogue: its entry draws the catalogs as
+                    // rows, and a row then opens the same VideoScreen for that catalog's own library id. Nothing in
+                    // the grid changes — only what the entry shows before a catalog is chosen.
+                    val sections = rememberJellyfinSections(selected.id)
+                    var openCatalog by remember(selected.id) { mutableStateOf<VideoCatalog?>(null) }
+                    LaunchedEffect(selected.id, openCatalog, sections) {
+                        // A connection's own id is not a catalog, so it is never asked for items: its entry only lists
+                        // its catalogs, and a catalog is opened with its own id.
+                        if (openCatalog == null && sections.isEmpty()) videos.open(selected.id, selected.kind.lowercase())
+                    }
+                    BackHandler(enabled = openCatalog != null) { openCatalog = null }
+                    val grid: @Composable () -> Unit = {
+                        VideoScreen(
+                            videos.state, videos.artworkUrl, videos.authorizationHeader, videos.openShow, videos.closeShow,
+                            videos.selectSeason, videos.setLayout, videos.setSearchOpen, videos.search, videos.play, videos.dismissContinueWatching, videos.setWatched, videos.loadMoreShows, videos.loadMoreItems, videos.retry, videos.loadMovieDetails,
+                        )
+                    }
+                    val catalog = openCatalog
+                    when {
+                        catalog != null -> {
+                            Column(Modifier.fillMaxSize()) {
+                                CatalogBackBar(catalog.name) { openCatalog = null }
+                                Box(Modifier.weight(1f)) { grid() }
+                            }
+                        }
+                        sections.isNotEmpty() -> JellyfinCatalogRows(
+                            sections = sections,
+                            onOpen = { chosen ->
+                                openCatalog = chosen
+                                videos.open(chosen.libraryId, chosen.kind)
+                            },
+                        )
+                        else -> grid()
+                    }
                 }
                 state.selected?.kind?.lowercase() == "vault" -> {
                     val selected = requireNotNull(state.selected)
