@@ -2,9 +2,11 @@ package net.kdhmedia.mochil.ui
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -66,16 +68,24 @@ class LibraryHeaderFrameTest {
         compose.onNodeWithText("In Progress").assertDoesNotExist()
     }
 
-    @Test fun `a video shelf has pills and its buttons but no chips`() {
+    @Test fun `a video shelf has its picker and its buttons but no chips`() {
         frame(flat.copy(selected = anime)) { HeaderActions(listOf(HeaderAction(LucideIcons.Search, "Search videos", {}))) }
-        compose.onNodeWithText("Anime").assertIsSelected()
+        compose.onNodeWithText("Anime").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Switch shelf").assertIsDisplayed()
         compose.onNodeWithContentDescription("Search videos").assertIsDisplayed()
         compose.onNodeWithText("In Progress").assertDoesNotExist()
     }
 
-    @Test fun `choosing a pill opens that library`() {
+    @Test fun `the shelf name is a heading, not a pill, and is written once`() {
+        frame(flat.copy(selected = books)) { Text("shelf") }
+        compose.onAllNodesWithText("Books").assertCountEquals(1)
+    }
+
+    @Test fun `the picker lists every shelf and choosing one opens it`() {
         var opened: LibrarySummary? = null
         frame(flat, onSelect = { opened = it }) { Text("shelf") }
+        compose.onNodeWithContentDescription("Switch shelf").performClick()
+        compose.onNodeWithText("Shelves").assertIsDisplayed()
         compose.onNodeWithText("Music").performClick()
         assertEquals(music, opened)
     }
@@ -88,6 +98,7 @@ class LibraryHeaderFrameTest {
     @Test fun `the wide layout has no pills, and its chips sit on a row of their own`() {
         var chosen: BookStatusFilter? = null
         frame(flat, expanded = true, onStatus = { chosen = it }) { Text("shelf") }
+        compose.onNodeWithContentDescription("Switch shelf").assertDoesNotExist()
         compose.onNodeWithText("Music").assertDoesNotExist()
         compose.onNodeWithText("Unread").performClick()
         assertEquals(BookStatusFilter.Unread, chosen)
