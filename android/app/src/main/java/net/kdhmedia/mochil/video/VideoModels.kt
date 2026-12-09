@@ -98,3 +98,15 @@ data class VideoState(
     val nextOffset: Int? get() = if (showingShows) showNextOffset else itemNextOffset
     val pagingError: String? get() = if (showingShows) showPagingError else itemPagingError
 }
+
+/** What Home asks the catalogue for: which video libraries to fill, in rail order. */
+data class VideoShelfRequest(val libraryId: String, val title: String)
+
+/** One library's newest titles, drawn as a row under Continue watching on the TV home. */
+data class VideoShelf(val libraryId: String, val title: String, val items: List<VideoItem>)
+
+/**
+ * How many titles a home row shows. Sixteen fills the widest TV row this app draws twice over, so the row scrolls
+ * sideways like a streaming service instead of ending two-thirds across the screen.
+ */
+internal const val TV_SHELF_LIMIT = 16

@@ -45,6 +45,12 @@ class VideoViewModel internal constructor(
     private var detailsLibraryGeneration = 0L
     private val mutableState = MutableStateFlow(VideoState())
     val state = mutableState.asStateFlow()
+    // Home's per-library rows live beside VideoState rather than in it: they are filled once per library, while
+    // VideoState is rewritten on every focus move and every grid page of whichever library is open.
+    private val mutableShelves = MutableStateFlow<List<VideoShelf>>(emptyList())
+    val shelves = mutableShelves.asStateFlow()
+    private var shelfJob: Job? = null
+    private var shelfRequests: List<VideoShelfRequest> = emptyList()
     private val layoutListener = preferences.listen { layout -> mutableState.update { it.copy(layout = layout) } }
 
     fun open(libraryId: String, kind: String) {
@@ -149,6 +155,37 @@ class VideoViewModel internal constructor(
 
     private fun VideoItem.encodedSubtitles(): String = subtitles.joinToString("\n") {
         "${it.index}\t${it.language.singleLine()}\t${it.title.singleLine()}\t${it.default}\t${it.url.singleLine()}"
+    }
+
+    /**
+     * Fills Home's per-library rows: each video library's newest [limit] titles, in rail order, off the main thread.
+     *
+     * Called from a `LaunchedEffect` keyed on the request list, so the catalogue is asked once per distinct set of
+     * libraries -- not on every focus move, which is what recomposes Home. A library that fails or comes back empty
+     * is dropped rather than leaving a heading over nothing, and the previous rows stay on screen until the new ones
+     * land so Home never flashes empty between refreshes.
+     */
+    fun loadShelves(requests: List<VideoShelfRequest>, limit: Int = TV_SHELF_LIMIT) {
+        if (requests == shelfRequests) return
+        android.util.Log.i("MochilShelves", "load ${requests.joinToString { it.libraryId }}")
+        shelfRequests = requests
+        shelfJob?.cancel()
+        shelfJob = viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                requests.mapNotNull { request ->
+                    val source = sources.sourceFor(request.libraryId) ?: return@mapNotNull null
+                    runCatching { source.videos(request.libraryId, offset = 0).items }
+                        .getOrNull()
+                        // One card per series. A library sorted by date hands back six episodes of the same show,
+                        // which on a TV row reads as one title printed six times instead of six shows to pick from.
+                        ?.distinctBy { it.show.ifBlank { it.id } }
+                        ?.take(limit)
+                        ?.takeIf { items -> items.isNotEmpty() }
+                        ?.let { items -> VideoShelf(request.libraryId, request.title, items) }
+                }
+            }
+            mutableShelves.value = loaded
+        }
     }
 
     fun dismissContinueWatching(item: VideoItem) {

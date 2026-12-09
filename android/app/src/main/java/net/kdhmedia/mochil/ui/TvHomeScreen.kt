@@ -76,6 +76,7 @@ import net.kdhmedia.mochil.dashboard.ContinueListening
 import net.kdhmedia.mochil.dashboard.DashboardState
 import kotlinx.coroutines.launch
 import net.kdhmedia.mochil.video.VideoItem
+import net.kdhmedia.mochil.video.VideoShelf
 
 @Composable
 internal fun TvHomeScreen(
@@ -90,10 +91,11 @@ internal fun TvHomeScreen(
     onDismissWatching: (VideoItem) -> Unit,
     onRetry: () -> Unit,
     focusRail: () -> Unit,
+    shelves: List<VideoShelf> = emptyList(),
 ) {
     val retryFocus = remember { FocusRequester() }
     val firstFocus = remember { FocusRequester() }
-    val empty = state.listening.isEmpty() && state.watching.isEmpty()
+    val empty = state.listening.isEmpty() && state.watching.isEmpty() && shelves.isEmpty()
     // Open on the first thing to resume; with nothing to resume (or a failed load) the rail is the place to be.
     LaunchedEffect(state.error, state.loading, empty) {
         when {
@@ -147,6 +149,18 @@ internal fun TvHomeScreen(
                             art = { videoArtworkUrl(it) }, name = { tvCleanTitle(it.displayTitle) }, detail = { videoContext(it) }, progress = VideoItem::progressFraction,
                             onFocused = { focus.value = TvHomeFocus("Continue watching", tvCleanTitle(it.displayTitle), videoContext(it), videoArtworkUrl(it), it.progressFraction, it.overview, videoBackdropUrl(it)) })
                     }
+                    // One row per video library. Without these Home was two resume rails over an empty backdrop,
+                    // so the only way to see what the catalogue held was to leave Home for the rail.
+                    shelves.forEach { shelf ->
+                        item(key = "shelf-${shelf.libraryId}") {
+                            TvSection(shelf.title, shelf.items, { catalogueItemIdentityKey(it.libraryId, it.id) }, authorizationHeader, onWatch, null,
+                                firstFocus = null,
+                                art = { videoArtworkUrl(it) }, name = { tvShelfName(it) }, detail = { tvShelfDetail(it) }, progress = VideoItem::progressFraction,
+                                onFocused = { focus.value = TvHomeFocus(shelf.title, tvShelfName(it), tvShelfDetail(it), videoArtworkUrl(it), it.progressFraction, it.overview, videoBackdropUrl(it)) })
+                        }
+                    }
+                    // Audio comes last: a full listening row costs 145dp and pushes the first library row off a
+                    // 540dp TV, and video is what this screen is for.
                     if (state.listening.isNotEmpty()) item(key = "listening") {
                         TvSection("Continue listening", state.listening, { it.track.identityKey }, authorizationHeader, onListen, onDismissListening, firstFocus = firstFocus.takeIf { firstWatching == null },
                             art = { artworkUrl(it.track) }, name = { it.track.title }, detail = { it.track.artist.ifBlank { "Unknown artist" } }, progress = ::listeningFraction, square = true,
@@ -297,3 +311,19 @@ private fun videoContext(item: VideoItem): String = listOfNotNull(
     item.show.takeIf(String::isNotBlank)?.let(::tvCleanTitle),
     item.episode.takeIf { it > 0 }?.let { "S${item.season}E$it" },
 ).joinToString(" · ")
+
+/**
+ * A shelf card leads with the series when the item is an episode. Six cards all captioned "Episode 1" tell a viewer
+ * nothing about what to watch, which is what a date-ordered library row hands back.
+ */
+private fun tvShelfName(item: VideoItem): String = tvCleanTitle(item.show.ifBlank { item.displayTitle })
+
+/** The line under a shelf card: the season/episode marker, then the episode's own title when it has one. */
+private fun tvShelfDetail(item: VideoItem): String = if (item.show.isBlank()) {
+    videoContext(item)
+} else {
+    listOfNotNull(
+        item.episode.takeIf { it > 0 }?.let { "S${item.season}E$it" },
+        item.episodeTitle.takeIf(String::isNotBlank),
+    ).joinToString(" · ")
+}
