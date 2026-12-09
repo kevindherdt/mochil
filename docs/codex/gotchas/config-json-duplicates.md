@@ -1,10 +1,10 @@
 ---
 title: Two config.json files
 created: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-09
 type: gotcha
 tags: [gotcha]
-sources: [AGENTS.md, config/config.json]
+sources: [AGENTS.md, compose.yaml, deployment/bootstrap.json]
 confidence: high
 ---
 
@@ -12,17 +12,26 @@ confidence: high
 
 ## The trap
 
-Two `config.json` files exist in a running deployment and only one is live:
-`config/config.json` in the repo (bind-mounted into the container) and a copy
-inside the data volume. Editing the volume copy changes nothing, and the change
-looks applied because the file on disk really did change. The trap is recorded in
-`AGENTS.md:116-119`; `config/` also carries several `config.json.before-*` backups
-that are history, not inputs.
+Two `config.json` files exist in a running deployment and only one is live: the
+repo's live `config.json`, which sits in `config/` and is bind-mounted into the
+container, and a copy inside the data volume. Editing the volume copy changes
+nothing, and the change looks applied because the file on disk really did change.
+The trap is recorded in `AGENTS.md:157-160`; `config/` also carries several
+`config.json.before-*` backups that are history, not inputs.
+
+`config/` is gitignored apart from `config/.gitkeep` (`.gitignore:6`), so the live
+file exists in a working copy and never in a checkout. That is why this page cites
+the tracked wiring below instead of the file itself: a citation has to be a path a
+reader of the repository can open.
 
 ## Mechanism
 
-The container is launched in managed-config mode with an explicit config path, so
-the server reads the mounted file at startup. A file in the volume is only read if
+`compose.yaml:22` starts the container in managed-config mode — `-config
+/config/config.json -config-template /bootstrap/config.json` — and `compose.yaml:43`
+mounts the host's `./config` (override with `MOCHIL_CONFIG_PATH`) onto `/config`,
+while `compose.yaml:44` mounts `deployment/bootstrap.json` read-only over the
+template path. The baked-in template is what seeds a first start; after that the
+server reads the mounted host file at startup. A file in the volume is only read if
 it is the path the process was actually given — a different name is inert data.
 
 ## The check

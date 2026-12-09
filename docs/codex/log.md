@@ -195,3 +195,11 @@ UA margin. Page `ua-stylesheet-sets-a-checkbox-margin`; the input border also mo
   exception out of the flow. Locked by `JellyfinQuickConnectPollerTest` (a blip then a healthy poll completes with
   the same code; a server that never answers stops after the allowance). Page
   `docs/codex/gotchas/a-poll-failure-is-not-a-pairing-failure.md`. Index 23 pages.
+
+## [2026-12-09] update | gotchas/config-json-duplicates.md
+- The page cited the live config file by its `config/` path, but that directory is gitignored apart from
+  `config/.gitkeep` (`.gitignore:6`), so the citation could never resolve in a worktree or a clone and the
+  pre-commit hook refused every commit that staged the codex. The page now cites the tracked wiring that makes
+  the file live (`compose.yaml:22`, the two mounts at `compose.yaml:43-44`, `deployment/bootstrap.json`) and says
+  plainly that the file itself cannot be cited. Codex lint is green in a clean worktree, and a page that cites a
+  path that is genuinely missing still fails it — the rule was right, the citation was wrong.
