@@ -184,3 +184,14 @@ UA margin. Page `ua-stylesheet-sets-a-checkbox-margin`; the input border also mo
   fixed both; no assertion was loosened. The failing case's own duration (31 ms, against a 1 s `waitFor`) is what proved
   it was scheduling and not behaviour. Page `docs/codex/gotchas/a-test-waits-for-what-it-reads.md`; main after the second
   fix, edge run all green. Index 22 pages.
+
+## 2026-12-09 — a poll failure is not a pairing failure
+- Quick Connect ended the pairing on the first `IOException` from its five-second poll, which on a phone is
+  the poll that runs while the user is in *another* app approving the code — and a phone that restricts this
+  app's background data answers a blocked lookup with `UnknownHostException`, i.e. "the name does not resolve".
+  `JellyfinQuickConnectPoller.kt` now retries `Unreachable` for 24 polls (two minutes at 5 s) and says it is still
+  trying, leaves every answer (`QuickConnectDisabled`, `Auth`, `BadResponse`) fatal, never retries the exchange
+  (the server consumes the secret as it answers), and turns a scheme-less address into a sentence instead of an
+  exception out of the flow. Locked by `JellyfinQuickConnectPollerTest` (a blip then a healthy poll completes with
+  the same code; a server that never answers stops after the allowance). Page
+  `docs/codex/gotchas/a-poll-failure-is-not-a-pairing-failure.md`. Index 23 pages.
