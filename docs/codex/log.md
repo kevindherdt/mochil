@@ -195,3 +195,9 @@ UA margin. Page `ua-stylesheet-sets-a-checkbox-margin`; the input border also mo
   exception out of the flow. Locked by `JellyfinQuickConnectPollerTest` (a blip then a healthy poll completes with
   the same code; a server that never answers stops after the allowance). Page
   `docs/codex/gotchas/a-poll-failure-is-not-a-pairing-failure.md`. Index 23 pages.
+
+- 2026-12-09 — **A debug APK cannot install over the emulator.** The TV emulator runs the release-key
+  build, so `assembleDirectDebug` is rejected with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` and the obvious
+  workaround (uninstall) destroys the Jellyfin connection under test. Build `assembleDirectOptimized`,
+  compare `apksigner verify --print-certs` digests with the installed app, then `install -r`. Page
+  `docs/codex/gotchas/a-debug-apk-cannot-install-over-the-emulator.md`.
