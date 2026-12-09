@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.2.17",
+   "date": "2026-12-09",
+   "changes": [
+    "A server that cannot be reached now says why. Every network failure used to read \"The Jellyfin server could not be reached at that address\", which is the same sentence for a misspelt name, a blocked port, a refused certificate and a network that silently drops the request, and each of those is fixed somewhere else. The message now names the one that happened: the name does not resolve on this network, nothing is listening at that address, the certificate was refused, or the server did not answer in time."
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.2.16",
    "date": "2026-12-09",
    "changes": [
