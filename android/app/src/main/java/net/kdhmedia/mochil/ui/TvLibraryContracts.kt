@@ -57,6 +57,8 @@ internal data class TvAudioActions(
 internal data class TvVideoActions(
     val openShow: (VideoShow) -> Unit = {},
     val play: (VideoItem) -> Unit = {},
+    /** Opens the version chooser for a title; the list itself is fetched only when this is called. */
+    val versions: (VideoItem) -> Unit = {},
     val setWatched: (VideoItem, Boolean) -> Unit = { _, _ -> },
     val selectSeason: (Int) -> Unit = {},
     val loadMore: () -> Unit = {},

@@ -22,6 +22,7 @@ import net.kdhmedia.mochil.jellyfin.jellyfinIsConnectionLibrary
 import net.kdhmedia.mochil.jellyfin.jellyfinVideoSources
 import net.kdhmedia.mochil.playback.PlaybackQuality
 import net.kdhmedia.mochil.playback.PlaybackQualityPreferences
+import net.kdhmedia.mochil.video.source.VideoPlaybackVersion
 import net.kdhmedia.mochil.video.source.VideoSource
 import net.kdhmedia.mochil.video.source.VideoSourceRegistry
 
@@ -40,8 +41,10 @@ class VideoViewModel internal constructor(
 
     private val preferences = VideoBrowsePreferences(application)
     private val playbackQuality = PlaybackQualityPreferences(application)
+    private val versionChoices = VideoVersionChoices(application)
     private var loadJob: Job? = null
     private var playbackJob: Job? = null
+    private var versionJob: Job? = null
     private var pageJob: Job? = null
     private val contentRequests = VideoRequestGeneration()
     private val searchDebounce = VideoSearchDebounce(viewModelScope, contentRequests)
@@ -63,10 +66,23 @@ class VideoViewModel internal constructor(
         // A Jellyfin connection is a list of catalogs, not a catalogue: its screen draws the rows from the directory,
         // so there is nothing to ask a server for and no loading state to show.
         if (jellyfinIsConnectionLibrary(libraryId)) {
-            mutableState.value = VideoState(libraryId = libraryId, libraryKind = kind, layout = preferences.layout(kind))
+            mutableState.value = VideoState(
+                libraryId = libraryId,
+                libraryKind = kind,
+                layout = preferences.layout(kind),
+                versionsAvailable = sources.sourceFor(libraryId)?.requiresPlaybackPreparation == true,
+            )
             return
         }
-        mutableState.value = VideoState(libraryId = libraryId, libraryKind = kind, layout = preferences.layout(kind), loading = true)
+        mutableState.value = VideoState(
+            libraryId = libraryId,
+            libraryKind = kind,
+            layout = preferences.layout(kind),
+            loading = true,
+            // Only a source that resolves a title over the network lists more than one copy, so only that library gets
+            // the chooser; every other one keeps the plain play button and never shows a choice with nothing in it.
+            versionsAvailable = sources.sourceFor(libraryId)?.requiresPlaybackPreparation == true,
+        )
         loadRoot()
     }
 
@@ -128,7 +144,7 @@ class VideoViewModel internal constructor(
      * because that is a network round trip, and a title it cannot play is reported in the source's own words instead of
      * opening a player that can only fail.
      */
-    fun play(item: VideoItem) {
+    fun play(item: VideoItem, version: String? = null) {
         val source = videoSource(item.libraryId) ?: return
         val quality = playbackQuality.effective()
         val items = mutableState.value.items
@@ -140,7 +156,7 @@ class VideoViewModel internal constructor(
         if (playbackJob?.isActive == true) return
         playbackJob = viewModelScope.launch {
             val queue = try {
-                withContext(Dispatchers.IO) { videoPlaybackQueue(items, item, source, quality) }
+                withContext(Dispatchers.IO) { preparedQueue(items, item, source, quality, version) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (unplayable: Throwable) {
@@ -151,6 +167,86 @@ class VideoViewModel internal constructor(
             }
             startPlayer(item, queue)
         }
+    }
+
+    /**
+     * The queue for one title, asking for the version the person chose — or, when none was named, the one they chose last
+     * time while the server still lists it.
+     *
+     * A remembered version that has since disappeared (the title was re-resolved and its sources changed) is dropped and
+     * the title plays the way the server ranks it now, rather than failing on a choice that no longer exists.
+     */
+    private fun preparedQueue(
+        items: List<VideoItem>,
+        item: VideoItem,
+        source: VideoSource,
+        quality: PlaybackQuality,
+        version: String?,
+    ): VideoPlaybackQueue {
+        val remembered = version ?: versionChoices.remembered(item.libraryId, item.id)
+        if (remembered == null) return videoPlaybackQueue(items, item, source, quality)
+        return try {
+            videoPlaybackQueue(items, item, source, quality, remembered)
+        } catch (unplayable: Throwable) {
+            if (unplayable is CancellationException || version != null) throw unplayable
+            versionChoices.forget(item.libraryId, item.id)
+            videoPlaybackQueue(items, item, source, quality)
+        }
+    }
+
+    /**
+     * Opens the version chooser for [item], asking the server for its list now — this is the only fetch the chooser makes
+     * and it happens when the list is opened, so a details page costs nothing to browse.
+     *
+     * A source without versions (the Mochil server, or anything already prepared from the item alone) opens nothing:
+     * there is no list to show and its play action has no second behaviour.
+     */
+    fun openVersions(item: VideoItem) {
+        val source = videoSource(item.libraryId) ?: return
+        if (!source.requiresPlaybackPreparation) return
+        versionJob?.cancel()
+        mutableState.update { it.copy(versionChoice = VideoVersionChoice(item = item, loading = true)) }
+        versionJob = viewModelScope.launch {
+            val quality = playbackQuality.effective()
+            val choice = withContext(Dispatchers.IO) {
+                runCatching { source.preparePlayback(item, quality, null) }.fold(
+                    onSuccess = { prepared ->
+                        VideoVersionChoice(
+                            item = item,
+                            versions = prepared.versions,
+                            selected = versionChoices.prune(item.libraryId, item.id, prepared.versions).orEmpty(),
+                        )
+                    },
+                    onFailure = { failure ->
+                        // Nothing playable is still one row: the server's own sentence, unplayable, so the chooser
+                        // explains itself instead of opening empty.
+                        val message = failure.message.orEmpty().ifBlank { "No versions were listed for this title." }
+                        VideoVersionChoice(
+                            item = item,
+                            versions = listOf(VideoPlaybackVersion(id = "", label = message, notice = message)),
+                        )
+                    },
+                )
+            }
+            // A chooser closed while the server was answering must not reopen itself when the answer lands.
+            mutableState.update { state ->
+                if (state.versionChoice?.item?.id == item.id) state.copy(versionChoice = choice) else state
+            }
+        }
+    }
+
+    /** Plays the row the chooser was showing, and remembers it for the next time this title is opened. */
+    fun playVersion(version: VideoPlaybackVersion) {
+        val choice = mutableState.value.versionChoice ?: return
+        if (!version.playable) return
+        versionChoices.remember(choice.item.libraryId, choice.item.id, version.id)
+        closeVersions()
+        play(choice.item, version.id)
+    }
+
+    fun closeVersions() {
+        versionJob?.cancel()
+        mutableState.update { it.copy(versionChoice = null) }
     }
 
     /** Starts the player for the entry a queue says is current; a queue with nothing playable opens no player. */

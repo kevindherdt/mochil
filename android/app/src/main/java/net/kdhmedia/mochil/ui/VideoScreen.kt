@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -96,7 +97,20 @@ fun VideoScreen(
     onLoadMoreItems: () -> Unit,
     onRetry: () -> Unit,
     onLoadMovieDetails: (VideoItem) -> Unit = {},
+    onVersions: (VideoItem) -> Unit = {},
+    onPickVersion: (net.kdhmedia.mochil.video.source.VideoPlaybackVersion) -> Unit = {},
+    onCloseVersions: () -> Unit = {},
 ) {
+    // One dialog for the whole screen, driven by the ViewModel's single chooser state: the version list is not part of
+    // the movie's own state, so it survives the detail page being rebuilt and closes the same way from anywhere.
+    state.versionChoice?.let { choice ->
+        VideoVersionDialog(
+            choice = choice,
+            television = false,
+            onPick = onPickVersion,
+            onDismiss = onCloseVersions,
+        )
+    }
     // Only the movie's catalogue key is saved across a rotation: the item itself is looked up from the shelf again
     // (right below), so the reopened detail shows the progress the ViewModel has refreshed rather than a stale copy.
     // A `remember` here dropped the selection on every rotation, since the activity declares no configChanges.
@@ -122,6 +136,11 @@ fun VideoScreen(
             }
             if (movie.overview.isNotBlank()) Text(movie.overview)
             Button(onClick = { onPlay(movie) }, enabled = movie.playable) { Text(if (movie.resumeSeconds > 0 && !movie.finished) "Resume" else "Play") }
+            // Only a library that asks the server for a title's copies over the network has more than one, so the button
+            // appears there and nowhere else instead of opening a list that would always be empty.
+            if (state.versionsAvailable) {
+                OutlinedButton(onClick = { onVersions(movie) }) { Text("Versions") }
+            }
             VideoCastRow(state.details["item:${movie.id}"], artworkUrl, authorizationHeader, television = false)
         }
         return

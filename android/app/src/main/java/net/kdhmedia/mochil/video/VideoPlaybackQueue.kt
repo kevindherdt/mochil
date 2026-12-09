@@ -49,12 +49,16 @@ internal fun videoPlaybackQueue(
     current: VideoItem,
     source: VideoSource,
     quality: PlaybackQuality,
+    version: String? = null,
 ): VideoPlaybackQueue {
     val (window, currentIndex) = videoPlaybackWindow(items, current)
     val candidates = if (source.requiresPlaybackPreparation) listOf(current) else window
     val currentKey = videoPlaybackIdentityKey(current.libraryId, current.id)
     val entries = candidates.mapNotNull { item ->
-        val prepared = source.preparePlayback(item, quality)
+        // A chosen version names one of the versions the source lists, so the source resolves that one. It is only ever
+        // applied to the title it was chosen for: the rest of a season keeps the server's own ranking.
+        val chosen = if (item.id == current.id) version?.takeIf(String::isNotBlank) else null
+        val prepared = source.preparePlayback(item, quality, chosen)
         // An entry without a URL plays nothing and cannot be decoded back out of the queue, so it is not queued.
         if (prepared.url.isBlank()) return@mapNotNull null
         VideoPlaybackEntry(
@@ -97,25 +101,53 @@ internal fun encodeVideoPlaybackVersions(versions: List<VideoPlaybackVersion>): 
         versions.forEach { version ->
             put(JSONObject()
                 .put("id", version.id).put("label", version.label).put("height", version.height)
-                .put("size", version.sizeBytes))
+                .put("size", version.sizeBytes)
+                .apply {
+                    // Every optional fact is left out when it is empty, so a plain version costs three keys and a rich
+                    // one carries what a chooser needs to draw it without the server.
+                    if (version.details.isNotEmpty()) {
+                        put("details", JSONArray().apply { version.details.forEach { put(it) } })
+                    }
+                    if (version.notice.isNotBlank()) put("notice", version.notice)
+                    if (version.url.isNotBlank()) put("url", version.url)
+                    if (version.fallbackUrl.isNotBlank()) put("fallback", version.fallbackUrl)
+                    if (version.headers.isNotEmpty()) {
+                        put("auth", JSONObject().apply { version.headers.forEach { (name, value) -> put(name, value) } })
+                    }
+                })
         }
     }.toString()
 }
 
-/** Reads back what [encodeVideoPlaybackVersions] wrote; a version without an id is dropped, since it names nothing. */
+/** Reads back what [encodeVideoPlaybackVersions] wrote; a row that is neither a version nor a notice is dropped. */
 internal fun decodeVideoPlaybackVersions(encoded: String): List<VideoPlaybackVersion> {
     if (encoded.isBlank()) return emptyList()
     val values = runCatching { JSONArray(encoded) }.getOrNull() ?: return emptyList()
     return List(values.length()) { index -> values.optJSONObject(index) }
         .mapNotNull { value ->
-            val id = value?.optString("id").orEmpty()
-            if (id.isBlank()) null else VideoPlaybackVersion(
+            val id = value?.optString("id").orEmpty().take(512)
+            val notice = value?.optString("notice").orEmpty().take(240)
+            if (id.isBlank() && notice.isBlank()) return@mapNotNull null
+            VideoPlaybackVersion(
                 id = id,
-                label = value.optString("label"),
+                label = value.optString("label").take(240),
                 height = value.optInt("height").coerceAtLeast(0),
                 sizeBytes = value.optLong("size").coerceAtLeast(0),
+                details = readVideoPlaybackVersionDetails(value.optJSONArray("details")),
+                notice = notice,
+                url = value.optString("url").take(4 * 1024),
+                fallbackUrl = value.optString("fallback").take(4 * 1024),
+                headers = readVideoPlaybackAuthorization(value.optJSONObject("auth")),
             )
         }
+}
+
+/** At most four short detail lines, each one a label a row can show without scrolling sideways. */
+private fun readVideoPlaybackVersionDetails(values: JSONArray?): List<String> {
+    if (values == null) return emptyList()
+    return List(values.length()) { index -> values.optString(index).trim().take(120) }
+        .filter { it.isNotBlank() }
+        .take(4)
 }
 
 internal fun videoPlaybackWindow(items: List<VideoItem>, current: VideoItem, maximumEntries: Int = 50): Pair<List<VideoItem>, Int> {
@@ -156,7 +188,7 @@ internal fun decodeVideoPlaybackQueue(encoded: String, maximumBytes: Int = 256 *
                 progressRevision = value.optLong("progress_revision").coerceAtLeast(0),
                 finished = value.optBoolean("finished"),
                 authorization = readVideoPlaybackAuthorization(value.optJSONObject("auth")),
-                versions = value.optString("versions").take(8 * 1024),
+                versions = value.optString("versions").take(64 * 1024),
             ).also { require(it.libraryId.isNotBlank() && it.itemId.isNotBlank() && it.url.isNotBlank()) }
         } }
         VideoPlaybackQueue(entries, root.optInt("current").coerceIn(entries.indices))

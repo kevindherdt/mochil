@@ -2,6 +2,7 @@ package net.kdhmedia.mochil.jellyfin
 
 import net.kdhmedia.mochil.video.source.VideoPlaybackPreparation
 import net.kdhmedia.mochil.video.source.VideoPlaybackVersion
+import java.util.Locale
 import net.kdhmedia.mochil.video.videoPlaybackOrigin
 import org.json.JSONArray
 import org.json.JSONObject
@@ -66,12 +67,36 @@ internal data class JellyfinMediaSource(
      * that means "load versions".
      */
     val notice: Boolean,
+    /** What the server's own extension says about this copy, which is what tells two of them apart in a chooser. */
+    val facts: JellyfinSourceFacts = JellyfinSourceFacts(),
 ) {
     val playable: Boolean get() = !notice && (path.isNotBlank() || id.isNotBlank())
 
     /** What a version chooser calls this one. */
     val label: String get() = name.ifBlank { container.ifBlank { "Video" } }
 }
+
+/**
+ * The `aiostreams` object AIOStreams attaches to each source (`packages/core/src/jellyfin/types.ts`,
+ * `AiostreamsSourceExtension`), reduced to what a person choosing a version reads.
+ *
+ * Every field is optional in practice: an aggregator that knows nothing about a release sends the object with its
+ * arrays empty, and a row built from it then shows fewer lines rather than empty separators. [notice] is the server's
+ * sentence on a row that is not a copy of the title at all.
+ */
+internal data class JellyfinSourceFacts(
+    val resolution: String = "",
+    val quality: String = "",
+    val visualTags: List<String> = emptyList(),
+    val audioTags: List<String> = emptyList(),
+    val audioChannels: List<String> = emptyList(),
+    val languages: List<String> = emptyList(),
+    val subtitleLanguages: List<String> = emptyList(),
+    val releaseGroup: String = "",
+    val indexer: String = "",
+    val service: String = "",
+    val notice: String = "",
+)
 
 /**
  * The body AIOStreams reads its playback flags from — the only place it reads them.
@@ -122,7 +147,53 @@ private fun jellyfinMediaSource(value: JSONObject?): JellyfinMediaSource {
         requiredHttpHeaders = jellyfinRequiredHeaders(value.optJSONObject("RequiredHttpHeaders")),
         transcodingUrl = value.optString("TranscodingUrl").trim(),
         notice = jellyfinIsNotice(value, path) || type.equals("Placeholder", ignoreCase = true),
+        facts = jellyfinSourceFacts(value),
     )
+}
+
+/**
+ * The `aiostreams` extension, read defensively: every field may be missing, and a value the server sent as something
+ * other than a string or an array of strings contributes nothing.
+ */
+private fun jellyfinSourceFacts(value: JSONObject): JellyfinSourceFacts {
+    val extension = value.optJSONObject("aiostreams") ?: return JellyfinSourceFacts()
+    return JellyfinSourceFacts(
+        resolution = extension.optString("resolution").trim().take(24),
+        quality = extension.optString("quality").trim().take(24),
+        visualTags = jellyfinTextList(extension.optJSONArray("visualTags")),
+        audioTags = jellyfinTextList(extension.optJSONArray("audioTags")),
+        audioChannels = jellyfinTextList(extension.optJSONArray("audioChannels")),
+        languages = jellyfinTextList(extension.optJSONArray("languages")),
+        subtitleLanguages = jellyfinSubtitleLanguages(value.optJSONArray("MediaStreams")),
+        releaseGroup = extension.optString("releaseGroup").trim().take(40),
+        indexer = extension.optString("indexer").trim().take(40),
+        service = extension.optString("service").trim().take(40),
+        notice = extension.optString("notice").trim().take(240),
+    )
+}
+
+/** At most four short labels from one array, each one a token a row can show. */
+private fun jellyfinTextList(values: JSONArray?): List<String> {
+    if (values == null) return emptyList()
+    val labels = LinkedHashSet<String>()
+    for (index in 0 until values.length()) {
+        val label = values.optString(index).trim().take(24)
+        if (label.isNotBlank() && labels.size < 4) labels.add(label)
+    }
+    return labels.toList()
+}
+
+/** The languages this version carries subtitles in, uppercased so `eng` and `en` both read as a code. */
+private fun jellyfinSubtitleLanguages(values: JSONArray?): List<String> {
+    if (values == null) return emptyList()
+    val languages = LinkedHashSet<String>()
+    for (index in 0 until values.length()) {
+        val stream = values.optJSONObject(index) ?: continue
+        if (!stream.optString("Type").equals("Subtitle", ignoreCase = true)) continue
+        val language = stream.optString("Language").trim().uppercase().take(8)
+        if (language.isNotBlank() && languages.size < 4) languages.add(language)
+    }
+    return languages.toList()
 }
 
 /** A notice row: the server's "nothing found" line, whose path is its `/notice` page rather than a file. */
@@ -179,17 +250,118 @@ internal fun jellyfinPlaybackPreparation(
     version: String? = null,
 ): VideoPlaybackPreparation {
     val source = info.source(version) ?: throw JellyfinError.NoCompatibleStream(jellyfinNoStreamMessage(info))
-    val url = source.path.ifBlank { jellyfinStreamUrl(base, itemId, source.id, info.playSessionId) }
-    val headers = LinkedHashMap(source.requiredHttpHeaders)
-    if (videoPlaybackOrigin(url) == videoPlaybackOrigin(jellyfinBase(base))) headers.putAll(authorization)
+    val url = jellyfinVersionUrl(info, itemId, base, source)
     return VideoPlaybackPreparation(
         url = url,
         fallbackUrl = jellyfinAbsoluteUrl(base, source.transcodingUrl),
-        headers = headers,
-        versions = info.playableSources.map {
-            VideoPlaybackVersion(id = it.id, label = it.label, height = it.height, sizeBytes = it.sizeBytes)
-        },
+        headers = jellyfinVersionHeaders(base, authorization, source, url),
+        versions = jellyfinVersionRows(info, itemId, base, authorization),
     )
+}
+
+/**
+ * Every row a version chooser shows for this reply, in the order the server sent them.
+ *
+ * That order is the user's own formatter ranking, so it is kept exactly: sorting by size or bitrate would override the
+ * one thing the server was asked to decide. Notice rows are kept as rows too — they are how the server says it found
+ * nothing, and dropping them would leave an empty list with no sentence. A reply with no rows at all still gets one,
+ * because a chooser with nothing in it and no text explains nothing.
+ */
+internal fun jellyfinVersionRows(
+    info: JellyfinPlaybackInfo,
+    itemId: String,
+    base: String,
+    authorization: Map<String, String>,
+): List<VideoPlaybackVersion> {
+    val rows = info.mediaSources.mapNotNull { jellyfinVersionRow(info, itemId, base, authorization, it) }
+    if (rows.isNotEmpty()) return rows
+    val message = jellyfinNoStreamMessage(info)
+    return listOf(VideoPlaybackVersion(id = "", label = message, notice = message))
+}
+
+private fun jellyfinVersionRow(
+    info: JellyfinPlaybackInfo,
+    itemId: String,
+    base: String,
+    authorization: Map<String, String>,
+    source: JellyfinMediaSource,
+): VideoPlaybackVersion? {
+    if (!source.playable) {
+        val text = listOf(source.facts.notice, source.name, source.container).firstOrNull { it.isNotBlank() }
+            ?: return null
+        return VideoPlaybackVersion(id = source.id, label = text, notice = text)
+    }
+    val url = jellyfinVersionUrl(info, itemId, base, source)
+    return VideoPlaybackVersion(
+        id = source.id,
+        label = source.label,
+        height = source.height,
+        sizeBytes = source.sizeBytes,
+        details = jellyfinVersionDetails(source),
+        url = url,
+        fallbackUrl = jellyfinAbsoluteUrl(base, source.transcodingUrl),
+        headers = jellyfinVersionHeaders(base, authorization, source, url),
+    )
+}
+
+/** The link one version plays: its own path, else the stream endpoint named by its id and this play session. */
+private fun jellyfinVersionUrl(
+    info: JellyfinPlaybackInfo,
+    itemId: String,
+    base: String,
+    source: JellyfinMediaSource,
+): String = source.path.ifBlank { jellyfinStreamUrl(base, itemId, source.id, info.playSessionId) }
+
+private fun jellyfinVersionHeaders(
+    base: String,
+    authorization: Map<String, String>,
+    source: JellyfinMediaSource,
+    url: String,
+): Map<String, String> {
+    val headers = LinkedHashMap(source.requiredHttpHeaders)
+    if (videoPlaybackOrigin(url) == videoPlaybackOrigin(jellyfinBase(base))) headers.putAll(authorization)
+    return headers
+}
+
+/**
+ * What tells two versions apart, one line per kind of fact, in the order a person decides by: picture, sound, subtitles,
+ * size, and where the release came from. A missing kind is a missing line — never an empty separator or raw JSON.
+ */
+private fun jellyfinVersionDetails(source: JellyfinMediaSource): List<String> {
+    val facts = source.facts
+    val picture = buildList {
+        add(facts.resolution.ifBlank { if (source.height > 0) "${source.height}p" else "" })
+        add(facts.quality)
+        addAll(facts.visualTags)
+    }
+    val sound = buildList {
+        addAll(facts.audioTags)
+        addAll(facts.audioChannels)
+        addAll(facts.languages)
+    }
+    val subtitles = if (facts.subtitleLanguages.isEmpty()) "" else
+        "Subtitles " + facts.subtitleLanguages.joinToString(", ")
+    val size = buildList {
+        if (source.sizeBytes > 0) add(jellyfinByteLabel(source.sizeBytes))
+        if (source.bitrate > 0) add(String.format(Locale.US, "%.1f Mb/s", source.bitrate / 1_000_000.0))
+    }
+    val origin = listOf(facts.indexer, facts.service, facts.releaseGroup)
+    return listOf(
+        picture.joinLabels(),
+        sound.joinLabels(),
+        subtitles,
+        size.joinToString(" · "),
+        origin.joinLabels(),
+    ).filter { it.isNotBlank() }
+}
+
+/** A row's labels on one line, with the empty ones dropped so a missing fact leaves no dangling separator. */
+private fun List<String>.joinLabels(): String = filter { it.isNotBlank() }.joinToString(" · ")
+
+private fun jellyfinByteLabel(bytes: Long): String = when {
+    bytes >= 1L shl 30 -> String.format(Locale.US, "%.1f GB", bytes / 1_073_741_824.0)
+    bytes >= 1L shl 20 -> String.format(Locale.US, "%.0f MB", bytes / 1_048_576.0)
+    else -> String.format(Locale.US, "%.0f KB", bytes / 1024.0)
 }
 
 /** A link the server wrote relative to itself, made absolute; anything already absolute is left alone. */
