@@ -121,6 +121,11 @@ private class RecordingPollerTransport : JellyfinTransport {
         return next()
     }
 
+    override fun delete(url: String, headers: Map<String, String>): JellyfinResponse {
+        calls += url
+        return next()
+    }
+
     private fun next(): JellyfinResponse {
         if (script.isEmpty()) error("unexpected request to ${calls.last()}")
         return script.removeAt(0).invoke()

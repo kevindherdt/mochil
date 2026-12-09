@@ -26,6 +26,10 @@ class JellyfinAuthClientTest {
             calls += Call(url, headers, "")
             return answer()
         }
+        override fun delete(url: String, headers: Map<String, String>): JellyfinResponse {
+            calls += Call(url, headers, "")
+            return answer()
+        }
     }
 
     private fun signedIn() = FakeTransport {

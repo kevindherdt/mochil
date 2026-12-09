@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.kdhmedia.mochil.auth.DeviceCredential
 import net.kdhmedia.mochil.auth.DeviceCredentialStore
+import net.kdhmedia.mochil.jellyfin.jellyfinVideoSources
 import net.kdhmedia.mochil.playback.PlaybackQuality
 import net.kdhmedia.mochil.playback.PlaybackQualityPreferences
 import net.kdhmedia.mochil.video.source.VideoSource
@@ -25,7 +26,14 @@ class VideoViewModel internal constructor(
     application: Application,
     private val sources: VideoSourceRegistry,
 ) : AndroidViewModel(application) {
-    constructor(application: Application) : this(application, VideoSourceRegistry(DeviceCredentialCache(application)::load))
+    constructor(application: Application) : this(
+        application,
+        // Jellyfin libraries sit on the same shelf, so the registry resolves their keys too (see JellyfinVideoSources).
+        VideoSourceRegistry(
+            DeviceCredentialCache(application)::load,
+            otherSource = jellyfinVideoSources(application)::sourceFor,
+        ),
+    )
 
     private val preferences = VideoBrowsePreferences(application)
     private val playbackQuality = PlaybackQualityPreferences(application)

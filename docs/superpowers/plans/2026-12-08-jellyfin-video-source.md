@@ -260,7 +260,7 @@ a signed-in Jellyfin session authorizes it, Mochil gets its own token.
 **Files:**
 - Create: `android/app/src/main/java/net/kdhmedia/mochil/jellyfin/JellyfinApi.kt` (endpoint builders, pure)
 - Create: `android/app/src/main/java/net/kdhmedia/mochil/jellyfin/JellyfinMapping.kt` (DTO → models, pure)
-- Create: `android/app/src/main/java/net/kdhmedia/mochil/video/source/JellyfinVideoSource.kt`
+- Create: `android/app/src/main/java/net/kdhmedia/mochil/jellyfin/JellyfinVideoSource.kt` (same package as the transport it drives; `VideoSourceRegistry` reaches it through `otherSource`)
 - Modify: `video/source/VideoSourceRegistry.kt` (resolve a `jellyfin:{id}` key)
 - Test: `android/app/src/test/java/net/kdhmedia/mochil/jellyfin/JellyfinMappingTest.kt`
 - Test: `android/app/src/test/java/net/kdhmedia/mochil/jellyfin/JellyfinApiTest.kt`
@@ -270,17 +270,17 @@ a signed-in Jellyfin session authorizes it, Mochil gets its own token.
 - Consumes: `VideoSource` (Task 1), `JellyfinTransport`/`jellyfinAuthorizationHeader` (Task 2), `JellyfinConnectionStore` (Task 2).
 - Produces: `internal fun jellyfinItemsUrl(base: String, userId: String, viewId: String, types: String, query: String, startIndex: Int, limit: Int = 60): String` and siblings for seasons, episodes, resume and details; `internal fun jellyfinItem(json: JSONObject, connection: JellyfinConnection, libraryId: String): VideoItem`; `internal fun jellyfinShow(json: JSONObject, connection: JellyfinConnection, libraryId: String): VideoShow`; `internal class JellyfinVideoSource(connection: JellyfinConnection, transport: JellyfinTransport) : VideoSource` with `key = "jellyfin:${connection.id}"`.
 
-- [ ] **Step 1: Write the failing URL test** — `jellyfinItemsUrl("https://host", "u1", "v1", "Movie", "", 0)` equals a URL with `ParentId=v1`, `IncludeItemTypes=Movie`, `Recursive=true`, `SortBy=SortName`, `Limit=60`, `StartIndex=0`, no token parameter; with a query it adds `searchTerm=`; episode and season and resume builders each assert their own required parameters, and none of them contains `api_key` or `Token=`.
-- [ ] **Step 2: Run it to watch it fail.**
-- [ ] **Step 3: Implement the builders** with `URLEncoder` for every value.
-- [ ] **Step 4: Run it to watch it pass.**
-- [ ] **Step 5: Write the failing mapping test** — an `Items` fixture with two movies and a 300-item `TotalRecordCount` maps to `VideoItem`s with `durationSeconds` from `RunTimeTicks / 10_000_000`, `resumeSeconds` from `UserData.PlaybackPositionTicks / 10_000_000`, `finished` from `UserData.Played`, `artworkPath` an absolute Jellyfin image URL carrying `maxHeight` matched to the card size (not the original image), and `libraryId` preserved; a series maps to a `VideoShow` with `count` from `ChildCount` and `seasons` from `RecursiveItemCount` or empty; `nextOffset` is `null` when the page is the last one and `start + limit` otherwise.
-- [ ] **Step 6: Run, implement, run.**
-- [ ] **Step 7: Write the failing source test** with a fake transport serving the 300-item fixture: `videos("jellyfin:abc:v1", null, null, "", 0)` returns 60 items and `nextOffset == 60`; the second page returns 60 more; page five returns what is left; `shows` returns series; `details` returns genres and runtime; a 401 surfaces the message "Jellyfin session expired — sign in again." and no items.
-- [ ] **Step 8: Run, implement `JellyfinVideoSource`, run.**
-- [ ] **Step 9: Register it** in `VideoSourceRegistry` for keys starting `jellyfin:` by loading the connection; a connection that is gone returns `null`, not an exception.
-- [ ] **Step 10: Golden** of the video grid drawn from a Jellyfin fixture (two tiles) so the card chrome is proven identical to the Mochil path.
-- [ ] **Step 11: Gates and commit** — `Android: browse a Jellyfin library`.
+- [x] **Step 1: Write the failing URL test** — `jellyfinItemsUrl("https://host", "u1", "v1", "Movie", "", 0)` equals a URL with `ParentId=v1`, `IncludeItemTypes=Movie`, `Recursive=true`, `SortBy=SortName`, `Limit=60`, `StartIndex=0`, no token parameter; with a query it adds `searchTerm=`; episode and season and resume builders each assert their own required parameters, and none of them contains `api_key` or `Token=`.
+- [x] **Step 2: Run it to watch it fail.**
+- [x] **Step 3: Implement the builders** with `URLEncoder` for every value.
+- [x] **Step 4: Run it to watch it pass.**
+- [x] **Step 5: Write the failing mapping test** — an `Items` fixture with two movies and a 300-item `TotalRecordCount` maps to `VideoItem`s with `durationSeconds` from `RunTimeTicks / 10_000_000`, `resumeSeconds` from `UserData.PlaybackPositionTicks / 10_000_000`, `finished` from `UserData.Played`, `artworkPath` an absolute Jellyfin image URL carrying `maxHeight` matched to the card size (not the original image), and `libraryId` preserved; a series maps to a `VideoShow` with `count` from `ChildCount` and `seasons` from `RecursiveItemCount` or empty; `nextOffset` is `null` when the page is the last one and `start + limit` otherwise.
+- [x] **Step 6: Run, implement, run.**
+- [x] **Step 7: Write the failing source test** with a fake transport serving the 300-item fixture: `videos("jellyfin:abc:v1", null, null, "", 0)` returns 60 items and `nextOffset == 60`; the second page returns 60 more; page five returns what is left; `shows` returns series; `details` returns genres and runtime; a 401 surfaces the message "Jellyfin session expired — sign in again." and no items.
+- [x] **Step 8: Run, implement `JellyfinVideoSource`, run.**
+- [x] **Step 9: Register it** in `VideoSourceRegistry` for keys starting `jellyfin:` by loading the connection; a connection that is gone returns `null`, not an exception.
+- [x] **Step 10: Golden** of the video grid drawn from a Jellyfin fixture (two tiles) so the card chrome is proven identical to the Mochil path.
+- [x] **Step 11: Gates and commit** — `Android: browse a Jellyfin library`.
 
 ---
 

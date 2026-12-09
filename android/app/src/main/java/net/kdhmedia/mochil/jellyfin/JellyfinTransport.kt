@@ -19,6 +19,7 @@ internal data class JellyfinResponse(val code: Int, val body: String)
 internal interface JellyfinTransport {
     fun post(url: String, headers: Map<String, String>, body: String): JellyfinResponse
     fun get(url: String, headers: Map<String, String>): JellyfinResponse
+    fun delete(url: String, headers: Map<String, String>): JellyfinResponse
 }
 
 /**
@@ -31,6 +32,9 @@ internal class OkHttpJellyfinTransport : JellyfinTransport {
 
     override fun get(url: String, headers: Map<String, String>): JellyfinResponse =
         execute(Request.Builder().url(url).get().apply { headers.forEach { (name, value) -> header(name, value) } }.build())
+
+    override fun delete(url: String, headers: Map<String, String>): JellyfinResponse =
+        execute(Request.Builder().url(url).delete().apply { headers.forEach { (name, value) -> header(name, value) } }.build())
 
     private fun execute(request: Request): JellyfinResponse = HTTP.newCall(request).execute().use { response ->
         JellyfinResponse(response.code, readBounded(response.body.byteStream(), MAX_BODY_BYTES).toString(Charsets.UTF_8))
