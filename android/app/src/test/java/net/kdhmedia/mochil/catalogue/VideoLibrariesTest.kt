@@ -7,8 +7,6 @@ import net.kdhmedia.mochil.jellyfin.JellyfinLibraryDirectory
 import net.kdhmedia.mochil.jellyfin.JellyfinLibraryRegistry
 import net.kdhmedia.mochil.jellyfin.JellyfinView
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,7 +19,7 @@ import org.robolectric.RobolectricTestRunner
  * — and the new libraries only appeared after the app was restarted.
  *
  * A server contributes one row however many catalogs it exposes, so the rail gains one entry per sign-in, not one per
- * catalog.
+ * catalog. The catalogs live inside that entry's screen, which is why the count is a number of catalogs.
  */
 @RunWith(RobolectricTestRunner::class)
 class VideoLibrariesTest {
@@ -53,26 +51,28 @@ class VideoLibrariesTest {
         val drawn = listOf(books)
         directory.save(connection, views)
 
-        val merged = shelf().refresh(drawn)
+        val (all, _) = shelf().afterSummaries(drawn)
 
-        assertNotNull("the refresh has a shelf to hand back", merged)
-        assertEquals(listOf(books, server), merged!!.first)
+        assertEquals(listOf(books, server), all)
     }
 
     @Test
     fun `a server with ten catalogs still adds one row`() {
         directory.save(connection, (1..10).map { JellyfinView("$it", "Catalog $it", "movies") })
 
-        val merged = shelf().refresh(listOf(books))
+        val (all, _) = shelf().afterSummaries(listOf(books))
 
-        assertEquals(listOf(books, server.copy(count = 10)), merged!!.first)
+        assertEquals(listOf(books, server.copy(count = 10)), all)
     }
 
     @Test
     fun `a rail that already carries the device's rows is left alone`() {
         directory.save(connection, views)
 
-        assertNull(shelf().refresh(listOf(books, server)))
+        val (all, visible) = shelf().recompose(listOf(books, server))
+
+        assertEquals(listOf(books, server), all)
+        assertEquals(listOf(books, server), visible)
     }
 
     @Test
@@ -80,10 +80,12 @@ class VideoLibrariesTest {
         directory.save(connection, views)
         val hidden = shelf { libraries -> libraries.filterNot { it.id == server.id } }
 
-        assertNull("a rail that already carries the rows is left alone", hidden.refresh(listOf(books, server)))
-        val changed = hidden.refresh(listOf(books))
-        assertEquals(listOf(books, server), changed!!.first)
-        assertEquals(listOf(books), changed.second)
+        val unchanged = hidden.recompose(listOf(books, server))
+        assertEquals("a rail that already carries the rows is left alone", listOf(books, server), unchanged.first)
+
+        val (all, visible) = hidden.afterSummaries(listOf(books))
+        assertEquals(listOf(books, server), all)
+        assertEquals(listOf(books), visible)
     }
 
     @Test
@@ -91,6 +93,8 @@ class VideoLibrariesTest {
         directory.save(connection, views)
         directory.remove("abc")
 
-        assertNull("nothing follows a server that is gone", shelf().refresh(listOf(books)))
+        val (all, _) = shelf().afterSummaries(listOf(books))
+
+        assertEquals("nothing follows a server that is gone", listOf(books), all)
     }
 }

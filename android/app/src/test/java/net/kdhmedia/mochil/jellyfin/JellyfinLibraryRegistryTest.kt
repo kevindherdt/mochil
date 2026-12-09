@@ -48,7 +48,9 @@ class JellyfinLibraryRegistryTest {
         registry(JellyfinLibraryClient(transport)).refresh(connection)
 
         assertEquals(before + 1, DeviceLibraryEvents.revision.value)
-        assertEquals(listOf("jellyfin:abc:films"), directory.libraries().map { it.id })
+        // One rail row per server; the catalog is a row inside its screen.
+        assertEquals(listOf("jellyfin:abc"), directory.libraries().map { it.id })
+        assertEquals(listOf("films"), directory.views("abc").map { it.id })
     }
 
     @Test
@@ -64,7 +66,7 @@ class JellyfinLibraryRegistryTest {
     @Test
     fun `signing out tells the rail too`() {
         val before = DeviceLibraryEvents.revision.value
-        directory.save("abc", listOf(LibrarySummary("jellyfin:abc:films", "Films", "movies", 7)))
+        directory.save(connection, listOf(JellyfinView("films", "Films", "movies", 7)))
 
         registry(JellyfinLibraryClient(ViewsTransport { JellyfinResponse(401, "") })).forget("abc")
 
