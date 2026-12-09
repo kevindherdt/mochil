@@ -31,8 +31,12 @@ internal sealed interface JellyfinSignIn {
  *
  * Every failure the user can cause has a sentence of its own — a wrong password must not read like a dead server, and a
  * storage failure must not look like a rejected password.
+ *
+ * @JvmOverloads is load-bearing: JellyfinScreen builds this with viewModel(), whose factory reflects for a
+ * (Application) constructor. Without it the screen threw "Cannot create an instance of JellyfinViewModel" on
+ * 0.2.15 and the app died the moment Settings → Sources opened.
  */
-internal class JellyfinViewModel(
+internal class JellyfinViewModel @JvmOverloads constructor(
     application: Application,
     private val auth: JellyfinAuthClient = JellyfinAuthClient(),
     private val quickConnect: JellyfinQuickConnect = JellyfinQuickConnect(),
