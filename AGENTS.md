@@ -367,3 +367,10 @@ pointer here if it matters.
   small targets, unlabelled controls, clipped text, low contrast). Read the report, then LOOK at the
   screenshots — the measurements find only what can be measured, and the pages that look wrong are often
   visually wrong for reasons no rule catches.
+- **The Android emulators live on Kevin's Windows PC, not on this box** — `adb devices` here is always empty.
+  Reach them over SSH (cmd shell, adb not on PATH):
+  `ssh -i /root/.ssh/hermes_dev kevin@192.168.50.20 "%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe devices"`.
+  TV emulator is `emulator-5554` (phone `emulator-5556` only when started). Screenshot:
+  `ssh … "<adb> -s emulator-5554 exec-out screencap -p" > shot.png`; install: `scp` the APK to `C:/Users/kevin/`,
+  then `<adb> install -r`. Run the card's device acceptance steps this way instead of reporting them unverifiable;
+  if the PC is off (no answer on :22), say so.
