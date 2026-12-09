@@ -70,8 +70,11 @@ class LibraryStatusFilterTest {
         waitFor("status=unread") { queries.any { "status=unread" in it } }
         queries.clear()
         vm.setStatus(BookStatusFilter.All)
-        waitFor("a books request") { queries.isNotEmpty() }
-        assertFalse(queries.any { "status" in it })
+        // Wait for the unfiltered page itself, not for any request at all: a selection answers with a tab probe
+        // (limit=1) and then the page, so the Unread page can land after the clear and make "some request exists"
+        // true while it still carries status=unread. That is what reddened the mirror on three releases in a row.
+        waitFor("an unfiltered page of 60") { queries.any { "limit=60" in it && "status=" !in it } }
+        assertFalse("All must not send a status at all, requests were $queries", queries.any { "status=all" in it })
         assertEquals(BookStatusFilter.All, vm.state.value.status)
     }
 
