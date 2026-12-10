@@ -82,6 +82,23 @@ class JellyfinMappingTest {
     }
 
     @Test
+    fun `a listing without an image tag still names its poster`() {
+        val untagged = movie().apply { remove("ImageTags") }
+        val artwork = jellyfinItem(untagged, connection, libraryId).artworkPath
+        assertTrue(artwork, artwork.startsWith("https://jelly.example/Items/m1/Images/Primary"))
+        assertTrue(artwork, artwork.contains("maxHeight="))
+        assertFalse("the tag busts the cache, it does not identify the image", artwork.contains("tag="))
+    }
+
+    @Test
+    fun `a series without an image tag still names its poster`() {
+        val untagged = series().apply { remove("ImageTags") }
+        val artwork = jellyfinShow(untagged, connection, libraryId).artworkPath
+        assertTrue(artwork, artwork.startsWith("https://jelly.example/Items/s1/Images/Primary"))
+        assertFalse(artwork.contains("tag="))
+    }
+
+    @Test
     fun `an episode carries its series, season and number`() {
         val item = jellyfinItem(episode(), connection, libraryId)
         assertEquals("The Wire", item.title)

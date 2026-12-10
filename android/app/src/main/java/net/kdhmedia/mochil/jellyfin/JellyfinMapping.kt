@@ -58,7 +58,7 @@ internal fun jellyfinItem(json: JSONObject, connection: JellyfinConnection, libr
         season = if (isEpisode) json.optInt("ParentIndexNumber", 0) else 0,
         episode = if (isEpisode) json.optInt("IndexNumber", 0) else 0,
         durationSeconds = json.optLong("RunTimeTicks", 0L) / TICKS_PER_SECOND,
-        artworkPath = if (primaryTag.isBlank()) "" else jellyfinImageUrl(base, id, primaryTag, JELLYFIN_CARD_ART_HEIGHT),
+        artworkPath = if (id.isBlank()) "" else jellyfinImageUrl(base, id, primaryTag, JELLYFIN_CARD_ART_HEIGHT),
         streamPath = jellyfinStreamUrl(base, id),
         hlsPath = "",
         resumeSeconds = userData.optLong("PlaybackPositionTicks", 0L) / TICKS_PER_SECOND,
@@ -126,7 +126,7 @@ internal fun jellyfinShow(json: JSONObject, connection: JellyfinConnection, libr
         count = count,
         // Seasons are read from the server when a show is opened, never guessed from a count.
         seasons = emptyList(),
-        artworkPath = if (primaryTag.isBlank()) "" else jellyfinImageUrl(base, id, primaryTag, JELLYFIN_CARD_ART_HEIGHT),
+        artworkPath = if (id.isBlank()) "" else jellyfinImageUrl(base, id, primaryTag, JELLYFIN_CARD_ART_HEIGHT),
         watchedCount = if (unplayed in 0..count) count - unplayed else 0,
         inProgressCount = 0,
         year = json.optInt("ProductionYear", 0),
