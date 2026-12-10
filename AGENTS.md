@@ -63,7 +63,7 @@ codex pages mid-task.
 Lint, also wired as a pre-commit hook on staged `docs/codex/**`:
 
 ```sh
-python3 "/mnt/data/media/resilio/data/obsidian/notes/Wiki/_tools/wiki_lint.py" docs/codex --codex --repo .
+python3 "/mnt/data/media/resilio/data/obsidian/agent/Wiki/_tools/wiki_lint.py" docs/codex --codex --repo .
 ```
 
 ## Gates — run before claiming anything is done
@@ -306,7 +306,7 @@ pointer here if it matters.
 - Trust verified behaviour over comments: several packages carry stale comments
   about what the code used to do.
 - Machine/service map and cross-project notes:
-  `/mnt/data/media/resilio/data/obsidian/notes/Agent/default/map.md`.
+  `/mnt/data/media/resilio/data/obsidian/agent/Map — where is what.md`.
 
 ## Traps
 - **A field the settings page is shown must be dropped before saving.** `settings.Read()` adds display-only
