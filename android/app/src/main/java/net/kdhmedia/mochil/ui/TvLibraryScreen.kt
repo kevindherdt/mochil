@@ -235,8 +235,7 @@ internal fun TvLibraryScreen(
         // the app always supplies the cluster, so this path only exists to keep one screen composable on its own.
         val cluster = LocalTvTopRightCluster.current
         if (!detailOpen) Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = if (cluster == null) 44.dp else tvTopRightInset())
-                .then(if (artBehindHeader) Modifier.layout { measurable, constraints -> measurable.measure(constraints).let { placeable -> layout(placeable.width, 0) { placeable.place(0, 12.dp.roundToPx()) } } }.zIndex(1f) else Modifier),
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = if (cluster == null) 44.dp else tvTopRightInset()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TvLibraryHeader(
