@@ -187,12 +187,17 @@ private val PhoneTypography by lazy { mochilTypography() }
  *
  * Nothing here goes below 11sp: across a room that is the readability floor, not a target. `labelLarge` is also the
  * section-label size (see [sectionLabel]) and the corner clock, so all three move together.
+ *
+ * The roles run strictly large to small in their declared order (displaySmall 32 down to labelSmall 11), because screens
+ * rely on that order: a page headline must never be smaller than something drawn inside the page. A hero has its own
+ * name, [heroTitle], and a size is never patched onto a role at a call site - name a token here instead.
+ * `TvTypographyTest` guards both.
  */
-private val TvTypography = Typography(
+internal val TvTypography = Typography(
     displaySmall = TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
-    headlineLarge = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold),
-    headlineMedium = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
-    headlineSmall = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold),
+    headlineLarge = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold),
+    headlineMedium = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold),
+    headlineSmall = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
     titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium),
     titleMedium = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
     titleSmall = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium),
@@ -213,15 +218,14 @@ private val TvTypography = Typography(
 internal fun sectionLabel(value: String): String = value.uppercase()
 internal val SectionLabelTracking = 1.1.sp
 
+/** The title of a hero, on every TV screen that has one (Home, movie and show detail, the synopsis dialog): 28sp. */
+internal val heroTitle = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
+
 /**
  * Settings used to run one step denser than the shelves, because the shelf ramp was built for reading a poster wall from
  * a couch and a category list at that size read as magnified. The shelf ramp is now the dense one (15sp body, 14sp
- * labels, 13sp captions), so the seam stays — a screen can still be retuned here — but it no longer diverges: what a
- * person sees in Settings is what they see in the library, which is the point of applying type by token.
- *
- * The one exception is the page heading. The shelf hero is a poster caption at 28sp; the settings heading is the top of
- * a scrolling form, and at 28sp it pushed the first three rows of a category below the fold on a 540dp screen.
+ * labels, 13sp captions), so the seam stays - a screen can still be retuned here - but it no longer diverges: what a
+ * person sees in Settings is what they see in the library, which is the point of applying type by token. The page
+ * heading is `headlineMedium` (24sp), the same role the library page uses.
  */
-internal val TvSettingsTypography = TvTypography.copy(
-    headlineSmall = TvTypography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 30.sp),
-)
+internal val TvSettingsTypography = TvTypography
