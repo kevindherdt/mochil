@@ -103,6 +103,30 @@ class TvMediaKeyTest {
         assertEquals(listOf(TvMediaKeyCommand.Next, TvMediaKeyCommand.Previous), transport.commands)
     }
 
+    /**
+     * Nothing playing is the case the remote used to lose keys in: with no session there is nothing to act on, and a
+     * key that fell through to the grid would open whatever had focus instead. The transport still absorbs it.
+     */
+    @Test fun `a transport key is swallowed when there is nothing to play`() {
+        val transport = RecordingTransport()
+        var clicks = 0
+        compose.setContent {
+            Box(Modifier.fillMaxSize().tvMediaKeys(transport)) {
+                Button(onClick = { clicks++ }, modifier = Modifier.testTag("grid")) { Text("Paused") }
+            }
+        }
+        focusGrid()
+
+        compose.onNodeWithTag("grid").performKeyInput { pressKey(Key.MediaPlayPause) }
+        compose.onNodeWithTag("grid").performKeyInput { pressKey(Key.MediaStop) }
+        assertEquals("a transport key must not activate the focused control", 0, clicks)
+
+        // The same control is still reachable: only the mapped keys are taken.
+        compose.onNodeWithTag("grid").performKeyInput { pressKey(Key.DirectionCenter) }
+        assertEquals(1, clicks)
+        assertEquals(listOf(TvMediaKeyCommand.PlayPause, TvMediaKeyCommand.Stop), transport.commands)
+    }
+
     @Test fun `navigation keys are left to the focus system`() {
         val transport = RecordingTransport()
         content(transport)
