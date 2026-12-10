@@ -60,6 +60,7 @@ import net.kdhmedia.mochil.catalogue.PublicationGrouping
 import net.kdhmedia.mochil.podcast.PodcastState
 import net.kdhmedia.mochil.podcast.PodcastEpisodeSort
 import net.kdhmedia.mochil.podcast.PodcastPlayedFilter
+import net.kdhmedia.mochil.video.VideoItem
 import net.kdhmedia.mochil.video.VideoState
 
 @Composable
@@ -183,10 +184,17 @@ internal fun TvLibraryScreen(
             else -> runCatching { PublicationGrouping.valueOf(mode.id) }.getOrNull()?.let(actions.publications.setGrouping)
         }
     }
-    // Video shelves open with their spotlight art behind the top bar, so the title is dropped and the buttons float over the art.
+    // Every library opens on the same compact band: name (or the focused card's title), the item count and the
+    // buttons. Video libraries used to run their first row's artwork up behind this bar with the title dropped, which
+    // on a set with no backdrop art left the top 250dp of the screen empty -- measured 48% of the height before the
+    // first poster. The band is the same height for every kind now, so content starts at the same place everywhere.
     val orderedLibraries = library.libraries.inTvOrder()
-    val artBehindHeader = library.selected?.kind in setOf("movies", "tv", "anime")
-    Column(Modifier.fillMaxSize().padding(top = if (artBehindHeader) 0.dp else 12.dp).onPreviewKeyEvent { event ->
+    // A detail page (an open show, film, album or podcast) names its own item in its own hero; repeating that name in
+    // the library band above it matched the same title twice on screen and cost the page 62dp of a 540dp window.
+    // A film's detail is opened inside the video grid, so its state is hoisted here to be visible to the band.
+    var openMovie by remember(positionKey) { mutableStateOf<VideoItem?>(null) }
+    val detailOpen = video.selectedShow != null || openMovie != null || music.selectedGroup != null || podcasts.selectedShow != null
+    Column(Modifier.fillMaxSize().padding(top = 12.dp).onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown || event.nativeKeyEvent.repeatCount != 0) return@onPreviewKeyEvent false
         val direction = tvLibraryDirection(event.nativeKeyEvent.keyCode) ?: return@onPreviewKeyEvent false
         val current = orderedLibraries.indexOfFirst { it.id == library.selected?.id }
@@ -195,12 +203,11 @@ internal fun TvLibraryScreen(
         actions.navigation.selectLibrary(orderedLibraries[next])
         true
     }) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 44.dp)
-                .then(if (artBehindHeader) Modifier.layout { measurable, constraints -> measurable.measure(constraints).let { placeable -> layout(placeable.width, 0) { placeable.place(0, 12.dp.roundToPx()) } } }.zIndex(1f) else Modifier),
+        if (!detailOpen) Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 44.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (artBehindHeader) Spacer(Modifier.weight(1f)) else TvLibraryHeader(
+            TvLibraryHeader(
                 libraryName = library.selected?.name ?: "Libraries",
                 browseContext = tvBrowseContext(library, music, video, podcasts),
                 focusedDetail = focusedDetail,
@@ -251,7 +258,7 @@ internal fun TvLibraryScreen(
             activeError != null -> TvLibraryError(activeError, actions.navigation.retry)
             activeItemsEmpty -> TvEmptyLibrary(if (query.isBlank()) "Nothing is available in this view yet." else "No results for this search.")
             library.selected.isPublicationLibraryForTv() -> TvPublicationGrid(library, authorizationHeader, artwork.book, artwork.series, artwork.author, actions.publications.openSeries, actions.publications.openAuthor, actions.publications.read, actions.publications.loadMore, focusedDetail::show, positionKey, gridPositions)
-            library.selected.kind in setOf("movies", "tv", "anime") -> TvVideoGrid(video, authorizationHeader, artwork.video, actions.video.openShow, actions.video.play, actions.video.setWatched, actions.video.loadMore, focusedDetail::show, positionKey, gridPositions, actions.video.selectSeason, actions.video.loadDetails, actions.video.versions)
+            library.selected.kind in setOf("movies", "tv", "anime") -> TvVideoGrid(video, authorizationHeader, artwork.video, actions.video.openShow, actions.video.play, actions.video.setWatched, actions.video.loadMore, focusedDetail::show, positionKey, gridPositions, actions.video.selectSeason, actions.video.loadDetails, actions.video.versions, openMovie = openMovie, onOpenMovie = { openMovie = it })
             library.selected.kind in setOf("music", "audiobooks") -> TvAudioGrid(music, visibleMusicTracks, authorizationHeader, artwork.audioGroup, artwork.track, actions.audio.openGroup, actions.audio.play, actions.audio.playNext, actions.audio.addToQueue, actions.audio.toggleFavorite, actions.audio.loadMore, focusedDetail::show, positionKey, gridPositions)
             library.selected.kind == "podcasts" -> TvPodcastGrid(podcasts, authorizationHeader, artwork.podcast, artwork.episode, actions.podcasts.openShow, actions.podcasts.play, actions.podcasts.setPlayed, actions.podcasts.loadMore, focusedDetail::show, positionKey, gridPositions)
             else -> TvEmptyLibrary("This library type is not ready for TV browsing yet.")
@@ -269,7 +276,7 @@ private fun TvLibraryHeader(libraryName: String, browseContext: String, focusedD
     val supporting = detail?.metadata?.takeIf { it.isNotBlank() } ?: browseContext
     Row(modifier.height(62.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(headline, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(headline, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (supporting.isNotBlank()) Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

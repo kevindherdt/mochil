@@ -207,7 +207,7 @@ internal fun TvShowDetail(
     }
     Box(modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = 20.dp, end = 44.dp, top = 64.dp, bottom = 20.dp)) {
-            val titleStyle = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp, lineHeight = 30.sp)
+            val titleStyle = MaterialTheme.typography.headlineSmall
             val storyStyle = tvDetailStoryStyle(MaterialTheme.typography.bodyMedium)
             val gap = 4.dp
             val band = maxHeight
