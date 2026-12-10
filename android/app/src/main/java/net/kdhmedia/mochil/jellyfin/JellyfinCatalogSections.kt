@@ -34,3 +34,29 @@ internal fun JellyfinView.catalog(connectionId: String): VideoCatalog = VideoCat
     kind = jellyfinCatalogKind(collectionType),
     count = itemCount,
 )
+
+/**
+ * The catalogs a connection's browse screen shows under one tab: `Series` is that group, `Movies` is everything else —
+ * the film group plus every mixed catalog, since a catalog the server did not type holds films.
+ *
+ * The server's order is kept. This is the same grouping [jellyfinVideoSections] already sorted the views into, read
+ * back as one flat list so the screen can draw a row per catalog instead of a heading per group.
+ */
+internal fun jellyfinBrowseCatalogs(sections: List<VideoSection>, series: Boolean): List<VideoCatalog> =
+    sections.filter { (it.title == JELLYFIN_SECTION_SERIES) == series }.flatMap { it.catalogs }
+
+/** Whether a connection has anything to put under this tab; a tab with no catalogs is not drawn at all. */
+internal fun jellyfinBrowseHasTab(sections: List<VideoSection>, series: Boolean): Boolean =
+    jellyfinBrowseCatalogs(sections, series).isNotEmpty()
+
+/**
+ * Whether a catalog is a way of narrowing the library rather than a collection of titles to look at.
+ *
+ * AIOStreams publishes `By Year` and `Language` next to `Popular` and `Netflix`; as shelves they read as a form
+ * ("Language" opening a list of languages), so the browse screen keeps them behind one Filters control instead.
+ * The server gives no type for them, so the name is all there is to go by.
+ */
+internal fun jellyfinIsFilterCatalog(catalog: VideoCatalog): Boolean =
+    catalog.name.trim().lowercase() in JELLYFIN_FILTER_CATALOG_NAMES
+
+private val JELLYFIN_FILTER_CATALOG_NAMES = setOf("by year", "year", "language", "by language")

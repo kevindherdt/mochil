@@ -10,6 +10,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.kdhmedia.mochil.audio.MusicQueueViewModel
+import net.kdhmedia.mochil.jellyfin.JELLYFIN_CONNECTION_KIND
+import net.kdhmedia.mochil.jellyfin.jellyfinBrowseCatalogs
+import net.kdhmedia.mochil.jellyfin.jellyfinBrowseHasTab
+import net.kdhmedia.mochil.jellyfin.jellyfinIsFilterCatalog
+import net.kdhmedia.mochil.jellyfin.jellyfinIsConnectionLibrary
+import net.kdhmedia.mochil.video.browseShelfKey
 import net.kdhmedia.mochil.audio.canPersistMusicPlaybackQueue
 import net.kdhmedia.mochil.audio.MusicState
 import net.kdhmedia.mochil.audio.MusicViewModel
@@ -98,6 +104,17 @@ internal fun TvLibraryRoute(
                     videoViewModel.open(connectionId, library.selected?.kind.orEmpty().lowercase())
                 }
             }
+            val isConnection = connectionId != null && jellyfinIsConnectionLibrary(connectionId)
+            var tabSeries by remember(connectionId) { mutableStateOf(false) }
+            val hasMovies = jellyfinBrowseHasTab(sections, series = false)
+            val hasSeries = jellyfinBrowseHasTab(sections, series = true)
+            // A tab is offered only when the server has something under it, and a tab that was asked for but emptied
+            // falls back to the one that can still fill a page.
+            val browseSeries = when {
+                tabSeries && hasSeries -> true
+                hasMovies -> false
+                else -> hasSeries
+            }
             val back = {
                 when {
                     catalog != null -> openCatalog = null
@@ -106,12 +123,34 @@ internal fun TvLibraryRoute(
                 }
             }
             BackHandler(onBack = back)
-            if (catalog == null && sections.isNotEmpty()) {
-                TvJellyfinCatalogRows(
-                    sections = sections,
-                    onOpen = { chosen ->
+            if (catalog == null && isConnection) {
+                val tabCatalogs = remember(sections, browseSeries) { jellyfinBrowseCatalogs(sections, browseSeries) }
+                val (filters, catalogs) = remember(tabCatalogs) { tabCatalogs.partition(::jellyfinIsFilterCatalog) }
+                val shelvesByTab by videoViewModel.browseShelves.collectAsStateWithLifecycle()
+                val shelves = shelvesByTab[browseShelfKey(catalogs, browseSeries)].orEmpty()
+                // One request per catalog of the tab, each row drawn as it lands: the page never waits for nine.
+                LaunchedEffect(catalogs, browseSeries) { videoViewModel.loadBrowseShelves(catalogs, browseSeries) }
+                TvJellyfinBrowse(
+                    title = library.selected?.name.orEmpty(),
+                    movies = hasMovies,
+                    seriesAvailable = hasSeries,
+                    series = browseSeries,
+                    onSeries = { tabSeries = it },
+                    catalogs = catalogs,
+                    filters = filters,
+                    shelves = shelves,
+                    video = video,
+                    actions = videoActions,
+                    auth = libraryViewModel.authorizationHeader(),
+                    artwork = artwork.video,
+                    onOpenCatalog = { chosen ->
                         openCatalog = chosen
                         videoViewModel.open(chosen.libraryId, chosen.kind)
+                    },
+                    onOpenShow = { chosen, show -> videoViewModel.openCatalogShow(chosen.libraryId, chosen.kind, show) },
+                    onCloseShow = {
+                        // Back from a series returns to the rows: the connection is a state reset and no request.
+                        videoViewModel.open(connectionId, JELLYFIN_CONNECTION_KIND)
                     },
                 )
             } else {

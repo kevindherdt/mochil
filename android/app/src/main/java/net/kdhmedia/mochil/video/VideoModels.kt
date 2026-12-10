@@ -139,6 +139,19 @@ data class VideoVersionChoice(
 data class VideoShelf(val libraryId: String, val title: String, val items: List<VideoItem>)
 
 /**
+ * One row on a server's browse screen: the catalog it came from and the posters its first page held.
+ *
+ * A film catalog fills [items] and a series catalog fills [shows]; one row is never both. This is not a [VideoShelf]
+ * because that one is Home's newest-titles row and can only carry films, while a browse row has to draw whichever
+ * kind its catalog holds.
+ */
+data class VideoBrowseShelf(
+    val catalog: VideoCatalog,
+    val items: List<VideoItem> = emptyList(),
+    val shows: List<VideoShow> = emptyList(),
+)
+
+/**
  * How many titles a home row shows. Sixteen fills the widest TV row this app draws twice over, so the row scrolls
  * sideways like a streaming service instead of ending two-thirds across the screen.
  */
