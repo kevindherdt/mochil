@@ -58,7 +58,7 @@ internal fun jellyfinItem(json: JSONObject, connection: JellyfinConnection, libr
         season = if (isEpisode) json.optInt("ParentIndexNumber", 0) else 0,
         episode = if (isEpisode) json.optInt("IndexNumber", 0) else 0,
         durationSeconds = json.optLong("RunTimeTicks", 0L) / TICKS_PER_SECOND,
-        artworkPath = if (primaryTag.isBlank()) "" else jellyfinImageUrl(base, id, primaryTag, JELLYFIN_CARD_ART_HEIGHT),
+        artworkPath = if (id.isBlank()) "" else jellyfinImageUrl(base, id, primaryTag, JELLYFIN_CARD_ART_HEIGHT),
         streamPath = jellyfinStreamUrl(base, id),
         hlsPath = "",
         resumeSeconds = userData.optLong("PlaybackPositionTicks", 0L) / TICKS_PER_SECOND,
@@ -68,8 +68,7 @@ internal fun jellyfinItem(json: JSONObject, connection: JellyfinConnection, libr
         revision = json.optString("Etag"),
         year = json.optInt("ProductionYear", 0),
         overview = json.optString("Overview"),
-        backdropPath = if (backdropTag.isBlank()) "" else
-            "$base/Items/$id/Images/Backdrop/0?tag=$backdropTag&maxWidth=$BACKDROP_MAX_WIDTH",
+        backdropPath = if (id.isBlank()) "" else jellyfinBackdropUrl(base, id, backdropTag, BACKDROP_MAX_WIDTH),
         videoHeight = jellyfinVideoHeight(json),
         // A static stream is the file as it is: the card may say "Direct Play" without a guess.
         directPlay = true,
@@ -126,7 +125,7 @@ internal fun jellyfinShow(json: JSONObject, connection: JellyfinConnection, libr
         count = count,
         // Seasons are read from the server when a show is opened, never guessed from a count.
         seasons = emptyList(),
-        artworkPath = if (primaryTag.isBlank()) "" else jellyfinImageUrl(base, id, primaryTag, JELLYFIN_CARD_ART_HEIGHT),
+        artworkPath = if (id.isBlank()) "" else jellyfinImageUrl(base, id, primaryTag, JELLYFIN_CARD_ART_HEIGHT),
         watchedCount = if (unplayed in 0..count) count - unplayed else 0,
         inProgressCount = 0,
         year = json.optInt("ProductionYear", 0),

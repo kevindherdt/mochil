@@ -86,12 +86,30 @@ internal fun jellyfinResumeUrl(base: String, userId: String, viewId: String): St
 internal fun jellyfinDetailsUrl(base: String, userId: String, itemId: String): String =
     "${jellyfinBase(base)}/Users/${jellyfinQueryValue(userId)}/Items/${jellyfinQueryValue(itemId)}"
 
-/** A card-sized image: the server scales once, and the phone never downloads a poster at full resolution. */
-internal fun jellyfinImageUrl(base: String, itemId: String, tag: String, maxHeight: Int): String =
-    "${jellyfinBase(base)}/Items/${jellyfinQueryValue(itemId)}/Images/Primary?" + listOf(
-        "tag=${jellyfinQueryValue(tag)}",
+/**
+ * A card-sized image: the server scales once, and the phone never downloads a poster at full resolution.
+ *
+ * `tag` is a cache-buster the server hands out with a listing, never the identity of the image: `/Items/{id}/Images/
+ * Primary` answers for any item that has a primary image, tagged or not. A listing that omits `ImageTags` (a catalog
+ * row assembled from metadata the server only knows by id) therefore still has a poster; asking for one only when a
+ * tag was present is what left those cards empty.
+ */
+internal fun jellyfinImageUrl(base: String, itemId: String, tag: String?, maxHeight: Int): String =
+    "${jellyfinBase(base)}/Items/${jellyfinQueryValue(itemId)}/Images/Primary?" + listOfNotNull(
+        tag?.takeIf { it.isNotBlank() }?.let { "tag=${jellyfinQueryValue(it)}" },
         "maxHeight=$maxHeight",
         "quality=90",
+    ).joinToString("&")
+
+/**
+ * The two-to-one picture behind a detail page, with the same rule as the poster: [tag] busts a cache the server
+ * handed out with a listing, it does not decide whether the image exists. A title whose `BackdropImageTags` the
+ * listing left out still has its backdrop, so the path is built from the id.
+ */
+internal fun jellyfinBackdropUrl(base: String, itemId: String, tag: String?, maxWidth: Int): String =
+    "${jellyfinBase(base)}/Items/${jellyfinQueryValue(itemId)}/Images/Backdrop/0?" + listOfNotNull(
+        tag?.takeIf { it.isNotBlank() }?.let { "tag=${jellyfinQueryValue(it)}" },
+        "maxWidth=$maxWidth",
     ).joinToString("&")
 
 /**
