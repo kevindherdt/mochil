@@ -1,5 +1,6 @@
 package net.kdhmedia.mochil.ui
 
+import net.kdhmedia.mochil.ui.theme.heroTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
@@ -207,7 +208,7 @@ internal fun TvShowDetail(
     }
     Box(modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = 20.dp, end = 44.dp, top = 64.dp, bottom = 20.dp)) {
-            val titleStyle = MaterialTheme.typography.headlineSmall
+            val titleStyle = heroTitle
             val storyStyle = tvDetailStoryStyle(MaterialTheme.typography.bodyMedium)
             val gap = 4.dp
             val band = maxHeight

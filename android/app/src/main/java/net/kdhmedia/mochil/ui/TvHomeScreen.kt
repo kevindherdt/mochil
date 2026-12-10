@@ -77,6 +77,7 @@ import net.kdhmedia.mochil.dashboard.DashboardState
 import kotlinx.coroutines.launch
 import net.kdhmedia.mochil.video.VideoItem
 import net.kdhmedia.mochil.video.VideoShelf
+import net.kdhmedia.mochil.ui.theme.heroTitle
 import net.kdhmedia.mochil.ui.theme.SectionLabelTracking
 import net.kdhmedia.mochil.ui.theme.sectionLabel
 
@@ -191,7 +192,7 @@ private fun TvHomeHeader(focus: androidx.compose.runtime.MutableState<TvHomeFocu
             // words twice on a 540dp screen, for 16dp the next row wanted.
             // One line unless the title needs two: minLines = 2 reserved a whole extra line under every short title,
             // which on a 540dp TV was a third of the height the next row needed.
-            Text(shown.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(shown.title, style = heroTitle, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val line = listOf(shown.detail, shown.progress.takeIf { it >= .01f }?.let { "${(it * 100).toInt()}% ${if (shown.label == "Continue listening") "listened" else "watched"}" }.orEmpty()).filter(String::isNotBlank).joinToString(" · ")
             // 12dp at label weight: the sheet's number, and the same size as the synopsis so the block under the title
             // reads as one note rather than a heading with a caption.

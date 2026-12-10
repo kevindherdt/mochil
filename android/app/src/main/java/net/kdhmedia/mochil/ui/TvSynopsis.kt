@@ -1,5 +1,6 @@
 package net.kdhmedia.mochil.ui
 
+import net.kdhmedia.mochil.ui.theme.heroTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
@@ -138,7 +139,7 @@ internal fun TvSynopsisOverlay(title: String, story: String, onDismiss: () -> Un
                 Modifier.widthIn(max = 900.dp).fillMaxWidth(0.72f).fillMaxHeight(0.82f).padding(28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, style = heroTitle, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).focusRequester(storyFocus).focusable().focusGroup().testTag("tv-synopsis-text")) {
                     Text(story, style = tvDetailStoryStyle(MaterialTheme.typography.bodyMedium))
                 }
