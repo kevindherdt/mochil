@@ -169,6 +169,7 @@ internal fun TvShowDetail(
     onMore: () -> Unit,
     onFocus: (TvFocusDetail) -> Unit,
     onDetails: (VideoShow?, VideoItem?) -> Unit = { _, _ -> },
+    onVersions: (VideoItem) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     LaunchedEffect(show.sourceName) { onDetails(show, null) }
@@ -326,6 +327,15 @@ internal fun TvShowDetail(
                                                 onClick = { menu = false; onSetWatched(episode, !episode.finished) },
                                                 modifier = Modifier.tvFocusBorder(),
                                             )
+                                            // Only a library that resolves a title over the network has more than one copy,
+                                            // so only there does the menu offer a choice between them.
+                                            if (state.versionsAvailable) {
+                                                DropdownMenuItem(
+                                                    text = { Text("Versions…") },
+                                                    onClick = { menu = false; onVersions(episode) },
+                                                    modifier = Modifier.tvFocusBorder(),
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -462,6 +472,7 @@ internal fun TvMovieDetail(
     details: VideoTitleDetails? = null,
     onDetails: () -> Unit = {},
     artwork: (String) -> String = { it },
+    onVersions: (() -> Unit)? = null,
 ) {
     LaunchedEffect(item.id) { onDetails() }
     TvBackdropEffect(backdrop.ifBlank { art })
@@ -503,6 +514,14 @@ internal fun TvMovieDetail(
                                         tab = false,
                                         onClick = { onSetWatched(!item.finished) },
                                     )
+                                    onVersions?.let { openVersions ->
+                                        TvCompactPill(
+                                            label = "Versions",
+                                            selected = false,
+                                            tab = false,
+                                            onClick = openVersions,
+                                        )
+                                    }
                                 }
                             }
                         },

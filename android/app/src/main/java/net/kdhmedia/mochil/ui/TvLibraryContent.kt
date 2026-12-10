@@ -164,9 +164,9 @@ internal fun TvPublicationGrid(state: LibraryState, auth: String?, bookArt: (Boo
 }
 
 @Composable
-internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, onSeason: (Int) -> Unit, onDetails: (VideoShow?, VideoItem?) -> Unit = { _, _ -> }) {
+internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, onSeason: (Int) -> Unit, onDetails: (VideoShow?, VideoItem?) -> Unit = { _, _ -> }, onVersions: (VideoItem) -> Unit = {}) {
     state.selectedShow?.let { show ->
-        TvShowDetail(show, state, auth, artwork, onSeason, onVideo, onSetWatched, onMore, onFocus, onDetails)
+        TvShowDetail(show, state, auth, artwork, onSeason, onVideo, onSetWatched, onMore, onFocus, onDetails, onVersions)
         return
     }
     // Movies open a detail page first, like the other TV media apps; Back returns to the shelf.
@@ -184,7 +184,7 @@ internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> 
     openMovie?.let { selected ->
         val movie = state.items.firstOrNull { it.id == selected.id } ?: selected
         androidx.activity.compose.BackHandler { openMovie = null }
-        TvMovieDetail(movie, auth, artwork(movie.artworkPath), movie.backdropPath.takeIf(String::isNotBlank)?.let(artwork).orEmpty(), { onVideo(movie) }, { onSetWatched(movie, it) }, details = state.details["item:${movie.id}"], onDetails = { onDetails(null, movie) }, artwork = artwork)
+        TvMovieDetail(movie, auth, artwork(movie.artworkPath), movie.backdropPath.takeIf(String::isNotBlank)?.let(artwork).orEmpty(), { onVideo(movie) }, { onSetWatched(movie, it) }, details = state.details["item:${movie.id}"], onDetails = { onDetails(null, movie) }, artwork = artwork, onVersions = { onVersions(movie) }.takeIf { state.versionsAvailable })
         return
     }
     var spotlight by remember(positionKey) { mutableStateOf<TvSpotlight?>(null) }

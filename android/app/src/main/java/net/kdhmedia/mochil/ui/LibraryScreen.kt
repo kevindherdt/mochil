@@ -70,6 +70,9 @@ data class VideoBindings(
     val loadMoreItems: () -> Unit,
     val retry: () -> Unit,
     val loadMovieDetails: (VideoItem) -> Unit = {},
+    val openVersions: (VideoItem) -> Unit = {},
+    val pickVersion: (net.kdhmedia.mochil.video.source.VideoPlaybackVersion) -> Unit = {},
+    val closeVersions: () -> Unit = {},
 )
 
 @Composable
@@ -178,7 +181,7 @@ fun LibraryScreen(
                     val grid: @Composable () -> Unit = {
                         VideoScreen(
                             videos.state, videos.artworkUrl, videos.authorizationHeader, videos.openShow, videos.closeShow,
-                            videos.selectSeason, videos.setLayout, videos.setSearchOpen, videos.search, videos.play, videos.dismissContinueWatching, videos.setWatched, videos.loadMoreShows, videos.loadMoreItems, videos.retry, videos.loadMovieDetails,
+                            videos.selectSeason, videos.setLayout, videos.setSearchOpen, videos.search, videos.play, videos.dismissContinueWatching, videos.setWatched, videos.loadMoreShows, videos.loadMoreItems, videos.retry, videos.loadMovieDetails, videos.openVersions, videos.pickVersion, videos.closeVersions,
                         )
                     }
                     val catalog = openCatalog

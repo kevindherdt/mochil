@@ -147,6 +147,36 @@ class JellyfinPlaybackTest {
     }
 
     @Test
+    fun `the chooser keeps the server's order and never prints an empty line`() {
+        val body = """
+            {"PlaySessionId":"ps-1","MediaSources":[
+              {"Id":"ms-1","Name":"1080p debrid","Path":"https://cdn.example/a","Size":2147483648,"Bitrate":12000000,
+               "aiostreams":{"resolution":"1080p","quality":"BluRay","visualTags":["HDR"],"audioTags":["DDP"],
+                 "languages":["English"],"indexer":"Torrentio","releaseGroup":"GRP"}},
+              {"Id":"m1","Name":"AIOStreams","Type":"Placeholder","Container":"mp4",
+               "aiostreams":{"notice":"No compatible stream"}},
+              {"Id":"ms-3","Container":"mkv"}]}
+        """.trimIndent()
+
+        val rows = source(Recording(body)).preparePlayback(item(), PlaybackQuality.Maximum).versions
+
+        assertEquals(listOf("ms-1", "m1", "ms-3"), rows.map { it.id })
+        assertEquals("a source with an id and no path streams through the play session", listOf(true, false, true), rows.map { it.playable })
+        assertEquals("1080p debrid", rows[0].label)
+        assertTrue("the missing-field version still gets a row", rows[2].label.isNotBlank())
+        assertTrue("and a link it can actually play", rows[2].url.isNotBlank())
+
+        val facts = rows[0].details.joinToString(" · ")
+        listOf("1080p", "BluRay", "HDR", "DDP", "English", "2.0 GB", "Torrentio", "GRP").forEach { fact ->
+            assertTrue("the row carries $fact, got: $facts", facts.contains(fact))
+        }
+        rows.forEach { row ->
+            assertTrue("a row never shows a blank line: ${row.details}", row.details.none { it.isBlank() })
+            assertFalse("and never an empty separator: ${row.details}", row.details.joinToString(" · ").contains("·  ·"))
+        }
+    }
+
+    @Test
     fun `a notice row says why nothing plays instead of pretending to be a version`() {
         val notice = """
             {"PlaySessionId":"ps-1","MediaSources":[

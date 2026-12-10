@@ -70,13 +70,32 @@ internal interface VideoSource {
         )
 }
 
-/** One version of a title as its server lists it: what a chooser offers and what `preparePlayback` may name. */
-internal data class VideoPlaybackVersion(
+/**
+ * One version of a title as its server lists it: what a chooser offers and what `preparePlayback` may name.
+ *
+ * [details] holds the facts a chooser shows beside the label, already formatted as lines in the order that tells two
+ * copies apart — picture, audio, size, where it came from. A version whose server said nothing about its audio simply
+ * has fewer lines; a chooser never shows an empty one. [notice] is the server's own sentence on a row that is not a
+ * version at all ("nothing found"), which is shown and never chosen.
+ *
+ * [url] is the link this exact version plays, so picking another one never asks the server a second time; blank means
+ * the source has no link of its own for it. [headers] are the ones that link's host may receive, and they are scoped to
+ * its origin by the player like every other entry's.
+ */
+data class VideoPlaybackVersion(
     val id: String,
     val label: String,
     val height: Int = 0,
     val sizeBytes: Long = 0,
-)
+    val details: List<String> = emptyList(),
+    val notice: String = "",
+    val url: String = "",
+    val fallbackUrl: String = "",
+    val headers: Map<String, String> = emptyMap(),
+) {
+    /** Whether this row can be played. A notice is a sentence, not a copy of the title. */
+    val playable: Boolean get() = notice.isBlank() && id.isNotBlank()
+}
 
 /**
  * What the player opens for one title: the URL, the URL to retry once when it fails, the headers that URL's host may

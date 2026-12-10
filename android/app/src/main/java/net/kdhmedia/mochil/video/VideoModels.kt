@@ -1,5 +1,7 @@
 package net.kdhmedia.mochil.video
 
+import net.kdhmedia.mochil.video.source.VideoPlaybackVersion
+
 /**
  * One subtitle track.
  *
@@ -92,6 +94,8 @@ data class VideoState(
     val itemPagingError: String? = null,
     val error: String? = null,
     val details: Map<String, VideoTitleDetails> = emptyMap(),
+    val versionChoice: VideoVersionChoice? = null,
+    val versionsAvailable: Boolean = false,
 ) {
     private val showingShows: Boolean get() = selectedShow == null && libraryKind in setOf("tv", "anime")
     val loadingMore: Boolean get() = if (showingShows) showLoadingMore else itemLoadingMore
@@ -112,6 +116,24 @@ data class VideoSection(val title: String, val catalogs: List<VideoCatalog>)
 
 /** What Home asks the catalogue for: which video libraries to fill, in rail order. */
 data class VideoShelfRequest(val libraryId: String, val title: String)
+
+/**
+ * The open version chooser: the title it was opened for, the rows the server listed, and which of them is preselected.
+ *
+ * It lives in [VideoState] rather than beside it because the details page and the player's overlay open the same list,
+ * and both read it back out of the same state. [selected] is the remembered id while the server still lists it; empty
+ * means the server's own first row, which is its ranking.
+ */
+data class VideoVersionChoice(
+    val item: VideoItem,
+    val versions: List<VideoPlaybackVersion> = emptyList(),
+    val loading: Boolean = false,
+    val error: String = "",
+    val selected: String = "",
+) {
+    /** The rows a person may pick: everything the server sent that is an actual copy, in the server's order. */
+    val choices: List<VideoPlaybackVersion> get() = versions.filter { it.playable }
+}
 
 /** One library's newest titles, drawn as a row under Continue watching on the TV home. */
 data class VideoShelf(val libraryId: String, val title: String, val items: List<VideoItem>)

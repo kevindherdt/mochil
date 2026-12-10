@@ -70,6 +70,7 @@ internal fun TvLibraryRoute(
     val videoActions = TvVideoActions(
         openShow = videoViewModel::openShow,
         play = onPlayVideo,
+        versions = videoViewModel::openVersions,
         setWatched = videoViewModel::setWatched,
         selectSeason = videoViewModel::selectSeason,
         loadMore = videoViewModel::loadMore,
@@ -135,6 +136,15 @@ internal fun TvLibraryRoute(
                     ),
                     video.query,
                     gridPositions,
+                )
+            }
+            // The list is only fetched when openVersions() was called, so browsing a library never asks for it.
+            video.versionChoice?.let { choice ->
+                VideoVersionDialog(
+                    choice = choice,
+                    television = true,
+                    onPick = videoViewModel::playVersion,
+                    onDismiss = videoViewModel::closeVersions,
                 )
             }
         }
