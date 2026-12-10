@@ -199,7 +199,7 @@ internal fun TvShowDetail(
     // The focused episode's own synopsis replaces the show's in the same slot, so there is never a second paragraph.
     val story = focusedEpisode?.overview?.takeIf(String::isNotBlank) ?: show.overview
     val facts = details?.let { tvFactsLine(show.year, it) }.orEmpty().ifBlank { tvShowMeta(show) }
-    TvBackdropEffect(show.backdropPath.takeIf(String::isNotBlank)?.let(artwork) ?: artwork(show.artworkPath))
+    TvBackdropEffect(show.backdropPath.takeIf(String::isNotBlank)?.let(artwork) ?: artwork(show.artworkPath), fallback = artwork(show.artworkPath))
     LaunchedEffect(railState, state.nextOffset, state.loadingMore) {
         if (state.nextOffset == null || state.loadingMore) return@LaunchedEffect
         snapshotFlow { railState.layoutInfo.let { it.totalItemsCount to (it.visibleItemsInfo.lastOrNull()?.index ?: -1) } }
@@ -476,7 +476,7 @@ internal fun TvMovieDetail(
     onVersions: (() -> Unit)? = null,
 ) {
     LaunchedEffect(item.id) { onDetails() }
-    TvBackdropEffect(backdrop.ifBlank { art })
+    TvBackdropEffect(backdrop.ifBlank { art }, fallback = art)
     val pageScroll = rememberScrollState()
     var controlsFocused by remember { mutableStateOf(false) }
     LaunchedEffect(controlsFocused) { if (controlsFocused) pageScroll.animateScrollTo(0) }

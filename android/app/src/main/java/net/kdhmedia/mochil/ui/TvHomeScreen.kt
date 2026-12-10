@@ -210,7 +210,7 @@ private fun TvHomeHeader(focus: androidx.compose.runtime.MutableState<TvHomeFocu
 @Composable
 private fun TvHomeBackdrop(focus: androidx.compose.runtime.MutableState<TvHomeFocus?>, initial: TvHomeFocus?) {
     val shown = focus.value ?: initial
-    TvBackdropEffect(shown?.let { it.backdrop.ifBlank { it.art } }.orEmpty())
+    TvBackdropEffect(shown?.let { it.backdrop.ifBlank { it.art } }.orEmpty(), fallback = shown?.art.orEmpty())
 }
 
 private data class TvHomeFocus(val label: String, val title: String, val detail: String, val art: String, val progress: Float, val overview: String = "", val backdrop: String = "")

@@ -71,6 +71,7 @@ fun AuthenticatedArtwork(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 10.dp,
     contentScale: ContentScale = ContentScale.Crop,
+    onFailed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var attempt by remember(url) { mutableIntStateOf(0) }
@@ -99,7 +100,7 @@ fun AuthenticatedArtwork(
             onState = { state ->
                 when (state) {
                     is AsyncImagePainter.State.Success -> loaded = true
-                    is AsyncImagePainter.State.Error -> failed = true
+                    is AsyncImagePainter.State.Error -> { failed = true; onFailed() }
                     else -> Unit
                 }
             },
