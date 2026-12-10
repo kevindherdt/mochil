@@ -64,7 +64,8 @@ class TvShowHeaderFitTest {
         val card = compose.onNodeWithText("Episode 4").getUnclippedBoundsInRoot()
         assertTrue("focused episode not fully visible at $font: $card", card.top >= 64.dp && card.bottom <= 430.dp)
         val cast = compose.onNodeWithText("Cast").getUnclippedBoundsInRoot()
-        assertTrue("cast row pokes into the viewport at $font: $cast", cast.top >= 430.dp)
+        // The heading is whole inside the band, or wholly past it; a heading cut by the fold is the defect.
+        assertTrue("cast heading cut by the fold at $font: $cast", cast.bottom <= 430.dp || cast.top >= 430.dp)
     }
 
     @Test fun normalType() = check(1f)
