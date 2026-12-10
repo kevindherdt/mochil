@@ -58,6 +58,12 @@ class VideoViewModel internal constructor(
     val shelves = mutableShelves.asStateFlow()
     private var shelfJob: Job? = null
     private var shelfRequests: List<VideoShelfRequest> = emptyList()
+    // A connection's browse rows, kept per tab so switching Movies -> Series -> Movies costs one request each and a
+    // tab that has already painted never flashes empty on the way back.
+    private val mutableBrowseShelves = MutableStateFlow<Map<String, List<VideoBrowseShelf>>>(emptyMap())
+    val browseShelves = mutableBrowseShelves.asStateFlow()
+    private var browseJob: Job? = null
+    private var browseKey: String? = null
     private val layoutListener = preferences.listen { layout -> mutableState.update { it.copy(layout = layout) } }
 
     fun open(libraryId: String, kind: String) {
@@ -93,6 +99,26 @@ class VideoViewModel internal constructor(
 
     fun selectSeason(season: Int) = mutableState.value.selectedShow?.let { openShow(it, season) }
     fun closeShow() { mutableState.update { it.copy(selectedShow = null, selectedSeason = null, items = emptyList()) }; loadRoot() }
+
+    /**
+     * Opens one series from a server's browse row.
+     *
+     * Its episodes belong to the catalog, not to the connection: a `jellyfin:{connection}:{view}` id is what the grid
+     * asks a view with, so the open library switches to the catalog before the show opens. Nothing navigates back from
+     * here — the screen returns to its rows by calling [open] with the connection, which is a state reset and no
+     * request, so Back costs nothing.
+     */
+    fun openCatalogShow(catalogId: String, kind: String, show: VideoShow, season: Int? = show.seasons.firstOrNull()) {
+        if (mutableState.value.libraryId != catalogId) {
+            mutableState.value = VideoState(
+                libraryId = catalogId,
+                libraryKind = kind,
+                layout = preferences.layout(kind),
+                versionsAvailable = sources.sourceFor(catalogId)?.requiresPlaybackPreparation == true,
+            )
+        }
+        openShow(show, season)
+    }
     fun retry() {
         if (mutableState.value.pagingError != null) loadMore()
         else if (mutableState.value.selectedShow == null) loadRoot()
@@ -297,6 +323,46 @@ class VideoViewModel internal constructor(
                 }
             }
             mutableShelves.value = loaded
+        }
+    }
+
+    /**
+     * Fills a server's browse screen: one row per catalog of the chosen tab, each catalog asked once, on its own.
+     *
+     * Called from a `LaunchedEffect` keyed on the tab's catalogs, so the rows are asked for once per tab and a tab that
+     * already painted is answered from memory instead of fetching the same nine views again. Every row is a separate
+     * request — the page paints as they land rather than after the slowest — and a row that fails or comes back empty
+     * is dropped, so one dead view cannot put a heading over nothing or an error over the rows that worked.
+     */
+    fun loadBrowseShelves(catalogs: List<VideoCatalog>, series: Boolean, limit: Int = TV_SHELF_LIMIT) {
+        if (catalogs.isEmpty()) return
+        val key = browseShelfKey(catalogs, series)
+        if (mutableBrowseShelves.value.containsKey(key)) return
+        if (browseKey == key && browseJob?.isActive == true) return
+        browseKey = key
+        browseJob?.cancel()
+        browseJob = viewModelScope.launch {
+            videoBrowseShelves(catalogs) { catalog ->
+                withContext(Dispatchers.IO) { browseRow(catalog, series, limit) }
+            }.collect { rows -> mutableBrowseShelves.update { it + (key to rows) } }
+        }
+    }
+
+    /** One catalog's first page as a row, or null when it holds nothing this app can draw. */
+    private suspend fun browseRow(catalog: VideoCatalog, series: Boolean, limit: Int): VideoBrowseShelf? {
+        val source = sources.sourceFor(catalog.libraryId) ?: return null
+        return if (series) {
+            val shows = runCatching { source.shows(catalog.libraryId, offset = 0).items }
+                .getOrNull()?.distinctBy { it.sourceName }?.take(limit)
+            shows?.takeIf { it.isNotEmpty() }?.let { VideoBrowseShelf(catalog, shows = it) }
+        } else {
+            val items = runCatching { source.videos(catalog.libraryId, offset = 0).items }
+                .getOrNull()
+                // One poster per series: a view sorted by date hands back six episodes of one show, which reads as one
+                // title printed six times instead of six things to pick from.
+                ?.distinctBy { it.show.ifBlank { it.id } }
+                ?.take(limit)
+            items?.takeIf { it.isNotEmpty() }?.let { VideoBrowseShelf(catalog, items = it) }
         }
     }
 

@@ -1,0 +1,357 @@
+package net.kdhmedia.mochil.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
+import kotlinx.coroutines.launch
+import net.kdhmedia.mochil.video.VideoBrowseShelf
+import net.kdhmedia.mochil.video.VideoCatalog
+import net.kdhmedia.mochil.video.VideoItem
+import net.kdhmedia.mochil.video.VideoShow
+import net.kdhmedia.mochil.video.VideoState
+
+/**
+ * A Jellyfin server opened on the television: one choice at the top (Movies or Series) and, under it, a row per
+ * catalog of that kind — "Popular", "Recently Added", "Netflix" — each a shelf of posters.
+ *
+ * The shape is the one a streaming service uses because it answers "what is on this server" before it asks "which of
+ * eighteen lists do you want": the screen this replaced was a heading, nine chips, another heading and the same nine
+ * chips, with the lower half of the page empty and not a single poster until a chip was pressed. Nothing here decides
+ * what a catalog holds or how it pages — a row is that catalog's first page, and "See all" hands the catalog to the
+ * grid the whole app already uses.
+ *
+ * The server's name stays at the top, so two connections never look alike, and a tab with nothing under it is not
+ * offered at all — one view does not get to advertise a Series page it cannot fill.
+ */
+@Composable
+internal fun TvJellyfinBrowse(
+    title: String,
+    movies: Boolean,
+    seriesAvailable: Boolean,
+    series: Boolean,
+    onSeries: (Boolean) -> Unit,
+    catalogs: List<VideoCatalog>,
+    filters: List<VideoCatalog>,
+    shelves: List<VideoBrowseShelf>,
+    video: VideoState,
+    actions: TvVideoActions,
+    auth: String?,
+    artwork: (String) -> String,
+    onOpenCatalog: (VideoCatalog) -> Unit,
+    onOpenShow: (VideoCatalog, VideoShow) -> Unit,
+    onCloseShow: () -> Unit,
+) {
+    var openMovie by remember { mutableStateOf<VideoItem?>(null) }
+    var filtersOpen by remember { mutableStateOf(false) }
+    val openShow = video.selectedShow
+    // Which card opened the page that is now on screen. Back has to put focus back on it, and the card it was on is
+    // gone from the composition while the detail page is up, so the requester is remembered here and attached by key.
+    var returnTo by remember { mutableStateOf<String?>(null) }
+    val returnFocus = remember { FocusRequester() }
+    val contentFocus = LocalTvContentFocus.current
+    var wasOpen by remember { mutableStateOf(false) }
+
+    LaunchedEffect(openMovie?.id, openShow?.sourceName) {
+        if (openMovie != null || openShow != null || wasOpen) runCatching { contentFocus?.requestFocus() }
+        wasOpen = openMovie != null || openShow != null
+    }
+    // The rows are back: put the ring on the card that was opened, not on the first card of the page.
+    LaunchedEffect(openMovie, openShow, returnTo) {
+        if (openMovie == null && openShow == null && returnTo != null) {
+            runCatching { returnFocus.requestFocus() }
+            returnTo = null
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = TV_BROWSE_INSET, top = 20.dp, end = 12.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            item(key = "header") {
+                // The server's name and the choice share one line: a second line for two tabs costs a shelf's worth of
+                // posters on a 540dp screen, and the page exists to show posters.
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    // Two tabs, and only when the server keeps something under both. A single tab is a dead control.
+                    if (movies && seriesAvailable) {
+                        TvPill(label = TV_BROWSE_MOVIES, selected = !series, onClick = { onSeries(false) })
+                        TvPill(label = TV_BROWSE_SERIES, selected = series, onClick = { onSeries(true) })
+                    }
+                    if (filters.isNotEmpty()) TvPill(label = TV_BROWSE_FILTERS, selected = false, onClick = { filtersOpen = true })
+                }
+            }
+            if (catalogs.isEmpty() && filters.isEmpty()) {
+                item(key = "empty") {
+                    Text(
+                        TV_BROWSE_EMPTY,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 8.dp, top = 24.dp),
+                    )
+                }
+            }
+            items(shelves, key = { it.catalog.libraryId }) { shelf ->
+                TvBrowseShelf(
+                    shelf = shelf,
+                    auth = auth,
+                    artwork = artwork,
+                    series = series,
+                    returnKey = returnTo,
+                    returnFocus = returnFocus,
+                    onSeeAll = { onOpenCatalog(shelf.catalog) },
+                    onOpenItem = { item -> returnTo = item.id; openMovie = item },
+                    onOpenShow = { show -> returnTo = show.sourceName; onOpenShow(shelf.catalog, show) },
+                )
+            }
+        }
+
+        if (filtersOpen) {
+            AlertDialog(
+                onDismissRequest = { filtersOpen = false },
+                title = { Text(TV_BROWSE_FILTERS) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        filters.forEach { filter ->
+                            TvPill(label = filter.name, selected = false, onClick = { filtersOpen = false; onOpenCatalog(filter) })
+                        }
+                    }
+                },
+                confirmButton = {},
+            )
+        }
+
+        val movie = openMovie
+        when {
+            movie != null -> {
+                BackHandler { openMovie = null }
+                TvMovieDetail(
+                    movie,
+                    auth,
+                    artwork(movie.artworkPath),
+                    movie.backdropPath.takeIf(String::isNotBlank)?.let(artwork).orEmpty(),
+                    { actions.play(movie) },
+                    { watched -> actions.setWatched(movie, watched) },
+                    details = video.details["item:${movie.id}"],
+                    onDetails = { actions.loadDetails(null, movie) },
+                    artwork = artwork,
+                    onVersions = { actions.versions(movie) }.takeIf { video.versionsAvailable },
+                )
+            }
+            openShow != null -> {
+                BackHandler(onBack = onCloseShow)
+                TvShowDetail(
+                    openShow,
+                    video,
+                    auth,
+                    artwork,
+                    onSeason = actions.selectSeason,
+                    onPlay = actions.play,
+                    onSetWatched = actions.setWatched,
+                    onMore = actions.loadMore,
+                    onFocus = {},
+                    onDetails = actions.loadDetails,
+                    onVersions = actions.versions,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * One catalog as a titled shelf: the catalog's name, a "See all" at the row's right end and its first page of posters.
+ *
+ * "See all" is on the title line rather than at the end of the posters because a row of twenty posters has no end on
+ * screen, and a control a person has to scroll to find is a control they will not find.
+ */
+@Composable
+private fun TvBrowseShelf(
+    shelf: VideoBrowseShelf,
+    auth: String?,
+    artwork: (String) -> String,
+    series: Boolean,
+    returnKey: String?,
+    returnFocus: FocusRequester,
+    onSeeAll: () -> Unit,
+    onOpenItem: (VideoItem) -> Unit,
+    onOpenShow: (VideoShow) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.padding(start = 8.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                shelf.catalog.name,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            TvPill(label = TV_BROWSE_SEE_ALL, selected = false, onClick = onSeeAll)
+        }
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(start = 8.dp, end = 24.dp, top = 4.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (series) {
+                items(shelf.shows, key = { it.sourceName }) { show ->
+                    TvBrowsePoster(
+                        title = tvCleanTitle(show.name),
+                        art = artwork(show.artworkPath),
+                        auth = auth,
+                        progress = 0f,
+                        modifier = if (show.sourceName == returnKey) Modifier.focusRequester(returnFocus) else Modifier,
+                        onClick = { onOpenShow(show) },
+                    )
+                }
+            } else {
+                items(shelf.items, key = { it.id }) { item ->
+                    TvBrowsePoster(
+                        title = tvCleanTitle(item.displayTitle),
+                        art = artwork(item.artworkPath),
+                        auth = auth,
+                        progress = item.progressFraction,
+                        modifier = if (item.id == returnKey) Modifier.focusRequester(returnFocus) else Modifier,
+                        onClick = { onOpenItem(item) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One poster on a browse row: 2:3 artwork with its title beneath, because a poster is not legible from a couch. */
+@Composable
+private fun TvBrowsePoster(
+    title: String,
+    art: String,
+    auth: String?,
+    progress: Float,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    // A poster grows 6% when focused and the ring is drawn outside it, so ask for the grown frame or the ring gets
+    // clipped by the row's edge on the first and last card.
+    val tile = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    var tileSize by remember { mutableStateOf(IntSize.Zero) }
+    val ring = with(LocalDensity.current) { 8.dp.toPx() }
+    Column(
+        modifier = modifier.width(TV_BROWSE_POSTER_WIDTH),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .bringIntoViewRequester(tile)
+                .onSizeChanged { tileSize = it }
+                .onFocusChanged { state ->
+                    focused = state.isFocused
+                    val size = tileSize
+                    if (state.isFocused && size != IntSize.Zero) scope.launch {
+                        tile.bringIntoView(Rect(-ring, -ring, size.width + ring, size.height + ring))
+                    }
+                }
+                .tvFocusVisual(focused, TV_BROWSE_POSTER_SHAPE),
+            shape = TV_BROWSE_POSTER_SHAPE,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+            Box(
+                Modifier.fillMaxSize().combinedClickable(
+                    onClickLabel = "Open $title",
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+            ) {
+                AuthenticatedArtwork(art, auth, title, Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                if (progress > 0f) TvProgressBar(progress, Modifier.fillMaxWidth().align(Alignment.BottomCenter), 4.dp)
+            }
+        }
+        Text(
+            title,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Start,
+            modifier = Modifier.padding(horizontal = 2.dp),
+        )
+    }
+}
+
+/**
+ * The row inset of a browse page. Deliberately the narrow margin the film and show pages use, not a centred column:
+ * posters run to the right edge so the row continues off screen, which is what says "there is more that way".
+ */
+private val TV_BROWSE_INSET = 20.dp
+
+/** 96dp of poster is six across a 960dp television at this gap, the density the shelves were measured at. */
+private val TV_BROWSE_POSTER_WIDTH = 96.dp
+
+private val TV_BROWSE_POSTER_SHAPE = RoundedCornerShape(8.dp)
+
+internal const val TV_BROWSE_MOVIES = "Movies"
+internal const val TV_BROWSE_SERIES = "Series"
+internal const val TV_BROWSE_FILTERS = "Filters"
+internal const val TV_BROWSE_SEE_ALL = "See all"
+internal const val TV_BROWSE_EMPTY = "This server has no libraries"
