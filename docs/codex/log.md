@@ -233,3 +233,13 @@ UA margin. Page `ua-stylesheet-sets-a-checkbox-margin`; the input border also mo
   the file live (`compose.yaml:22`, the two mounts at `compose.yaml:43-44`, `deployment/bootstrap.json`) and says
   plainly that the file itself cannot be cited. Codex lint is green in a clean worktree, and a page that cites a
   path that is genuinely missing still fails it — the rule was right, the citation was wrong.
+
+## [2026-12-10] create | gotchas/tv-media-keys-do-nothing-while-the-app-is-in-front.md
+- The trap: a `MediaSession` answers the remote's transport keys only while the app is backgrounded. In front, the
+  Activity receives them, and the app had no handler, so `dumpsys media_session` stayed byte-identical through
+  `PLAY_PAUSE`, `PLAY`, `PAUSE` and `STOP` on `emulator-5554`.
+- Page records the root handler (`TvMediaKeys.kt:53`, mounted at `TvConnectedApp.kt:139`), the keycode table, and the
+  two rules that make it work — consume the release as well as the press, and ignore repeats.
+- Also the other half: the corner dock's buttons had their names on the glyph, not the button (`TvControls.kt:179`),
+  and the X that stops playback was labelled "Close player" (`TvPlaybackDock.kt:81`). The remote's way in is the
+  "Now playing" rail row (`TvNavRail.kt:246`).

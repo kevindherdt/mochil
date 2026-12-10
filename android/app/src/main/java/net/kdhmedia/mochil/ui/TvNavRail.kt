@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Headphones
@@ -97,12 +98,14 @@ private val TvNavRailOpenWidth = 200.dp
 
 internal const val TV_RAIL_HOME = "home"
 internal const val TV_RAIL_SETTINGS = "settings"
+internal const val TV_RAIL_NOWPLAYING = "now-playing"
 internal fun tvRailLibraryKey(id: String) = "library:$id"
 
 /** The rail entry that matches the screen being shown, so Left always lands on "where I am". */
 internal fun tvRailSelectedKey(route: String, selectedLibraryId: String?): String? = when (route) {
     "Home" -> TV_RAIL_HOME
     "Settings" -> TV_RAIL_SETTINGS
+    "NowPlaying" -> TV_RAIL_NOWPLAYING
     "Library" -> selectedLibraryId?.let(::tvRailLibraryKey)
     else -> null
 }
@@ -131,13 +134,16 @@ internal fun TvNavRailHost(
     onHome: () -> Unit,
     onLibrary: (LibrarySummary) -> Unit,
     onSettings: () -> Unit,
+    onNowPlaying: () -> Unit,
+    playing: Boolean,
     onBack: () -> Unit,
     entry: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
     val flow = remember(libraryViewModel) { libraryViewModel.state.map { it.shellProjection() }.distinctUntilChanged() }
     val shell by flow.collectAsStateWithLifecycle(initialValue = LibraryShellProjection())
-    TvNavRail(shell.libraries.inTvOrder(), tvRailSelectedKey(route, shell.selected?.id), onHome, onLibrary, onSettings, onBack, entry, modifier)
+    TvNavRail(shell.libraries.inTvOrder(), tvRailSelectedKey(route, shell.selected?.id), onHome, onLibrary, onSettings, onBack, entry, modifier,
+        onNowPlaying = onNowPlaying, playing = playing)
 }
 
 /**
@@ -180,10 +186,13 @@ internal fun TvNavRail(
     onBack: () -> Unit,
     entry: FocusRequester,
     modifier: Modifier = Modifier,
+    onNowPlaying: () -> Unit = {},
+    playing: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val current = remember { FocusRequester() }
     val currentIsListed = selectedKey == TV_RAIL_HOME || selectedKey == TV_RAIL_SETTINGS ||
+        (playing && selectedKey == TV_RAIL_NOWPLAYING) ||
         libraries.any { tvRailLibraryKey(it.id) == selectedKey }
     val selectedLibraryIndex = libraries.indexOfFirst { tvRailLibraryKey(it.id) == selectedKey }
     val libraryListState = rememberLazyListState(initialFirstVisibleItemIndex = selectedLibraryIndex.coerceAtLeast(0))
@@ -232,6 +241,11 @@ internal fun TvNavRail(
             }
             TvNavRailItem("Settings", Icons.Default.Settings, expanded, selectedKey == TV_RAIL_SETTINGS,
                 if (selectedKey == TV_RAIL_SETTINGS) Modifier.focusRequester(current) else Modifier, item(TV_RAIL_SETTINGS, onSettings))
+            // The one destination that appears and disappears, so it sits below the list rather than among the entries
+            // that never move. It is the remote's road to the transport: the dock in the corner is only ever reached by
+            // luck, and this row is where a remote looking for "where is my audio" already goes.
+            if (playing) TvNavRailItem("Now playing", Icons.AutoMirrored.Filled.QueueMusic, expanded, selectedKey == TV_RAIL_NOWPLAYING,
+                if (selectedKey == TV_RAIL_NOWPLAYING) Modifier.focusRequester(current) else Modifier, item(TV_RAIL_NOWPLAYING, onNowPlaying))
         }
     }
 }

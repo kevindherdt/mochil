@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -98,9 +97,9 @@ internal fun TvNowPlayingScreen(
             Text("Now playing", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
             TvTextButton("Queue", { showingQueue = !showingQueue }, active = showingQueue)
-            TvIconButton(Icons.Default.Close, "Close player", onClick = {
-                closeTvNowPlaying(playbackViewModel::closePlayback, onBack)
-            })
+            // A word, not a glyph: the stop was an X beside the queue toggle, so the only way off a podcast looked
+            // like closing the screen, and a remote user had to guess which of two corner icons silenced the audio.
+            TvTextButton("Stop", onClick = { closeTvNowPlaying(playbackViewModel::closePlayback, onBack) })
         }
         if (showingQueue) {
             TvPlaybackQueue(

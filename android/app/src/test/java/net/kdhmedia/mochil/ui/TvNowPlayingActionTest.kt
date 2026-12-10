@@ -64,9 +64,21 @@ class TvNowPlayingActionTest {
 
         assertTrue(dock.contains("AuthenticatedArtwork("))
         assertTrue(dock.contains("Open Now Playing"))
-        assertTrue(dock.contains("Close player"))
+        // The X is the stop, and it has to say so: "close player" described the dock, not what the button does.
+        assertTrue(dock.contains("\"Stop\""))
+        assertTrue(dock.contains("Icons.Default.Stop"))
+        assertTrue(!dock.contains("Close player"))
         assertTrue(!dock.contains("SkipPrevious"))
         assertTrue(!dock.contains("SkipNext"))
+    }
+
+    @Test fun `now playing spells out the stop and keeps it reachable from the header`() {
+        val player = source("TvNowPlayingScreen.kt")
+
+        // The stop is a word, not a corner X: a remote user has to be able to tell it apart from the queue toggle.
+        assertTrue(player.contains("TvTextButton(\"Stop\""))
+        assertTrue(!player.contains("Icons.Default.Close"))
+        assertTrue(player.indexOf("TvTextButton(\"Stop\"") > player.indexOf("TvTextButton(\"Queue\""))
     }
 
     @Test fun `TV queue opens at a bounded current item`() {

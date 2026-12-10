@@ -58,7 +58,9 @@ class TvInputNavigationTest {
         assertEquals(TV_RAIL_SETTINGS, tvRailSelectedKey("Settings", "music"))
         assertEquals(tvRailLibraryKey("music"), tvRailSelectedKey("Library", "music"))
         assertNull(tvRailSelectedKey("Library", null))
-        assertNull(tvRailSelectedKey("NowPlaying", "music"))
+        // Now Playing is a rail destination while audio is playing, so Left from it lands on its own row instead of
+        // dropping the highlight and leaving the remote nowhere.
+        assertEquals(TV_RAIL_NOWPLAYING, tvRailSelectedKey("NowPlaying", "music"))
     }
 
     @Test fun everyLibraryKindHasARailIcon() {
