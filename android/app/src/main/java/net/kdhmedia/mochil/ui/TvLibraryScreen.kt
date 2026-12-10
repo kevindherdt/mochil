@@ -195,8 +195,39 @@ internal fun TvLibraryScreen(
         actions.navigation.selectLibrary(orderedLibraries[next])
         true
     }) {
+        // Browse mode and search belong to the corner, and the corner belongs to the frame: the screen hands its
+        // controls over instead of ending this row 44dp from the edge, where the clock's row began at 51dp and the
+        // magnifier's handle drew over its "5".
+        val cornerControls = buildList {
+            if (contextualModes.isNotEmpty() && !searchOpen && !tvModesFitAsTabs(contextualModes)) {
+                add(TvCornerControl("browse-mode") { TvBrowseModePicker(contextualModes, ::selectMode, compact = true) })
+            }
+            if (searchOpen) {
+                add(TvCornerControl("close-search") {
+                    TvIconButton(Icons.Default.Close, "Close search", {
+                        searchOpen = false
+                        restoreSearchButtonFocus = true
+                        searchDraft = ""
+                        actions.navigation.search("")
+                    })
+                })
+            } else {
+                add(TvCornerControl("search") {
+                    TvIconButton(
+                        Icons.Default.Search,
+                        tvSearchButtonLabel(query),
+                        { searchOpen = true },
+                        Modifier.focusRequester(searchButtonFocus),
+                        active = query.isNotBlank(),
+                    )
+                })
+            }
+        }
+        // A host that composes this screen without the frame's cluster (the screen-level tests) still gets its chrome;
+        // the app always supplies the cluster, so this path only exists to keep one screen composable on its own.
+        val cluster = LocalTvTopRightCluster.current
         Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 44.dp)
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = if (cluster == null) 44.dp else tvTopRightInset())
                 .then(if (artBehindHeader) Modifier.layout { measurable, constraints -> measurable.measure(constraints).let { placeable -> layout(placeable.width, 0) { placeable.place(0, 12.dp.roundToPx()) } } }.zIndex(1f) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -206,10 +237,7 @@ internal fun TvLibraryScreen(
                 focusedDetail = focusedDetail,
                 modifier = Modifier.weight(1f).padding(start = 28.dp),
             )
-            if (contextualModes.isNotEmpty() && !searchOpen) {
-                if (tvModesFitAsTabs(contextualModes)) TvBrowseModeTabs(contextualModes, ::selectMode)
-                else TvBrowseModePicker(contextualModes, ::selectMode, compact = true)
-            }
+            if (contextualModes.isNotEmpty() && !searchOpen && tvModesFitAsTabs(contextualModes)) TvBrowseModeTabs(contextualModes, ::selectMode)
             if (searchOpen) {
                 OutlinedTextField(
                     value = searchDraft,
@@ -221,22 +249,10 @@ internal fun TvLibraryScreen(
                     keyboardActions = KeyboardActions(onSearch = { submitSearch() }),
                     trailingIcon = { TvIconButton(Icons.Default.Search, "Run search", { submitSearch() }) },
                 )
-                TvIconButton(Icons.Default.Close, "Close search", {
-                    searchOpen = false
-                    restoreSearchButtonFocus = true
-                    searchDraft = ""
-                    actions.navigation.search("")
-                })
-            } else {
-                TvIconButton(
-                    Icons.Default.Search,
-                    tvSearchButtonLabel(query),
-                    { searchOpen = true },
-                    Modifier.focusRequester(searchButtonFocus),
-                    active = query.isNotBlank(),
-                )
             }
+            if (cluster == null) Row(horizontalArrangement = Arrangement.spacedBy(TvChromeGap), verticalAlignment = Alignment.CenterVertically) { cornerControls.forEach { it.content() } }
         }
+        if (cluster != null) TvTopRightControls(*cornerControls.toTypedArray())
         if (alphabetBuckets.isNotEmpty()) TvAlphabetGrid(alphabetBuckets, visibleBucket) { bucket ->
             val nextBucket = toggledTvBucket(selectedBucket, bucket)
             if (library.selected?.kind == "music") actions.audio.selectBucket(nextBucket) else actions.publications.selectBucket(nextBucket)

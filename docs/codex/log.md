@@ -233,3 +233,12 @@ UA margin. Page `ua-stylesheet-sets-a-checkbox-margin`; the input border also mo
   the file live (`compose.yaml:22`, the two mounts at `compose.yaml:43-44`, `deployment/bootstrap.json`) and says
   plainly that the file itself cannot be cited. Codex lint is green in a clean worktree, and a page that cites a
   path that is genuinely missing still fails it — the rule was right, the citation was wrong.
+## [2026-12-10] create | gotchas/a-measured-size-fed-back-never-settles.md
+- The TV corner had three absolute placements and collided at 4K; giving it one owner worked until the library header
+  started padding itself by the cluster's `onSizeChanged` width — header width fed cluster width fed the header inset,
+  and the composition never reached idle.
+- The page records the signature (a Robolectric run that hangs with no test-results XML, i.e. it reads as a Gradle
+  daemon problem), the rule (a parent reserves a constant, never a measurement), and the two neighbouring traps in the
+  same component: contribute during composition when a `FocusRequester` must be attached, and keep a reader-writable
+  contribution map behind a revision counter. Locked by `TvTopRightChromeTest` (`android/…/ui/TvTopRightChromeTest.kt`)
+  and the recorded golden `tv-corner-cluster-cinema.png`. Index 25 pages.
