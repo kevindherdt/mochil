@@ -176,46 +176,56 @@ fun AppPalette.swatch(dark: Boolean): Color = Color(tokens.swatch(dark))
 /** The page colour of a palette, for the swatch that previews it; the accent shows as the dot inside. */
 fun AppPalette.backdrop(dark: Boolean): Color = paletteScheme(this, dark).background
 
-/**
- * The 10-foot type scale. Material's defaults are sized for a phone held at arm's length: at three
- * metres a 14sp caption is roughly 3.4mm of cap height, which is below the readable floor. Every TV
- * screen inherits this through MaterialTheme, so the ramp lives here rather than per screen.
- */
 /** Built once: the families load their font files on first use, and a theme change must not rebuild them. */
 private val PhoneTypography by lazy { mochilTypography() }
 
-private val TvTypography = Typography(
-    displaySmall = TextStyle(fontSize = 44.sp, lineHeight = 46.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
-    headlineMedium = TextStyle(fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold),
-    headlineSmall = TextStyle(fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold),
-    titleLarge = TextStyle(fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium),
-    titleMedium = TextStyle(fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium),
-    titleSmall = TextStyle(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
-    bodyLarge = TextStyle(fontSize = 20.sp, lineHeight = 28.sp),
-    bodyMedium = TextStyle(fontSize = 18.sp, lineHeight = 26.sp),
-    bodySmall = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
-    labelLarge = TextStyle(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
-    labelMedium = TextStyle(fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp),
-    labelSmall = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.5.sp),
+/**
+ * The 10-foot type ramp. These numbers are measured off the reference sheet, not chosen by eye: on a 960x540dp set the
+ * home hero title is 28sp (it was 37.5dp), the metadata line under it 12-13sp (was 21dp), a section header 14sp
+ * uppercase (was 16-18dp sentence case), a card title 13sp (was 21dp) and card metadata 11sp (was 21dp). The old ramp
+ * was 1.3-1.5x what a television needs, and the cost was a third of the screen spent on text.
+ *
+ * Nothing here goes below 11sp: across a room that is the readability floor, not a target. `labelLarge` is also the
+ * section-label size (see [sectionLabel]) and the corner clock, so all three move together.
+ *
+ * The roles run strictly large to small in their declared order (displaySmall 32 down to labelSmall 11), because screens
+ * rely on that order: a page headline must never be smaller than something drawn inside the page. A hero has its own
+ * name, [heroTitle], and a size is never patched onto a role at a call site - name a token here instead.
+ * `TvTypographyTest` guards both.
+ */
+internal val TvTypography = Typography(
+    displaySmall = TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
+    headlineLarge = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold),
+    headlineMedium = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold),
+    headlineSmall = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
+    titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium),
+    titleMedium = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+    titleSmall = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium),
+    bodyLarge = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+    bodyMedium = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
+    bodySmall = TextStyle(fontSize = 11.sp, lineHeight = 15.sp),
+    labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium),
+    labelMedium = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp),
+    labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.5.sp),
 )
 
 /**
- * Settings is a dense list of labels and options, not a shelf read across the room: at the shelf ramp a category list,
- * its group headings and a changelog full of bullets read as magnified and a long release-note list filled the panel.
- * Same family one step denser, applied by wrapping TV Settings in `MaterialTheme(typography = ...)` so every control in
- * it — categories, chips, buttons, release notes — shrinks together instead of drifting out of proportion.
+ * A section label: 14sp, uppercase, 0.08em of tracking. The rails used to head their rows in 21sp sentence case, which
+ * read as a paragraph break where the reference sheet draws a thin strip; the uppercase is what makes a 14sp line read
+ * as a label rather than as truncated body copy. Callers pass the row name through [sectionLabel] so the case and the
+ * tracking live here and not at forty call sites.
  */
-internal val TvSettingsTypography = Typography(
-    displaySmall = TvTypography.displaySmall,
-    headlineMedium = TvTypography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 32.sp),
-    headlineSmall = TvTypography.headlineSmall.copy(fontSize = 26.sp, lineHeight = 30.sp),
-    titleLarge = TvTypography.titleLarge.copy(fontSize = 20.sp, lineHeight = 24.sp),
-    titleMedium = TvTypography.titleMedium.copy(fontSize = 17.sp, lineHeight = 22.sp),
-    titleSmall = TvTypography.titleSmall.copy(fontSize = 15.sp, lineHeight = 20.sp),
-    bodyLarge = TvTypography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 22.sp),
-    bodyMedium = TvTypography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 21.sp),
-    bodySmall = TvTypography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
-    labelLarge = TvTypography.labelLarge.copy(fontSize = 14.sp, lineHeight = 18.sp),
-    labelMedium = TvTypography.labelMedium.copy(fontSize = 13.sp, lineHeight = 17.sp),
-    labelSmall = TvTypography.labelSmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
-)
+internal fun sectionLabel(value: String): String = value.uppercase()
+internal val SectionLabelTracking = 1.1.sp
+
+/** The title of a hero, on every TV screen that has one (Home, movie and show detail, the synopsis dialog): 28sp. */
+internal val heroTitle = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
+
+/**
+ * Settings used to run one step denser than the shelves, because the shelf ramp was built for reading a poster wall from
+ * a couch and a category list at that size read as magnified. The shelf ramp is now the dense one (15sp body, 14sp
+ * labels, 13sp captions), so the seam stays - a screen can still be retuned here - but it no longer diverges: what a
+ * person sees in Settings is what they see in the library, which is the point of applying type by token. The page
+ * heading is `headlineMedium` (24sp), the same role the library page uses.
+ */
+internal val TvSettingsTypography = TvTypography

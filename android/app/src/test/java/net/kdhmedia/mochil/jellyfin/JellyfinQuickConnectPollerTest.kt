@@ -1,6 +1,7 @@
 package net.kdhmedia.mochil.jellyfin
 
 import java.io.IOException
+import java.net.UnknownHostException
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -36,20 +37,54 @@ class JellyfinQuickConnectPollerTest {
     }
 
     @Test
-    fun `a dead server ends the wait instead of polling forever`() = runBlocking {
+    fun `a poll that cannot reach the server keeps the code instead of ending the pairing`() = runBlocking {
         val transport = RecordingPollerTransport()
             .then { JellyfinResponse(200, """{"Code":"627384","Secret":"s3cr3t"}""") }
-            .then { throw IOException("connection refused") }
+            .then { throw UnknownHostException("Unable to resolve host \"jelly.example\"") }
+            .then { JellyfinResponse(200, """{"Authenticated":true}""") }
+            .then { JellyfinResponse(200, """{"AccessToken":"token-1","User":{"Id":"user-1"}}""") }
+        var pauses = 0
+        val poller = poller(transport) { pauses++ }
+
+        val states = poller.start(server).toList()
+
+        assertEquals(4, states.size)
+        assertEquals("the code never changes", "627384", (states[0] as QuickConnectState.Waiting).code)
+        val reconnecting = states[1] as QuickConnectState.Waiting
+        assertEquals("627384", reconnecting.code)
+        assertTrue("the dialog says it is still trying", reconnecting.reconnecting)
+        assertEquals("and says so only once", false, (states[2] as QuickConnectState.Waiting).reconnecting)
+        assertEquals("token-1", (states[3] as QuickConnectState.Authorized).connection.accessToken)
+        assertEquals("one pause per poll, including the failed one", 2, pauses)
+    }
+
+    @Test
+    fun `a server that stays down ends the wait after the retry allowance`() = runBlocking {
+        val transport = RecordingPollerTransport()
+            .then { JellyfinResponse(200, """{"Code":"627384","Secret":"s3cr3t"}""") }
+        repeat(QUICK_CONNECT_MAX_UNREACHABLE_POLLS + 1) {
+            transport.then { throw IOException("connection refused") }
+        }
         var polls = 0
         val poller = poller(transport) { polls++ }
 
         val states = poller.start(server).toList()
 
-        assertEquals(2, states.size)
         assertTrue(states[0] is QuickConnectState.Waiting)
-        val failed = states[1] as QuickConnectState.Failed
+        val failed = states.last() as QuickConnectState.Failed
         assertEquals(jellyfinUnreachableMessage(IOException("connection refused"), server), failed.message)
-        assertEquals(1, polls)
+        assertEquals("every tolerated poll went out, then one more", QUICK_CONNECT_MAX_UNREACHABLE_POLLS + 1, polls)
+    }
+
+    @Test
+    fun `an address without a scheme is a message, not a crash`() = runBlocking {
+        val transport = RecordingPollerTransport()
+
+        val states = poller(transport) { }.start("jelly.example").toList()
+
+        assertEquals(1, states.size)
+        assertTrue((states[0] as QuickConnectState.Failed).message.contains("http:// or https://"))
+        assertEquals("nothing was sent", 0, transport.calls.size)
     }
 
     @Test

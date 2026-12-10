@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.input.key.Key
 import net.kdhmedia.mochil.catalogue.LibrarySummary
@@ -63,7 +64,9 @@ class TvNavRailBehaviorTest {
         compose.runOnIdle { requester.requestFocus() }
         val expandedBounds = compose.onNodeWithTag("rail").getUnclippedBoundsInRoot()
         val expanded = expandedBounds.right - expandedBounds.left
-        assertTrue("Expanded rail must remain 224dp: $expanded", expanded == 224.dp)
+        // 200dp: a fifth of a 960dp screen. The open rail overlays content rather than pushing it, but at 224dp it was
+        // as wide as a poster column and every grid row looked shifted right.
+        assertTrue("Expanded rail must stay within 200dp: $expanded", expanded == 200.dp)
         val expandedHome = compose.onNodeWithText("Home").getUnclippedBoundsInRoot()
         assertTrue("Expanded rows must be 40dp: $expandedHome", expandedHome.bottom - expandedHome.top == 40.dp)
         val contentAfter = compose.onNodeWithTag("content").getUnclippedBoundsInRoot()
@@ -219,5 +222,43 @@ class TvNavRailBehaviorTest {
         }
         compose.runOnIdle { requester.requestFocus() }
         compose.onNodeWithText("Library 12").assertIsFocused()
+    }
+
+    @Test fun nowPlayingRowAppearsWhileSomethingIsPlayingAndOpensTheTransport() {
+        val requester = FocusRequester()
+        var opened = 0
+        val playing = mutableStateOf(false)
+        compose.setContent {
+            Box(Modifier.size(640.dp, 480.dp)) {
+                Button(onClick = {}) { Text("Content") }
+                TvNavRail(emptyList(), TV_RAIL_HOME, {}, {}, {}, {}, requester,
+                    onNowPlaying = { opened++ }, playing = playing.value)
+            }
+        }
+        // Nothing playing: the row must not exist, so the rail's destinations stay where a remote last found them.
+        compose.onNodeWithContentDescription("Now playing").assertDoesNotExist()
+
+        compose.runOnIdle { playing.value = true }
+        compose.onNodeWithContentDescription("Now playing").assertExists()
+        compose.onNodeWithContentDescription("Now playing").performClick()
+        compose.runOnIdle { assertTrue(opened == 1) }
+    }
+
+    @Test fun nowPlayingRowIsReachableWithTheDpadBelowSettings() {
+        val requester = FocusRequester()
+        var opened = 0
+        compose.setContent {
+            Box(Modifier.size(640.dp, 480.dp)) {
+                Button(onClick = {}) { Text("Content") }
+                TvNavRail(emptyList(), TV_RAIL_SETTINGS, {}, {}, {}, {}, requester,
+                    onNowPlaying = { opened++ }, playing = true)
+            }
+        }
+        compose.runOnIdle { requester.requestFocus() }
+        compose.onNodeWithText("Settings").assertIsFocused()
+        compose.onNodeWithText("Settings").performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithText("Now playing").assertIsFocused()
+        compose.onNodeWithText("Now playing").performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.runOnIdle { assertTrue(opened == 1) }
     }
 }

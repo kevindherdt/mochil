@@ -13,7 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -76,7 +76,9 @@ internal fun BoxScope.TvPlaybackDock(
             }
             TvIconButton(if (dock.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (dock.isPlaying) "Pause" else "Play", playbackViewModel::toggle)
             TvIconButton(Icons.AutoMirrored.Filled.QueueMusic, "Open Now Playing", onExpand)
-            TvIconButton(Icons.Default.Close, "Close player", playbackViewModel::closePlayback)
+            // A square, not an X. This is the stop: it empties the player and leaves nothing to resume, and "close the
+            // dock" is what a person reads on an X — nobody closes a dock to silence a podcast.
+            TvIconButton(Icons.Default.Stop, "Stop", playbackViewModel::closePlayback)
         }
     }
 }

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
@@ -164,13 +163,14 @@ internal fun TvPublicationGrid(state: LibraryState, auth: String?, bookArt: (Boo
 }
 
 @Composable
-internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, onSeason: (Int) -> Unit, onDetails: (VideoShow?, VideoItem?) -> Unit = { _, _ -> }) {
+internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, onSeason: (Int) -> Unit, onDetails: (VideoShow?, VideoItem?) -> Unit = { _, _ -> }, onVersions: (VideoItem) -> Unit = {}, openMovie: VideoItem? = null, onOpenMovie: (VideoItem?) -> Unit = {}) {
     state.selectedShow?.let { show ->
-        TvShowDetail(show, state, auth, artwork, onSeason, onVideo, onSetWatched, onMore, onFocus, onDetails)
+        TvShowDetail(show, state, auth, artwork, onSeason, onVideo, onSetWatched, onMore, onFocus, onDetails, onVersions)
         return
     }
-    // Movies open a detail page first, like the other TV media apps; Back returns to the shelf.
-    var openMovie by remember(positionKey) { mutableStateOf<VideoItem?>(null) }
+    // Movies open a detail page first, like the other TV media apps; Back returns to the shelf. The open movie is
+    // hoisted to the library screen so the band above can step aside: while a detail page names its own title, a band
+    // echoing the same title is a second copy of it and 62dp of a 540dp window.
     // Opening and closing the detail removes the focused card from the composition. With nothing focused, the
     // focus system falls back to a search that lands on the navigation rail and opens the panel over the film.
     // Take focus deliberately in both directions: the detail's Play control carries the content requester, and
@@ -183,48 +183,51 @@ internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> 
     }
     openMovie?.let { selected ->
         val movie = state.items.firstOrNull { it.id == selected.id } ?: selected
-        androidx.activity.compose.BackHandler { openMovie = null }
-        TvMovieDetail(movie, auth, artwork(movie.artworkPath), movie.backdropPath.takeIf(String::isNotBlank)?.let(artwork).orEmpty(), { onVideo(movie) }, { onSetWatched(movie, it) }, details = state.details["item:${movie.id}"], onDetails = { onDetails(null, movie) }, artwork = artwork)
+        androidx.activity.compose.BackHandler { onOpenMovie(null) }
+        TvMovieDetail(movie, auth, artwork(movie.artworkPath), movie.backdropPath.takeIf(String::isNotBlank)?.let(artwork).orEmpty(), { onVideo(movie) }, { onSetWatched(movie, it) }, details = state.details["item:${movie.id}"], onDetails = { onDetails(null, movie) }, artwork = artwork, onVersions = { onVersions(movie) }.takeIf { state.versionsAvailable })
         return
     }
-    var spotlight by remember(positionKey) { mutableStateOf<TvSpotlight?>(null) }
-    TvVideoPosters(state, auth, artwork, onShow, onVideo, onSetWatched, onMore, onFocus, positionKey, positions, spotlight, { spotlight = it }) { openMovie = it }
+    TvVideoPosters(state, auth, artwork, onShow, onVideo, onSetWatched, onMore, onFocus, positionKey, positions) { onOpenMovie(it) }
 }
 
 
 /**
- * How wide a card has to be on a television. Two rulings have been measured against a real couch and they disagree, so the
- * newer one wins: 118dp put six posters across a 1080p set and read as a contact sheet, four felt enormous (Kevin, 26 Nov:
- * "way way way too big"), and six is the shape that reads as a wall you can choose from without leaning forward. A shelf of
- * wide stills takes fewer, because a still has less to show across the same height.
+ * How wide a card has to be on a television, measured against the reference sheet rather than by eye: a portrait poster
+ * is 96x144dp there, with four or five rows filling a 540dp screen. On a 960dp set the browse area is 819dp once the
+ * rail and the grid padding are taken, so a 96dp minimum with 16dp gaps yields seven columns of ~100x150dp — the sheet's
+ * tile, within a couple of dp. A wide still gets 208dp, which fits three across at ~246x138dp against the sheet's
+ * 240x135dp, because a still has less to show at the same height.
  */
-// Measured on the 1080p golden (tv-poster-wall-1080p): 132dp produced six columns, a 268x492px card and exactly one full
-// row plus most of a second under the page header — each row nearly half the screen. 96dp gives eight columns, a 192px-wide
-// poster and two and a half rows, which is the density a television poster wall wants.
 internal fun tvCardMinWidth(posterShelf: Boolean): Dp = if (posterShelf) 96.dp else 208.dp
 
-/** The columns [tvCardMinWidth] actually produces, so the intent can be asserted instead of eyeballed. */
-internal fun tvGridColumns(widthDp: Float, minColumnWidth: Dp, spacingDp: Float = 16f, contentPaddingDp: Float = 80f): Int {
+/**
+ * The columns [tvCardMinWidth] actually produces, so the intent can be asserted instead of eyeballed. The defaults are
+ * the ones the grid really uses: 24dp of padding a side and 16dp between cards.
+ */
+internal fun tvGridColumns(widthDp: Float, minColumnWidth: Dp, spacingDp: Float = 16f, contentPaddingDp: Float = 48f): Int {
     val usable = widthDp - contentPaddingDp
     val step = minColumnWidth.value + spacingDp
     return maxOf(1, ((usable + spacingDp) / step).toInt())
 }
 
+/** The width one card gets from [tvGridColumns], so a test can pin the tile the wall actually draws. */
+internal fun tvCardWidth(widthDp: Float, columns: Int, spacingDp: Float = 16f, contentPaddingDp: Float = 48f): Float =
+    (widthDp - contentPaddingDp - spacingDp * (columns - 1)) / columns
+
 @Composable
-private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, spotlight: TvSpotlight?, onSpotlight: (TvSpotlight) -> Unit, onOpenMovie: (VideoItem) -> Unit) {
+private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, onOpenMovie: (VideoItem) -> Unit) {
     val paging = TvPagingState(state.nextOffset != null && state.pagingError == null, state.loadingMore, onMore, state.pagingError, onMore)
     // The library level is always a poster wall like Plex and Emby, matched or not; the episodes inside a show stay wide stills.
     val posterShelf = state.selectedShow == null
     val ratio = if (posterShelf) TvArtworkRatio.Portrait else TvArtworkRatio.Landscape
     TvMediaGrid(paging, minColumnWidth = tvCardMinWidth(posterShelf), positionKey = positionKey, positions = positions, focusIndex = { key ->
-        val index = if (state.selectedShow == null && state.shows.isNotEmpty()) state.shows.indexOfFirst { videoShowFocusKey(it) == key } else state.items.indexOfFirst { videoFocusKey(it) == key }
-        if (index < 0) -1 else index + 1 // spotlight occupies the first grid slot
+        if (state.selectedShow == null && state.shows.isNotEmpty()) state.shows.indexOfFirst { videoShowFocusKey(it) == key } else state.items.indexOfFirst { videoFocusKey(it) == key }
     }) {
-        // The spotlight is the first row of the grid, so it scrolls away with it instead of clipping the cards under a fixed
-        // panel — and it is a floor, not a fixed height: at a raised text scale the two-line title and the overview outgrew
-        // 236dp and painted over the first row of posters instead of pushing it down.
-        item(key = "spotlight", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "spotlight") { TvSpotlightPanel(spotlight, auth, Modifier.fillMaxWidth().heightIn(min = 236.dp)) }
-        if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), listOfNotNull(value.year.takeIf { it > 0 && posterShelf }?.toString(), tvCount(value.count, "episode")).joinToString(" · "), artwork(value.artworkPath), auth, ratio, { onShow(value) }, progress = value.watchFraction, completed = value.completed, kind = state.libraryKind, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onSpotlight(TvSpotlight(tvCleanTitle(value.name), tvShowMeta(value), value.overview, artwork(value.artworkPath), value.backdropPath.takeIf(String::isNotBlank)?.let(artwork).orEmpty())); onFocus(TvFocusDetail(value.name, "")) } }
+        // The wall starts at its first poster. A spotlight row used to sit above it -- the focused card's backdrop, title and
+        // overview -- and on a set whose metadata carried no backdrop it drew as a blank 236dp band, which is what measured
+        // as "48% of the height before the first artwork". The focused card's title and metadata are in the header band
+        // instead, and the card's own backdrop moves into the focused tile, so nothing is drawn above the posters.
+        if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), listOfNotNull(value.year.takeIf { it > 0 && posterShelf }?.toString(), tvCount(value.count, "episode")).joinToString(" · "), artwork(value.artworkPath), auth, ratio, { onShow(value) }, progress = value.watchFraction, completed = value.completed, kind = state.libraryKind, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onFocus(TvFocusDetail(value.name, "")) } }
         else items(state.items, key = VideoItem::id, contentType = { "video-episode-cover" }) { value ->
             var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }
             Box {
@@ -238,7 +241,7 @@ private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -
                     completed = value.finished,
                     onLongClick = { menu = true },
                     focusIdentity = TvGridFocusIdentity(positionKey, videoFocusKey(value), positions),
-                ) { onSpotlight(TvSpotlight(tvCleanTitle(value.displayTitle), tvMovieMeta(value), value.overview, artwork(value.artworkPath), value.backdropPath.takeIf(String::isNotBlank)?.let(artwork).orEmpty())); onFocus(TvFocusDetail(value.displayTitle, "")) }
+                ) { onFocus(TvFocusDetail(value.displayTitle, "")) }
                 TvContextDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text(if (value.finished) "Mark as unwatched" else "Mark as watched") },
@@ -361,20 +364,3 @@ private fun formatTvDuration(seconds: Double): String {
 
 private fun Double.compactNumber(): String = if (this % 1.0 == 0.0) toLong().toString() else toString().trimEnd('0').trimEnd('.')
 
-internal data class TvSpotlight(val title: String, val meta: String, val overview: String, val art: String, val backdrop: String = "")
-
-/** The focused poster's art spread behind its title, facts and synopsis, so a shelf reads like the other TV media apps. */
-@Composable
-private fun TvSpotlightPanel(spotlight: TvSpotlight?, auth: String?, modifier: Modifier) {
-    val background = MaterialTheme.colorScheme.background
-    Box(modifier) {
-        spotlight?.let { current ->
-            TvBackdropEffect(current.backdrop.ifBlank { current.art })
-            Column(Modifier.fillMaxWidth(.5f).padding(start = 8.dp, top = 64.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(current.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (current.meta.isNotBlank()) Text(current.meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                if (current.overview.isNotBlank()) Text(current.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}

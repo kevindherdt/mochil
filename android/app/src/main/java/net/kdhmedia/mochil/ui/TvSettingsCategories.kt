@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 internal enum class TvSettingsCategory(val label: String, val description: String) {
     Appearance("Appearance", "Theme and brightness"),
     Libraries("Libraries", "Visible media types"),
+    Sources("Sources", "Jellyfin servers"),
     Playback("Playback", "Quality and network use"),
     Updates("Updates", "Version and installation"),
     Connection("Connection", "Server and TV readiness"),
@@ -47,13 +48,16 @@ internal fun TvSettingsCategoryList(selected: TvSettingsCategory, updatesEnabled
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         val categories = TvSettingsCategory.entries.filter { updatesEnabled || it != TvSettingsCategory.Updates }
-        itemsIndexed(categories, key = { _, category -> category.name }) { index, category ->
+        itemsIndexed(categories, key = { _, category -> category.name }) { _, category ->
             var focused by remember { mutableStateOf(false) }
             val shape = RoundedCornerShape(12.dp)
             Card(
                 onClick = { onSelected(category) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .then(if (index == 0) Modifier.focusRequester(initialFocus) else Modifier)
+                    // The selected row, not the first row, is the list's entry point: when focus falls back to this
+                    // list (after a dialog or the on-screen keyboard closes) the row that gets it must be the one
+                    // whose pane is open, or its onFocusChanged re-selects Appearance and the user loses their place.
+                    .then(if (selected == category) Modifier.focusRequester(initialFocus) else Modifier)
                     .onFocusChanged { focused = it.isFocused; if (it.isFocused && selected != category) onSelected(category) }
                     .tvFocusVisual(focused, shape, selected == category, focusedScale = 1f),
                 shape = shape,

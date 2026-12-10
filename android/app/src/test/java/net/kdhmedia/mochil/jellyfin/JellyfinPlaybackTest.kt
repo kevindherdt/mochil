@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -24,16 +25,17 @@ class JellyfinPlaybackTest {
         accessToken = "token-1",
     )
 
-    private class Recording(private val body: String = "{}") : JellyfinTransport {
+    private class Recording(private val reply: String = "{}") : JellyfinTransport {
         val calls = mutableListOf<String>()
         override fun get(url: String, headers: Map<String, String>): JellyfinResponse {
             calls += url
-            return JellyfinResponse(200, body)
+            return JellyfinResponse(200, reply)
         }
 
+        // The parameter is the request body; the answer is the reply this fake was built with.
         override fun post(url: String, headers: Map<String, String>, body: String): JellyfinResponse {
             calls += url
-            return JellyfinResponse(200, body)
+            return JellyfinResponse(200, reply)
         }
 
         override fun delete(url: String, headers: Map<String, String>) = JellyfinResponse(204, "")
@@ -56,40 +58,161 @@ class JellyfinPlaybackTest {
         subtitles = emptyList(),
     )
 
+    private val playbackReply = """
+        {
+          "PlaySessionId": "ps-1",
+          "MediaSources": [
+            {"Id":"ms-1","Name":"1080p debrid","Path":"https://debrid.example/stream/abc","Container":"mkv",
+             "Size":8000000000,"RequiredHttpHeaders":{"X-Api-Key":"debrid-key"},
+             "MediaStreams":[{"Type":"Video","Index":0,"Height":1080}]},
+            {"Id":"ms-2","Name":"720p","Path":"https://cdn.example/def","Container":"mp4",
+             "MediaStreams":[{"Type":"Video","Index":0,"Height":720}]}
+          ]
+        }
+    """.trimIndent()
+
     @Test
-    fun `a transcode url names the codecs a phone decodes and never carries the token`() {
-        val url = jellyfinHlsUrl("https://jelly.example", "m1", "device-1")
-        assertTrue(url.startsWith("https://jelly.example/Videos/m1/master.m3u8?"))
-        assertTrue("h264 is what every phone decodes", url.contains("VideoCodec=h264"))
-        assertTrue(url.contains("AudioCodec=aac"))
-        assertTrue("hls is the only protocol the player retries with", url.contains("TranscodingProtocol=hls"))
-        assertTrue(url.contains("DeviceId=device-1"))
-        assertFalse("the token is a header, never a query parameter", url.contains("api_key"))
-        assertFalse(url.contains("token-1"))
-        assertFalse(url.contains("Token="))
+    fun `the play question asks for header-gated versions and no subtitle search`() {
+        val open = JSONObject(jellyfinPlaybackInfoBody())
+        assertTrue("a debrid source needing headers is only offered when asked for", open.getBoolean("EnableRequiredHttpHeaders"))
+        assertTrue("the resolved versions come back, not the stubs an item page lists", open.getBoolean("IsPlayback"))
+        assertTrue(open.getBoolean("SkipSubtitles"))
+        assertFalse("a maximum quality streams at whatever the file is", open.has("MaxStreamingBitrate"))
+
+        val capped = JSONObject(jellyfinPlaybackInfoBody(PlaybackQuality.Low.jellyfinMaxBitrateKbps()))
+        assertEquals(1_500, capped.getInt("MaxStreamingBitrate"))
     }
 
     @Test
-    fun `a capped quality puts a ceiling on the transcode and maximum does not`() {
-        assertNull(PlaybackQuality.Maximum.jellyfinMaxBitrateKbps())
-        assertEquals(8_000, PlaybackQuality.High.jellyfinMaxBitrateKbps())
-        assertEquals(4_000, PlaybackQuality.Medium.jellyfinMaxBitrateKbps())
-        assertEquals(1_500, PlaybackQuality.Low.jellyfinMaxBitrateKbps())
+    fun `a version's own path plays and its headers never carry the server token`() {
+        val transport = Recording(playbackReply)
+        val prepared = source(transport).preparePlayback(item(), PlaybackQuality.Maximum)
 
-        val capped = jellyfinHlsUrl("https://jelly.example", "m1", "device-1", PlaybackQuality.Low.jellyfinMaxBitrateKbps())
-        assertTrue(capped.contains("MaxStreamingBitrate=1500"))
-        val open = jellyfinHlsUrl("https://jelly.example", "m1", "device-1", PlaybackQuality.Maximum.jellyfinMaxBitrateKbps())
-        assertFalse("a maximum quality streams at whatever the file is", open.contains("MaxStreamingBitrate"))
+        assertEquals(listOf("https://jelly.example/Items/m1/PlaybackInfo"), transport.calls)
+        assertFalse("the token is a header, never a query parameter", transport.calls.any { it.contains("token-1") })
+        assertEquals("https://debrid.example/stream/abc", prepared.url)
+        assertEquals(mapOf("X-Api-Key" to "debrid-key"), prepared.headers)
+        assertFalse(
+            "the debrid host gets its own key and never the Jellyfin token",
+            prepared.headers.keys.any { it.equals("X-Emby-Authorization", ignoreCase = true) },
+        )
     }
 
     @Test
-    fun `the fallback is a transcode of the same item, not the same file again`() {
-        val source = source()
-        val item = item()
-        val fallback = source.fallbackUrl(item, PlaybackQuality.Maximum)
-        assertEquals(jellyfinHlsUrl("https://jelly.example/", "m1", "device-1"), fallback)
-        assertNotEquals(item.streamPath, fallback)
-        assertTrue(fallback.contains("master.m3u8"))
+    fun `every version the server listed reaches the caller`() {
+        val prepared = source(Recording(playbackReply)).preparePlayback(item(), PlaybackQuality.Maximum)
+
+        assertEquals(listOf("ms-1", "ms-2"), prepared.versions.map { it.id })
+        assertEquals(listOf(1080, 720), prepared.versions.map { it.height })
+        assertEquals(listOf("1080p debrid", "720p"), prepared.versions.map { it.label })
+
+        val chosen = source(Recording(playbackReply))
+            .preparePlayback(item(), PlaybackQuality.Maximum, version = "ms-2")
+        assertEquals("a chosen version is the one that plays", "https://cdn.example/def", chosen.url)
+    }
+
+    @Test
+    fun `a version with no path streams through the play session the server named`() {
+        val body = """{"PlaySessionId":"ps-1","MediaSources":[{"Id":"ms-1","Name":"1080p"}]}"""
+        val prepared = source(Recording(body)).preparePlayback(item(), PlaybackQuality.Maximum)
+
+        assertEquals(
+            "https://jelly.example/Videos/m1/stream?static=true&mediaSourceId=ms-1&PlaySessionId=ps-1",
+            prepared.url,
+        )
+        assertTrue(
+            "a link on the server's own origin still authenticates",
+            prepared.headers.keys.any { it.equals("X-Emby-Authorization", ignoreCase = true) },
+        )
+    }
+
+    @Test
+    fun `the fallback is the transcode the server named, and nothing when it named none`() {
+        val body = """
+            {"PlaySessionId":"ps-1","MediaSources":[{"Id":"ms-1","Name":"1080p","Path":"https://cdn.example/def",
+             "TranscodingUrl":"/Videos/m1/master.m3u8?MediaSourceId=ms-1&DeviceId=device-1"}]}
+        """.trimIndent()
+        val prepared = source(Recording(body)).preparePlayback(item(), PlaybackQuality.Maximum)
+        assertEquals(
+            "https://jelly.example/Videos/m1/master.m3u8?MediaSourceId=ms-1&DeviceId=device-1",
+            prepared.fallbackUrl,
+        )
+
+        val directOnly = """{"PlaySessionId":"ps-1","MediaSources":[{"Id":"ms-1","Path":"https://cdn.example/def"}]}"""
+        assertEquals(
+            "a direct-play version has nothing to retry with",
+            "",
+            source(Recording(directOnly)).preparePlayback(item(), PlaybackQuality.Maximum).fallbackUrl,
+        )
+    }
+
+    @Test
+    fun `the chooser keeps the server's order and never prints an empty line`() {
+        val body = """
+            {"PlaySessionId":"ps-1","MediaSources":[
+              {"Id":"ms-1","Name":"1080p debrid","Path":"https://cdn.example/a","Size":2147483648,"Bitrate":12000000,
+               "aiostreams":{"resolution":"1080p","quality":"BluRay","visualTags":["HDR"],"audioTags":["DDP"],
+                 "languages":["English"],"indexer":"Torrentio","releaseGroup":"GRP"}},
+              {"Id":"m1","Name":"AIOStreams","Type":"Placeholder","Container":"mp4",
+               "aiostreams":{"notice":"No compatible stream"}},
+              {"Id":"ms-3","Container":"mkv"}]}
+        """.trimIndent()
+
+        val rows = source(Recording(body)).preparePlayback(item(), PlaybackQuality.Maximum).versions
+
+        assertEquals(listOf("ms-1", "m1", "ms-3"), rows.map { it.id })
+        assertEquals("a source with an id and no path streams through the play session", listOf(true, false, true), rows.map { it.playable })
+        assertEquals("1080p debrid", rows[0].label)
+        assertTrue("the missing-field version still gets a row", rows[2].label.isNotBlank())
+        assertTrue("and a link it can actually play", rows[2].url.isNotBlank())
+
+        val facts = rows[0].details.joinToString(" · ")
+        listOf("1080p", "BluRay", "HDR", "DDP", "English", "2.0 GB", "Torrentio", "GRP").forEach { fact ->
+            assertTrue("the row carries $fact, got: $facts", facts.contains(fact))
+        }
+        rows.forEach { row ->
+            assertTrue("a row never shows a blank line: ${row.details}", row.details.none { it.isBlank() })
+            assertFalse("and never an empty separator: ${row.details}", row.details.joinToString(" · ").contains("·  ·"))
+        }
+    }
+
+    @Test
+    fun `a notice row says why nothing plays instead of pretending to be a version`() {
+        val notice = """
+            {"PlaySessionId":"ps-1","MediaSources":[
+              {"Id":"m1","Name":"AIOStreams","Type":"Placeholder","Protocol":"Http","Container":"mp4",
+               "Path":"https://jelly.example/notice?reason=none","aiostreams":{"notice":"/notice"}}]}
+        """.trimIndent()
+        val failure = assertThrows(JellyfinError.NoCompatibleStream::class.java) {
+            source(Recording(notice)).preparePlayback(item(), PlaybackQuality.Maximum)
+        }
+        assertTrue(failure.message.orEmpty().contains("no compatible stream"))
+
+        val refused = assertThrows(JellyfinError.NoCompatibleStream::class.java) {
+            source(Recording("""{"ErrorCode":"NoCompatibleStream","MediaSources":[]}"""))
+                .preparePlayback(item(), PlaybackQuality.Maximum)
+        }
+        assertTrue(refused.message.orEmpty().contains("no compatible stream"))
+    }
+
+    @Test
+    fun `a stream the server goes on to refuse is still a server failure`() {
+        val failure = assertThrows(JellyfinError.NoCompatibleStream::class.java) {
+            source(Recording("""{"Message":"no playable stream"}""")).preparePlayback(item(), PlaybackQuality.Maximum)
+        }
+        assertFalse(failure.message.orEmpty().contains("token-1"))
+    }
+
+    @Test
+    fun `an expired session asks for a sign-in rather than reporting the title`() {
+        val transport = object : JellyfinTransport {
+            override fun get(url: String, headers: Map<String, String>) = JellyfinResponse(401, "")
+            override fun post(url: String, headers: Map<String, String>, body: String) = JellyfinResponse(401, "{}")
+            override fun delete(url: String, headers: Map<String, String>) = JellyfinResponse(204, "")
+        }
+        assertThrows(JellyfinError.Auth::class.java) {
+            source(transport).preparePlayback(item(), PlaybackQuality.Maximum)
+        }
     }
 
     @Test

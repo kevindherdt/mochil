@@ -2,8 +2,8 @@ package net.kdhmedia.mochil.jellyfin
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import net.kdhmedia.mochil.catalogue.LibrarySummary
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,14 +12,17 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * The rail is the one place a wrong id shows up as a blank screen instead of an error, so the id arithmetic and the
- * cut-off between "a library the app can show" and "a library it cannot" are pinned here.
+ * cut-off between "a view the app can show" and "a view it cannot" are pinned here.
+ *
+ * The rail holds one entry per server, not one per view: a server's views are rows inside its own screen, and an entry
+ * whose id is a view id would both crowd the rail and open a grid nobody asked for.
  */
 @RunWith(RobolectricTestRunner::class)
 class JellyfinLibraryDirectoryTest {
 
     private val connection = JellyfinConnection(
         id = "abc",
-        name = "jelly.example",
+        name = "AIOStreams",
         serverUrl = "https://jelly.example",
         userId = "user-1",
         deviceId = "device-1",
@@ -29,38 +32,24 @@ class JellyfinLibraryDirectoryTest {
     @Test
     fun `library ids carry the connection and the view`() {
         assertEquals("jellyfin:abc:view-1", jellyfinLibraryId("abc", "view-1"))
+        assertEquals("jellyfin:abc", jellyfinConnectionLibraryId("abc"))
+        assertEquals("abc", jellyfinConnectionIdOf("jellyfin:abc"))
     }
 
     @Test
-    fun `only the two kinds with a screen are kept`() {
-        assertEquals("movies", jellyfinLibraryKind("movies"))
-        assertEquals("movies", jellyfinLibraryKind("Movies"))
-        assertEquals("tv", jellyfinLibraryKind("tvshows"))
-        assertNull(jellyfinLibraryKind("music"))
-        assertNull(jellyfinLibraryKind("books"))
-        assertNull(jellyfinLibraryKind("homevideos"))
-        assertNull(jellyfinLibraryKind(null))
+    fun `only a connection id without a view is a server entry`() {
+        assertTrue(jellyfinIsConnectionLibrary("jellyfin:abc"))
+        assertFalse(jellyfinIsConnectionLibrary("jellyfin:abc:view-1"))
+        assertFalse(jellyfinIsConnectionLibrary("jellyfin:"))
+        assertFalse(jellyfinIsConnectionLibrary("server-1"))
     }
 
     @Test
-    fun `views become rail entries in server order`() {
-        val libraries = jellyfinLibraries(
-            connection,
-            listOf(
-                JellyfinView("films", "Films", "movies", 41),
-                JellyfinView("music", "Music", "music", 900),
-                JellyfinView("shows", "Shows", "tvshows", 7),
-            ),
-        )
+    fun `views with no screen are dropped, and counted`() {
+        assertNull(jellyfinSectionKey("music"))
+        assertNull(jellyfinSectionKey("books"))
+        assertNull(jellyfinSectionKey("homevideos"))
 
-        assertEquals(listOf("Films", "Shows"), libraries.map { it.name })
-        assertEquals(listOf("jellyfin:abc:films", "jellyfin:abc:shows"), libraries.map { it.id })
-        assertEquals(listOf("movies", "tv"), libraries.map { it.kind })
-        assertEquals(listOf(41, 7), libraries.map { it.count })
-    }
-
-    @Test
-    fun `dropped libraries are counted, not silently ignored`() {
         val views = listOf(
             JellyfinView("films", "Films", "movies"),
             JellyfinView("music", "Music", "music"),
@@ -68,23 +57,36 @@ class JellyfinLibraryDirectoryTest {
         )
 
         assertEquals(2, jellyfinDroppedLibraries(views))
-        assertEquals(0, jellyfinDroppedLibraries(views.take(1)))
+        assertEquals(listOf("films"), jellyfinDrawableViews(views).map { it.id })
     }
 
     @Test
-    fun `the composed rail keeps the server first and Jellyfin after it`() {
-        val directory = directory()
-        directory.save("abc", jellyfinLibraries(connection, listOf(JellyfinView("films", "Films", "movies"))))
-        val server = listOf(mochil("server-1", "Books", "publication"), mochil("server-2", "Films", "movies"))
+    fun `a server is one rail entry named after the connection`() {
+        val libraries = jellyfinLibraries(
+            connection,
+            listOf(
+                JellyfinView("films", "Films", "movies", 41),
+                JellyfinView("shows", "Shows", "tvshows", 7),
+                JellyfinView("music", "Music", "music", 900),
+            ),
+        )
 
-        val rail = server + directory.libraries()
-
-        assertEquals(listOf("server-1", "server-2", "jellyfin:abc:films"), rail.map { it.id })
-        assertEquals(rail.size, rail.map { it.id }.distinct().size)
+        assertEquals(1, libraries.size)
+        assertEquals("jellyfin:abc", libraries.single().id)
+        assertEquals("AIOStreams", libraries.single().name)
+        assertEquals(JELLYFIN_CONNECTION_KIND, libraries.single().kind)
+        assertEquals(2, libraries.single().count)
     }
 
     @Test
-    fun `a view with no name or id is not an entry`() {
+    fun `a server with nothing to show is not an entry`() {
+        val libraries = jellyfinLibraries(connection, listOf(JellyfinView("music", "Music", "music")))
+
+        assertTrue(libraries.isEmpty())
+    }
+
+    @Test
+    fun `a view with no name or id is not a row`() {
         val libraries = jellyfinLibraries(
             connection,
             listOf(JellyfinView("", "Films", "movies"), JellyfinView("shows", "", "tvshows")),
@@ -94,41 +96,55 @@ class JellyfinLibraryDirectoryTest {
     }
 
     @Test
-    fun `the directory survives a restart and keeps servers apart`() {
+    fun `the directory keeps the entry and its catalogs across a restart`() {
         val directory = directory()
 
-        directory.save("abc", jellyfinLibraries(connection, listOf(JellyfinView("films", "Films", "movies", 3))))
-        directory.save("def", listOf(mochil("jellyfin:def:shows", "Shows", "tv")))
+        directory.save(connection, listOf(JellyfinView("films", "Films", "movies", 3), JellyfinView("shows", "Shows", "tvshows")))
 
         val reopened = directory()
-        assertEquals(listOf("jellyfin:abc:films", "jellyfin:def:shows"), reopened.libraries().map { it.id })
-        assertEquals(3, reopened.libraries().first().count)
+        assertEquals(listOf("jellyfin:abc"), reopened.libraries().map { it.id })
+        assertEquals(listOf("films", "shows"), reopened.views("abc").map { it.id })
+        assertEquals(listOf("movies", "tvshows"), reopened.views("abc").map { it.collectionType })
+        assertEquals(listOf(3, 0), reopened.views("abc").map { it.itemCount })
     }
 
     @Test
-    fun `saving one server replaces its own entries only`() {
+    fun `saving one server replaces its own entry only`() {
         val directory = directory()
-        directory.save("abc", listOf(mochil("jellyfin:abc:films", "Films", "movies")))
-        directory.save("def", listOf(mochil("jellyfin:def:shows", "Shows", "tv")))
+        directory.save(connection, listOf(JellyfinView("films", "Films", "movies")))
+        directory.save(connection.copy(id = "def", name = "Other"), listOf(JellyfinView("shows", "Shows", "tvshows")))
 
-        directory.save("abc", listOf(mochil("jellyfin:abc:films", "Films", "movies"), mochil("jellyfin:abc:shows", "Shows", "tv")))
+        directory.save(connection, listOf(JellyfinView("films", "Films", "movies"), JellyfinView("shows", "Shows", "tvshows")))
 
-        // The saved server's rows replace its old ones and are written after the servers that were left alone.
-        assertEquals(
-            listOf("jellyfin:def:shows", "jellyfin:abc:films", "jellyfin:abc:shows"),
-            directory().libraries().map { it.id },
-        )
+        // The saved server's entry is rewritten where it was; the other server keeps its own row and its own catalogs.
+        assertEquals(listOf("jellyfin:def", "jellyfin:abc"), directory().libraries().map { it.id })
+        assertEquals(listOf("films", "shows"), directory().views("abc").map { it.id })
+        assertEquals(listOf("shows"), directory().views("def").map { it.id })
     }
 
     @Test
     fun `removing a server leaves everything else on the rail`() {
         val directory = directory()
-        directory.save("abc", listOf(mochil("jellyfin:abc:films", "Films", "movies")))
-        directory.save("def", listOf(mochil("jellyfin:def:shows", "Shows", "tv")))
+        directory.save(connection, listOf(JellyfinView("films", "Films", "movies")))
+        directory.save(connection.copy(id = "def", name = "Other"), listOf(JellyfinView("shows", "Shows", "tvshows")))
 
         directory.remove("abc")
 
-        assertEquals(listOf("jellyfin:def:shows"), directory().libraries().map { it.id })
+        assertEquals(listOf("jellyfin:def"), directory().libraries().map { it.id })
+        assertTrue(directory().views("abc").isEmpty())
+    }
+
+    @Test
+    fun `the one-entry-per-view directory is dropped instead of shown`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("jellyfin_libraries", Context.MODE_PRIVATE).edit()
+            .putString(
+                "libraries",
+                """[{"id":"jellyfin:abc:films","name":"Films","kind":"movies","count":1}]""",
+            )
+            .apply()
+
+        assertTrue(JellyfinLibraryDirectory(context).libraries().isEmpty())
     }
 
     @Test
@@ -140,6 +156,4 @@ class JellyfinLibraryDirectoryTest {
     }
 
     private fun directory() = JellyfinLibraryDirectory(ApplicationProvider.getApplicationContext())
-
-    private fun mochil(id: String, name: String, kind: String) = LibrarySummary(id = id, name = name, kind = kind, count = 1)
 }

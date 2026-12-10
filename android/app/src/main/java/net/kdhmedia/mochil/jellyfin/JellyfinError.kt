@@ -28,6 +28,13 @@ internal sealed class JellyfinError(message: String, cause: Throwable? = null) :
 
     /** Something answered, but not a Jellyfin sign-in reply the app understands. */
     class BadResponse : JellyfinError("That address did not answer like a Jellyfin server.")
+
+    /**
+     * The server was asked to play a title and had nothing to offer: `NoCompatibleStream`, or a list of notice rows
+     * where the versions would be. Its own reason travels in the message, because "could not deliver a playable
+     * stream" describes every one of them equally and fixes none.
+     */
+    class NoCompatibleStream(message: String) : JellyfinError(message)
 }
 
 /**

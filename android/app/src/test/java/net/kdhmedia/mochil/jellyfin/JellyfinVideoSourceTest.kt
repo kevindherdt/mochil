@@ -128,16 +128,22 @@ class JellyfinVideoSourceTest {
     }
 
     @Test
-    fun `artwork is resolved against the server and the player opens the static stream`() {
+    fun `artwork is resolved against the server and a title is playable before it is asked about`() {
         val transport = RecordingTransport { JellyfinResponse(200, moviePage(it)) }
         val source = source(transport)
         val item = source.videos(libraryId).items.first()
         assertEquals("https://jelly.example/Images/x.png", source.artworkUrl("/Images/x.png"))
         assertEquals(item.streamPath, source.streamUrl(item, PlaybackQuality.Maximum))
+        assertTrue(item.playable)
         assertTrue(item.streamPath, item.streamPath.startsWith("https://jelly.example/Videos/m0/stream"))
         assertTrue(
-            "a file the phone cannot decode is retried as a transcode, not as the same file",
-            source.fallbackUrl(item, PlaybackQuality.Low).startsWith("https://jelly.example/Videos/m0/master.m3u8?"),
+            "this server names the version to play per title, so nothing plays until it has been asked",
+            source.requiresPlaybackPreparation,
+        )
+        assertEquals(
+            "a direct stream that fails is a failure; the old master.m3u8 guess answered 501 here",
+            "",
+            source.fallbackUrl(item, PlaybackQuality.Low),
         )
         assertTrue(source.artworkAuthorization.orEmpty().contains("Token=\"token-1\""))
     }

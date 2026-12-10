@@ -1,6 +1,7 @@
 package net.kdhmedia.mochil.jellyfin
 
 import java.io.IOException
+import java.util.concurrent.Executor
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,6 +19,14 @@ class JellyfinProgressTest {
         deviceId = "device-1",
         accessToken = "token-1",
     )
+
+    /** Progress writes are queued in production; a test drains each one as it is handed over, so the order is readable. */
+    private fun sink(transport: JellyfinTransport, ids: () -> String) =
+        JellyfinProgressSink(
+            JellyfinSessionClient(connection, transport),
+            newSessionId = ids,
+            reports = Executor { it.run() },
+        )
 
     private class Recording(private val fail: Boolean = false) : JellyfinTransport {
         val calls = mutableListOf<Triple<String, Map<String, String>, String?>>()
@@ -90,7 +99,7 @@ class JellyfinProgressTest {
     @Test
     fun `a session starts once, then reports, then stops`() {
         val transport = Recording()
-        val sink = JellyfinProgressSink(JellyfinSessionClient(connection, transport), newSessionId = { "session-1" })
+        val sink = sink(transport) { "session-1" }
 
         sink.start("m1", 0)
         sink.progress("m1", 30_000, paused = false)
@@ -114,7 +123,7 @@ class JellyfinProgressTest {
     fun `playing the same title again is a new session, not a continuation of the old one`() {
         val transport = Recording()
         var next = 0
-        val sink = JellyfinProgressSink(JellyfinSessionClient(connection, transport)) { "session-${++next}" }
+        val sink = sink(transport) { "session-${++next}" }
 
         sink.start("m1", 0)
         sink.stop("m1", 10_000)
@@ -128,7 +137,7 @@ class JellyfinProgressTest {
     @Test
     fun `a stop without a start still tells the server the item is not playing`() {
         val transport = Recording()
-        val sink = JellyfinProgressSink(JellyfinSessionClient(connection, transport), newSessionId = { "session-9" })
+        val sink = sink(transport) { "session-9" }
         sink.stop("m1", 5_000)
         assertEquals(1, transport.calls.size)
         assertEquals("session-9", JSONObject(transport.calls.single().third!!).getString("PlaySessionId"))
@@ -138,7 +147,7 @@ class JellyfinProgressTest {
     fun `two items playing in a queue keep their own sessions`() {
         val transport = Recording()
         var next = 0
-        val sink = JellyfinProgressSink(JellyfinSessionClient(connection, transport)) { "session-${++next}" }
+        val sink = sink(transport) { "session-${++next}" }
 
         sink.start("m1", 0)
         sink.start("m2", 0)

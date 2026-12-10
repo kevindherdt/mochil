@@ -1,6 +1,7 @@
 package net.kdhmedia.mochil.video
 
 import android.app.PictureInPictureParams
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Bundle
@@ -37,6 +38,7 @@ import net.kdhmedia.mochil.jellyfin.jellyfinVideoSources
 import net.kdhmedia.mochil.diagnostics.PerformanceDiagnostics
 import net.kdhmedia.mochil.isTelevisionDevice
 import net.kdhmedia.mochil.playback.shouldPersistPeriodicProgress
+import net.kdhmedia.mochil.video.source.VideoPlaybackVersion
 import net.kdhmedia.mochil.webdav.BoboMediaDataSourceFactory
 
 @OptIn(markerClass = [UnstableApi::class])
@@ -105,7 +107,7 @@ class VideoPlayerActivity : ComponentActivity() {
         val dataSource = videoPlaybackDataSource(this, playbackEntries, credential)
         val exoPlayer = ExoPlayer.Builder(this).setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(dataSource)).build()
         player = exoPlayer
-        playerOverlay = VideoPlayerOverlay(this, onClose = ::closePlayer, onRotate = ::toggleOrientation, onAudioTracks = ::showAudioTracks, onSubtitleTracks = ::showSubtitleTracks, onPictureInPicture = ::enterVideoPictureInPicture, title = playbackEntries[activeIndex].title, television = television)
+        playerOverlay = VideoPlayerOverlay(this, onClose = ::closePlayer, onRotate = ::toggleOrientation, onAudioTracks = ::showAudioTracks, onSubtitleTracks = ::showSubtitleTracks, onPictureInPicture = ::enterVideoPictureInPicture, onVersions = ::showVersions, versionCount = videoPlayableVersions(playbackEntries[activeIndex]).size, title = playbackEntries[activeIndex].title, television = television)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (!playerOverlay.dismissMenu()) closePlayer() }
         })
@@ -173,6 +175,7 @@ class VideoPlayerActivity : ComponentActivity() {
                 reconnectJob?.cancel()
                 reconnectJob = null
                 if (this@VideoPlayerActivity::playerView.isInitialized) playerView.contentDescription = active.title.also(playerOverlay::setTitle)
+                playerOverlay.setVersionCount(videoPlayableVersions(active).size)
                 PerformanceDiagnostics.record("playback", "video_item_transition")
             }
 
@@ -324,6 +327,49 @@ class VideoPlayerActivity : ComponentActivity() {
 
     private fun showSubtitleTracks() {
         showTrackSelection("Subtitle track", C.TRACK_TYPE_TEXT, allowDisable = true)
+    }
+
+    /**
+     * The copies of what is playing, as the queue already carried them: no round trip, because the play session that
+     * produced these links is the one running now.
+     */
+    private fun showVersions() {
+        val index = player?.currentMediaItemIndex ?: activeIndex
+        val entry = playbackEntries.getOrNull(index) ?: return
+        val versions = videoEntryVersions(entry)
+        if (versions.none { it.playable && it.url.isNotBlank() }) {
+            playerOverlay.showMessage("The server listed no other copy of this title.")
+            return
+        }
+        playerOverlay.showVersions(versions, onPick = ::switchVersion)
+    }
+
+    /**
+     * Plays another copy of the same title from where the person was.
+     *
+     * The player is restarted on a queue whose current entry is the chosen copy instead of swapping the media item
+     * underneath it: the queue's headers are scoped to their origins when the player is built, and the restarted player
+     * scopes the chosen copy's own headers with that same code. [VideoVersionChoices] remembers the pick, so the details
+     * page preselects it next time and the one copy that failed is not offered first again.
+     */
+    private fun switchVersion(version: VideoPlaybackVersion) {
+        val current = player ?: return
+        val index = current.currentMediaItemIndex.coerceIn(playbackEntries.indices)
+        val position = current.currentPosition.coerceAtLeast(0L)
+        val queue = videoVersionSwitch(playbackEntries, index, version.id, position) ?: return
+        val entry = queue.entries[index]
+        VideoVersionChoices(this).remember(entry.libraryId, entry.itemId, version.id)
+        PerformanceDiagnostics.record("playback", "video_version_switch")
+        closeRequested = true
+        saveProgress()
+        jellyfinProgress.finish()
+        startActivity(
+            Intent(this, VideoPlayerActivity::class.java)
+                .putExtra(EXTRA_QUEUE, encodeVideoPlaybackQueue(queue))
+                .putExtra(EXTRA_LOCAL, intent.getBooleanExtra(EXTRA_LOCAL, false)),
+        )
+        releasePlayer()
+        finish()
     }
 
     private fun showTrackSelection(title: String, type: Int, allowDisable: Boolean) {

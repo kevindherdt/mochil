@@ -76,6 +76,10 @@ import net.kdhmedia.mochil.dashboard.ContinueListening
 import net.kdhmedia.mochil.dashboard.DashboardState
 import kotlinx.coroutines.launch
 import net.kdhmedia.mochil.video.VideoItem
+import net.kdhmedia.mochil.video.VideoShelf
+import net.kdhmedia.mochil.ui.theme.heroTitle
+import net.kdhmedia.mochil.ui.theme.SectionLabelTracking
+import net.kdhmedia.mochil.ui.theme.sectionLabel
 
 @Composable
 internal fun TvHomeScreen(
@@ -90,10 +94,11 @@ internal fun TvHomeScreen(
     onDismissWatching: (VideoItem) -> Unit,
     onRetry: () -> Unit,
     focusRail: () -> Unit,
+    shelves: List<VideoShelf> = emptyList(),
 ) {
     val retryFocus = remember { FocusRequester() }
     val firstFocus = remember { FocusRequester() }
-    val empty = state.listening.isEmpty() && state.watching.isEmpty()
+    val empty = state.listening.isEmpty() && state.watching.isEmpty() && shelves.isEmpty()
     // Open on the first thing to resume; with nothing to resume (or a failed load) the rail is the place to be.
     LaunchedEffect(state.error, state.loading, empty) {
         when {
@@ -118,12 +123,12 @@ internal fun TvHomeScreen(
     Box(Modifier.fillMaxSize()) {
         // The thing under the remote becomes the screen backdrop, so Home always looks like what you are about to watch.
         TvHomeBackdrop(focus, initial)
-        Column(Modifier.fillMaxSize().padding(start = 4.dp, end = 44.dp, top = 28.dp)) {
+        Column(Modifier.fillMaxSize().padding(start = 4.dp, end = 16.dp, top = 12.dp)) {
             TvHomeHeader(focus, initial)
             LazyColumn(
                 Modifier.weight(1f).focusRestorer().focusGroup(),
-                contentPadding = PaddingValues(bottom = 40.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (state.error != null) {
                     item {
@@ -147,6 +152,18 @@ internal fun TvHomeScreen(
                             art = { videoArtworkUrl(it) }, name = { tvCleanTitle(it.displayTitle) }, detail = { videoContext(it) }, progress = VideoItem::progressFraction,
                             onFocused = { focus.value = TvHomeFocus("Continue watching", tvCleanTitle(it.displayTitle), videoContext(it), videoArtworkUrl(it), it.progressFraction, it.overview, videoBackdropUrl(it)) })
                     }
+                    // One row per video library. Without these Home was two resume rails over an empty backdrop,
+                    // so the only way to see what the catalogue held was to leave Home for the rail.
+                    shelves.forEach { shelf ->
+                        item(key = "shelf-${shelf.libraryId}") {
+                            TvSection(shelf.title, shelf.items, { catalogueItemIdentityKey(it.libraryId, it.id) }, authorizationHeader, onWatch, null,
+                                firstFocus = null,
+                                art = { videoArtworkUrl(it) }, name = { tvShelfName(it) }, detail = { tvShelfDetail(it) }, progress = VideoItem::progressFraction,
+                                onFocused = { focus.value = TvHomeFocus(shelf.title, tvShelfName(it), tvShelfDetail(it), videoArtworkUrl(it), it.progressFraction, it.overview, videoBackdropUrl(it)) })
+                        }
+                    }
+                    // Audio comes last: a full listening row costs 145dp and pushes the first library row off a
+                    // 540dp TV, and video is what this screen is for.
                     if (state.listening.isNotEmpty()) item(key = "listening") {
                         TvSection("Continue listening", state.listening, { it.track.identityKey }, authorizationHeader, onListen, onDismissListening, firstFocus = firstFocus.takeIf { firstWatching == null },
                             art = { artworkUrl(it.track) }, name = { it.track.title }, detail = { it.track.artist.ifBlank { "Unknown artist" } }, progress = ::listeningFraction, square = true,
@@ -165,20 +182,24 @@ internal fun TvHomeScreen(
 @Composable
 private fun TvHomeHeader(focus: androidx.compose.runtime.MutableState<TvHomeFocus?>, initial: TvHomeFocus?) {
     val shown = focus.value ?: initial
-    Column(Modifier.fillMaxWidth(.7f).padding(start = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val shown = focus.value ?: initial
+    // Text over art, not a page. Measured on a 960x540 box: the old header ran a 37.5dp title and a 21dp line with
+    // 20dp of air above it, so the whole billboard block sat 47% down the screen before the first rail. The sheet's
+    // numbers are 28dp title, 12dp metadata, a two-line 12dp synopsis, inside the top third.
+    Column(Modifier.fillMaxWidth(.7f).padding(start = 8.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (shown != null) {
-            // The sheets put a small caps eyebrow over the billboard title saying which rail it came from; it was
-            // already carried in TvHomeFocus and never drawn, so Home read as a poster with no label.
-            Text(
-                shown.label.uppercase(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-            )
-            Text(shown.title, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 28.sp), fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // No eyebrow. The billboard names the item the rail under it carries, and that rail already has its own
+            // small-caps header: printing "CONTINUE WATCHING" above the title and again five dp below it was the same
+            // words twice on a 540dp screen, for 16dp the next row wanted.
+            // One line unless the title needs two: minLines = 2 reserved a whole extra line under every short title,
+            // which on a 540dp TV was a third of the height the next row needed.
+            Text(shown.title, style = heroTitle, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val line = listOf(shown.detail, shown.progress.takeIf { it >= .01f }?.let { "${(it * 100).toInt()}% ${if (shown.label == "Continue listening") "listened" else "watched"}" }.orEmpty()).filter(String::isNotBlank).joinToString(" · ")
-            if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // 12dp at label weight: the sheet's number, and the same size as the synopsis so the block under the title
+            // reads as one note rather than a heading with a caption.
+            if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Two lines of story is what tells one unfamiliar cover from another; a synopsis that would need a third
+            // line is the detail page's job, so this stops at two and ellipsises instead of pushing the rails down.
+            if (shown.overview.isNotBlank()) Text(shown.overview, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             // A billboard without its progress is just a poster: how far in you are is the reason to resume.
             if (shown.progress >= .01f) TvProgressBar(shown.progress, Modifier.widthIn(max = 220.dp).fillMaxWidth(.45f).padding(top = 2.dp), height = 4.dp)
         }
@@ -189,7 +210,7 @@ private fun TvHomeHeader(focus: androidx.compose.runtime.MutableState<TvHomeFocu
 @Composable
 private fun TvHomeBackdrop(focus: androidx.compose.runtime.MutableState<TvHomeFocus?>, initial: TvHomeFocus?) {
     val shown = focus.value ?: initial
-    TvBackdropEffect(shown?.let { it.backdrop.ifBlank { it.art } }.orEmpty())
+    TvBackdropEffect(shown?.let { it.backdrop.ifBlank { it.art } }.orEmpty(), fallback = shown?.art.orEmpty())
 }
 
 private data class TvHomeFocus(val label: String, val title: String, val detail: String, val art: String, val progress: Float, val overview: String = "", val backdrop: String = "")
@@ -210,9 +231,9 @@ private fun <T> TvSection(
     onFocused: (T) -> Unit,
     square: Boolean = false,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
-        LazyRow(Modifier.focusRestorer().focusGroup(), contentPadding = PaddingValues(start = 8.dp, end = 24.dp, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(sectionLabel(title), style = MaterialTheme.typography.labelLarge.copy(letterSpacing = SectionLabelTracking), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+        LazyRow(Modifier.focusRestorer().focusGroup(), contentPadding = PaddingValues(start = 8.dp, end = 12.dp, top = 2.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(values, key = { _, value -> itemKey(value) }) { index, value ->
                 val tileTitle = name(value)
                 // Focus scrolling asks for the focused frame only, so on a short window at a large text size the tile's
@@ -223,13 +244,13 @@ private fun <T> TvSection(
                 val ring = with(LocalDensity.current) { 8.dp.toPx() }
                 // Same card as the library shelves: the art on its own, the title and detail beneath it.
                 Column(
-                    Modifier.width(if (square) 132.dp else 176.dp).bringIntoViewRequester(tile).onSizeChanged { tileSize = it },
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    Modifier.width(if (square) 96.dp else 112.dp).bringIntoViewRequester(tile).onSizeChanged { tileSize = it },
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     TvResumeFrame(
                         tileTitle, { onOpen(value) }, onDismiss?.let { dismiss -> { dismiss(value) } },
                         Modifier.fillMaxWidth().aspectRatio(if (square) 1f else 16f / 9f).then(if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
-                        RoundedCornerShape(12.dp),
+                        RoundedCornerShape(10.dp),
                         onFocused = {
                             onFocused(value)
                             val size = tileSize
@@ -244,7 +265,9 @@ private fun <T> TvSection(
                         }
                     }
                     Column(Modifier.padding(horizontal = 4.dp)) {
-                        Text(tileTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // 13dp, one line, on a 112dp card: the sheet's number. It replaced a 21dp title that ellipsised
+                        // after three words; a caption under a still is a label, not a headline.
+                        Text(tileTitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(detail(value).ifBlank { " " }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -297,3 +320,20 @@ private fun videoContext(item: VideoItem): String = listOfNotNull(
     item.show.takeIf(String::isNotBlank)?.let(::tvCleanTitle),
     item.episode.takeIf { it > 0 }?.let { "S${item.season}E$it" },
 ).joinToString(" · ")
+
+/** A shelf card leads with the series when the item is an episode, and without the trailing year: 132dp fits about
+ * eighteen characters, so "Baki Hanma (2021)" spent a quarter of the caption on a number nobody reads in a row. */
+private fun tvShelfName(item: VideoItem): String =
+    tvCleanTitle(item.show.ifBlank { item.displayTitle }).replace(TRAILING_YEAR, "")
+
+private val TRAILING_YEAR = Regex("\\s*\\((?:19|20)\\d{2}\\)\\s*$")
+
+/** The line under a shelf card: the season/episode marker, then the episode's own title when it has one. */
+private fun tvShelfDetail(item: VideoItem): String = if (item.show.isBlank()) {
+    videoContext(item)
+} else {
+    listOfNotNull(
+        item.episode.takeIf { it > 0 }?.let { "S${item.season}E$it" },
+        item.episodeTitle.takeIf(String::isNotBlank),
+    ).joinToString(" · ")
+}

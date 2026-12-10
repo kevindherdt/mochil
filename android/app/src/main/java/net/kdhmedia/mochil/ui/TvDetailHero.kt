@@ -1,5 +1,6 @@
 package net.kdhmedia.mochil.ui
 
+import net.kdhmedia.mochil.ui.theme.heroTitle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +36,7 @@ internal fun TvDetailHero(
     onStoryOpen: (() -> Unit)? = null,
     storyFocus: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
-    val titleStyle = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp, lineHeight = 30.sp)
+    val titleStyle = heroTitle
     val storyStyle = tvDetailStoryStyle(MaterialTheme.typography.bodyMedium)
     SubcomposeLayout(modifier) { constraints ->
         val width = constraints.maxWidth

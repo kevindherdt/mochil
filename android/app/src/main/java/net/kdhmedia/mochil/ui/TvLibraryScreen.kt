@@ -60,6 +60,7 @@ import net.kdhmedia.mochil.catalogue.PublicationGrouping
 import net.kdhmedia.mochil.podcast.PodcastState
 import net.kdhmedia.mochil.podcast.PodcastEpisodeSort
 import net.kdhmedia.mochil.podcast.PodcastPlayedFilter
+import net.kdhmedia.mochil.video.VideoItem
 import net.kdhmedia.mochil.video.VideoState
 
 @Composable
@@ -183,10 +184,17 @@ internal fun TvLibraryScreen(
             else -> runCatching { PublicationGrouping.valueOf(mode.id) }.getOrNull()?.let(actions.publications.setGrouping)
         }
     }
-    // Video shelves open with their spotlight art behind the top bar, so the title is dropped and the buttons float over the art.
+    // Every library opens on the same compact band: name (or the focused card's title), the item count and the
+    // buttons. Video libraries used to run their first row's artwork up behind this bar with the title dropped, which
+    // on a set with no backdrop art left the top 250dp of the screen empty -- measured 48% of the height before the
+    // first poster. The band is the same height for every kind now, so content starts at the same place everywhere.
     val orderedLibraries = library.libraries.inTvOrder()
-    val artBehindHeader = library.selected?.kind in setOf("movies", "tv", "anime")
-    Column(Modifier.fillMaxSize().padding(top = if (artBehindHeader) 0.dp else 12.dp).onPreviewKeyEvent { event ->
+    // A detail page (an open show, film, album or podcast) names its own item in its own hero; repeating that name in
+    // the library band above it matched the same title twice on screen and cost the page 62dp of a 540dp window.
+    // A film's detail is opened inside the video grid, so its state is hoisted here to be visible to the band.
+    var openMovie by remember(positionKey) { mutableStateOf<VideoItem?>(null) }
+    val detailOpen = video.selectedShow != null || openMovie != null || music.selectedGroup != null || podcasts.selectedShow != null
+    Column(Modifier.fillMaxSize().padding(top = 12.dp).onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown || event.nativeKeyEvent.repeatCount != 0) return@onPreviewKeyEvent false
         val direction = tvLibraryDirection(event.nativeKeyEvent.keyCode) ?: return@onPreviewKeyEvent false
         val current = orderedLibraries.indexOfFirst { it.id == library.selected?.id }
@@ -195,21 +203,48 @@ internal fun TvLibraryScreen(
         actions.navigation.selectLibrary(orderedLibraries[next])
         true
     }) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 44.dp)
-                .then(if (artBehindHeader) Modifier.layout { measurable, constraints -> measurable.measure(constraints).let { placeable -> layout(placeable.width, 0) { placeable.place(0, 12.dp.roundToPx()) } } }.zIndex(1f) else Modifier),
+        // Browse mode and search belong to the corner, and the corner belongs to the frame: the screen hands its
+        // controls over instead of ending this row 44dp from the edge, where the clock's row began at 51dp and the
+        // magnifier's handle drew over its "5".
+        val cornerControls = buildList {
+            if (contextualModes.isNotEmpty() && !searchOpen && !tvModesFitAsTabs(contextualModes)) {
+                add(TvCornerControl("browse-mode") { TvBrowseModePicker(contextualModes, ::selectMode, compact = true) })
+            }
+            if (searchOpen) {
+                add(TvCornerControl("close-search") {
+                    TvIconButton(Icons.Default.Close, "Close search", {
+                        searchOpen = false
+                        restoreSearchButtonFocus = true
+                        searchDraft = ""
+                        actions.navigation.search("")
+                    })
+                })
+            } else {
+                add(TvCornerControl("search") {
+                    TvIconButton(
+                        Icons.Default.Search,
+                        tvSearchButtonLabel(query),
+                        { searchOpen = true },
+                        Modifier.focusRequester(searchButtonFocus),
+                        active = query.isNotBlank(),
+                    )
+                })
+            }
+        }
+        // A host that composes this screen without the frame's cluster (the screen-level tests) still gets its chrome;
+        // the app always supplies the cluster, so this path only exists to keep one screen composable on its own.
+        val cluster = LocalTvTopRightCluster.current
+        if (!detailOpen) Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = if (cluster == null) 44.dp else tvTopRightInset()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (artBehindHeader) Spacer(Modifier.weight(1f)) else TvLibraryHeader(
+            TvLibraryHeader(
                 libraryName = library.selected?.name ?: "Libraries",
                 browseContext = tvBrowseContext(library, music, video, podcasts),
                 focusedDetail = focusedDetail,
                 modifier = Modifier.weight(1f).padding(start = 28.dp),
             )
-            if (contextualModes.isNotEmpty() && !searchOpen) {
-                if (tvModesFitAsTabs(contextualModes)) TvBrowseModeTabs(contextualModes, ::selectMode)
-                else TvBrowseModePicker(contextualModes, ::selectMode, compact = true)
-            }
+            if (contextualModes.isNotEmpty() && !searchOpen && tvModesFitAsTabs(contextualModes)) TvBrowseModeTabs(contextualModes, ::selectMode)
             if (searchOpen) {
                 OutlinedTextField(
                     value = searchDraft,
@@ -221,22 +256,10 @@ internal fun TvLibraryScreen(
                     keyboardActions = KeyboardActions(onSearch = { submitSearch() }),
                     trailingIcon = { TvIconButton(Icons.Default.Search, "Run search", { submitSearch() }) },
                 )
-                TvIconButton(Icons.Default.Close, "Close search", {
-                    searchOpen = false
-                    restoreSearchButtonFocus = true
-                    searchDraft = ""
-                    actions.navigation.search("")
-                })
-            } else {
-                TvIconButton(
-                    Icons.Default.Search,
-                    tvSearchButtonLabel(query),
-                    { searchOpen = true },
-                    Modifier.focusRequester(searchButtonFocus),
-                    active = query.isNotBlank(),
-                )
             }
+            if (cluster == null) Row(horizontalArrangement = Arrangement.spacedBy(TvChromeGap), verticalAlignment = Alignment.CenterVertically) { cornerControls.forEach { it.content() } }
         }
+        if (cluster != null) TvTopRightControls(*cornerControls.toTypedArray())
         if (alphabetBuckets.isNotEmpty()) TvAlphabetGrid(alphabetBuckets, visibleBucket) { bucket ->
             val nextBucket = toggledTvBucket(selectedBucket, bucket)
             if (library.selected?.kind == "music") actions.audio.selectBucket(nextBucket) else actions.publications.selectBucket(nextBucket)
@@ -251,7 +274,7 @@ internal fun TvLibraryScreen(
             activeError != null -> TvLibraryError(activeError, actions.navigation.retry)
             activeItemsEmpty -> TvEmptyLibrary(if (query.isBlank()) "Nothing is available in this view yet." else "No results for this search.")
             library.selected.isPublicationLibraryForTv() -> TvPublicationGrid(library, authorizationHeader, artwork.book, artwork.series, artwork.author, actions.publications.openSeries, actions.publications.openAuthor, actions.publications.read, actions.publications.loadMore, focusedDetail::show, positionKey, gridPositions)
-            library.selected.kind in setOf("movies", "tv", "anime") -> TvVideoGrid(video, authorizationHeader, artwork.video, actions.video.openShow, actions.video.play, actions.video.setWatched, actions.video.loadMore, focusedDetail::show, positionKey, gridPositions, actions.video.selectSeason, actions.video.loadDetails)
+            library.selected.kind in setOf("movies", "tv", "anime") -> TvVideoGrid(video, authorizationHeader, artwork.video, actions.video.openShow, actions.video.play, actions.video.setWatched, actions.video.loadMore, focusedDetail::show, positionKey, gridPositions, actions.video.selectSeason, actions.video.loadDetails, actions.video.versions, openMovie = openMovie, onOpenMovie = { openMovie = it })
             library.selected.kind in setOf("music", "audiobooks") -> TvAudioGrid(music, visibleMusicTracks, authorizationHeader, artwork.audioGroup, artwork.track, actions.audio.openGroup, actions.audio.play, actions.audio.playNext, actions.audio.addToQueue, actions.audio.toggleFavorite, actions.audio.loadMore, focusedDetail::show, positionKey, gridPositions)
             library.selected.kind == "podcasts" -> TvPodcastGrid(podcasts, authorizationHeader, artwork.podcast, artwork.episode, actions.podcasts.openShow, actions.podcasts.play, actions.podcasts.setPlayed, actions.podcasts.loadMore, focusedDetail::show, positionKey, gridPositions)
             else -> TvEmptyLibrary("This library type is not ready for TV browsing yet.")
@@ -269,7 +292,7 @@ private fun TvLibraryHeader(libraryName: String, browseContext: String, focusedD
     val supporting = detail?.metadata?.takeIf { it.isNotBlank() } ?: browseContext
     Row(modifier.height(62.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(headline, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(headline, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (supporting.isNotBlank()) Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

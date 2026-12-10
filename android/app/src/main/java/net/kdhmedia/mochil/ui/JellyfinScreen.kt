@@ -99,7 +99,11 @@ internal fun JellyfinScreen(onBack: () -> Unit, model: JellyfinViewModel = viewM
     if (adding) {
         val pairing = signIn as? JellyfinSignIn.Pairing
         if (pairing != null) {
-            JellyfinPairingDialog(code = pairing.code, onCancel = { model.cancelQuickConnect() })
+            JellyfinPairingDialog(
+                code = pairing.code,
+                reconnecting = pairing.reconnecting,
+                onCancel = { model.cancelQuickConnect() },
+            )
         } else {
             JellyfinConnectionDialog(
                 signIn = signIn,
@@ -237,9 +241,13 @@ private fun JellyfinConnectionDialog(
 /**
  * The code, big enough to read across a room, and nothing else: the one thing to do here is approve it in another
  * Jellyfin session, or close this and stop asking.
+ *
+ * A poll that could not reach the server must not read as a failure here: the code is still good for minutes, and the
+ * phone being awake on the other screen is exactly what this wait is for. The line under the code says it is still
+ * trying instead, so nobody retypes a code that was never rejected.
  */
 @Composable
-private fun JellyfinPairingDialog(code: String, onCancel: () -> Unit) {
+private fun JellyfinPairingDialog(code: String, reconnecting: Boolean, onCancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text("Quick Connect") },
@@ -257,7 +265,12 @@ private fun JellyfinPairingDialog(code: String, onCancel: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "Waiting for approval…",
+                    if (reconnecting) {
+                        "Waiting for approval. This phone cannot reach the server right now — still trying, " +
+                            "and this code stays good."
+                    } else {
+                        "Waiting for approval…"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

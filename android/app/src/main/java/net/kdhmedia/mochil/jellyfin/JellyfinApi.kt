@@ -86,42 +86,60 @@ internal fun jellyfinResumeUrl(base: String, userId: String, viewId: String): St
 internal fun jellyfinDetailsUrl(base: String, userId: String, itemId: String): String =
     "${jellyfinBase(base)}/Users/${jellyfinQueryValue(userId)}/Items/${jellyfinQueryValue(itemId)}"
 
-/** A card-sized image: the server scales once, and the phone never downloads a poster at full resolution. */
-internal fun jellyfinImageUrl(base: String, itemId: String, tag: String, maxHeight: Int): String =
-    "${jellyfinBase(base)}/Items/${jellyfinQueryValue(itemId)}/Images/Primary?" + listOf(
-        "tag=${jellyfinQueryValue(tag)}",
+/**
+ * A card-sized image: the server scales once, and the phone never downloads a poster at full resolution.
+ *
+ * `tag` is a cache-buster the server hands out with a listing, never the identity of the image: `/Items/{id}/Images/
+ * Primary` answers for any item that has a primary image, tagged or not. A listing that omits `ImageTags` (a catalog
+ * row assembled from metadata the server only knows by id) therefore still has a poster; asking for one only when a
+ * tag was present is what left those cards empty.
+ */
+internal fun jellyfinImageUrl(base: String, itemId: String, tag: String?, maxHeight: Int): String =
+    "${jellyfinBase(base)}/Items/${jellyfinQueryValue(itemId)}/Images/Primary?" + listOfNotNull(
+        tag?.takeIf { it.isNotBlank() }?.let { "tag=${jellyfinQueryValue(it)}" },
         "maxHeight=$maxHeight",
         "quality=90",
     ).joinToString("&")
 
-/** The original file, streamed as-is: no transcoding on a LAN, which is what a phone wants from a home server. */
-internal fun jellyfinStreamUrl(base: String, itemId: String): String =
-    "${jellyfinBase(base)}/Videos/${jellyfinQueryValue(itemId)}/stream?static=true&mediaSourceId=${jellyfinQueryValue(itemId)}"
+/**
+ * The two-to-one picture behind a detail page, with the same rule as the poster: [tag] busts a cache the server
+ * handed out with a listing, it does not decide whether the image exists. A title whose `BackdropImageTags` the
+ * listing left out still has its backdrop, so the path is built from the id.
+ */
+internal fun jellyfinBackdropUrl(base: String, itemId: String, tag: String?, maxWidth: Int): String =
+    "${jellyfinBase(base)}/Items/${jellyfinQueryValue(itemId)}/Images/Backdrop/0?" + listOfNotNull(
+        tag?.takeIf { it.isNotBlank() }?.let { "tag=${jellyfinQueryValue(it)}" },
+        "maxWidth=$maxWidth",
+    ).joinToString("&")
 
 /**
- * A transcoded stream, for a file this phone cannot play as it is.
+ * The original file of one media source, streamed as-is: no transcoding on a LAN, which is what a phone wants from a
+ * home server.
  *
- * The player retries once with this after a direct-play failure. The query names the codecs the phone is certain to
- * decode and nothing about the token: Jellyfin reads the access token from the request header
- * (`docs/ANDROID_STANDALONE_SOURCES.md`).
+ * `static=true` asks for the file itself; [mediaSourceId] and [playSessionId] name the version and the play the server
+ * already agreed to, both taken from its `PlaybackInfo` reply. An empty either leaves the server to pick, which is what
+ * a title the app has not played yet is.
  */
-internal fun jellyfinHlsUrl(
+internal fun jellyfinStreamUrl(
     base: String,
     itemId: String,
-    deviceId: String,
-    maxBitrate: Int? = null,
-): String = "${jellyfinBase(base)}/Videos/${jellyfinQueryValue(itemId)}/master.m3u8?" + listOfNotNull(
-    "MediaSourceId=${jellyfinQueryValue(itemId)}",
-    "DeviceId=${jellyfinQueryValue(deviceId)}",
-    "VideoCodec=h264",
-    "AudioCodec=aac",
-    "TranscodingContainer=ts",
-    "SegmentContainer=ts",
-    "TranscodingProtocol=hls",
-    "Context=Streaming",
-    "EnableAutoStreamCopy=false",
-    maxBitrate?.takeIf { it > 0 }?.let { "MaxStreamingBitrate=$it" },
+    mediaSourceId: String = "",
+    playSessionId: String = "",
+): String = "${jellyfinBase(base)}/Videos/${jellyfinQueryValue(itemId)}/stream?" + listOfNotNull(
+    "static=true",
+    mediaSourceId.takeIf { it.isNotBlank() }?.let { "mediaSourceId=${jellyfinQueryValue(it)}" },
+    playSessionId.takeIf { it.isNotBlank() }?.let { "PlaySessionId=${jellyfinQueryValue(it)}" },
 ).joinToString("&")
+
+/**
+ * The question that must be asked before a title can play: which versions exist, under which play session, and with
+ * which request headers each one may be fetched.
+ *
+ * The access token stays in the request header, never in this URL (`docs/ANDROID_STANDALONE_SOURCES.md`).
+ */
+internal fun jellyfinPlaybackInfoUrl(base: String, itemId: String, mediaSourceId: String = ""): String =
+    "${jellyfinBase(base)}/Items/${jellyfinQueryValue(itemId)}/PlaybackInfo" +
+        (mediaSourceId.takeIf { it.isNotBlank() }?.let { "?MediaSourceId=${jellyfinQueryValue(it)}" } ?: "")
 
 /** One subtitle track as WebVTT, converted by the server: the player only reads text it can render. */
 internal fun jellyfinSubtitleUrl(

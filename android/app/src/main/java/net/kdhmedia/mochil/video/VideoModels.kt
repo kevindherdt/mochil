@@ -1,5 +1,7 @@
 package net.kdhmedia.mochil.video
 
+import net.kdhmedia.mochil.video.source.VideoPlaybackVersion
+
 /**
  * One subtitle track.
  *
@@ -92,9 +94,79 @@ data class VideoState(
     val itemPagingError: String? = null,
     val error: String? = null,
     val details: Map<String, VideoTitleDetails> = emptyMap(),
+    val versionChoice: VideoVersionChoice? = null,
+    val versionsAvailable: Boolean = false,
 ) {
     private val showingShows: Boolean get() = selectedShow == null && libraryKind in setOf("tv", "anime")
     val loadingMore: Boolean get() = if (showingShows) showLoadingMore else itemLoadingMore
     val nextOffset: Int? get() = if (showingShows) showNextOffset else itemNextOffset
     val pagingError: String? get() = if (showingShows) showPagingError else itemPagingError
 }
+
+/** One catalog inside a server's rail entry; opening it browses that catalogue under its own library id. */
+data class VideoCatalog(
+    val libraryId: String,
+    val name: String,
+    val kind: String,
+    val count: Int = 0,
+)
+
+/** A named group of catalogs on a server's browse screen, drawn in the order the list arrives in. */
+data class VideoSection(val title: String, val catalogs: List<VideoCatalog>)
+
+/** What Home asks the catalogue for: which video libraries to fill, in rail order. */
+data class VideoShelfRequest(val libraryId: String, val title: String)
+
+/**
+ * The open version chooser: the title it was opened for, the rows the server listed, and which of them is preselected.
+ *
+ * It lives in [VideoState] rather than beside it because the details page and the player's overlay open the same list,
+ * and both read it back out of the same state. [selected] is the remembered id while the server still lists it; empty
+ * means the server's own first row, which is its ranking.
+ */
+data class VideoVersionChoice(
+    val item: VideoItem,
+    val versions: List<VideoPlaybackVersion> = emptyList(),
+    val loading: Boolean = false,
+    val error: String = "",
+    val selected: String = "",
+) {
+    /** The rows a person may pick: everything the server sent that is an actual copy, in the server's order. */
+    val choices: List<VideoPlaybackVersion> get() = versions.filter { it.playable }
+}
+
+/** One library's newest titles, drawn as a row under Continue watching on the TV home. */
+data class VideoShelf(val libraryId: String, val title: String, val items: List<VideoItem>)
+
+/**
+ * One row on a server's browse screen: the catalog it came from and the posters its first page held.
+ *
+ * A film catalog fills [items] and a series catalog fills [shows]; one row is never both. This is not a [VideoShelf]
+ * because that one is Home's newest-titles row and can only carry films, while a browse row has to draw whichever
+ * kind its catalog holds.
+ */
+data class VideoBrowseShelf(
+    val catalog: VideoCatalog,
+    val items: List<VideoItem> = emptyList(),
+    val shows: List<VideoShow> = emptyList(),
+)
+
+/**
+ * How many titles a home row shows. Sixteen fills the widest TV row this app draws twice over, so the row scrolls
+ * sideways like a streaming service instead of ending two-thirds across the screen.
+ */
+internal const val TV_SHELF_LIMIT = 16
+
+/**
+ * A title's subtitle tracks, one line each: `index`, language, title, whether it is the default, and its URL, split by
+ * tabs.
+ *
+ * One line per track because the player splits on newlines, and tabs because a title carries spaces while the URL
+ * carries both.
+ */
+internal fun VideoItem.encodedVideoSubtitles(): String = subtitles.joinToString("\n") {
+    "${it.index}\t${it.language.videoSubtitleField()}\t${it.title.videoSubtitleField()}\t${it.default}\t" +
+        it.url.videoSubtitleField()
+}
+
+private fun String.videoSubtitleField(): String = replace(Regex("[\\t\\r\\n]"), " ")

@@ -6,6 +6,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import net.kdhmedia.mochil.catalogue.LibraryKind
+import net.kdhmedia.mochil.jellyfin.jellyfinConnectionIdOf
+import net.kdhmedia.mochil.jellyfin.jellyfinIsConnectionLibrary
 import net.kdhmedia.mochil.ui.theme.MochilChrome
 import net.kdhmedia.mochil.ui.theme.MochilRadius
 import net.kdhmedia.mochil.ui.theme.MochilSpace
@@ -33,6 +35,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Headphones
@@ -78,26 +81,31 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import net.kdhmedia.mochil.catalogue.LibraryCategory
 import net.kdhmedia.mochil.catalogue.LibraryShellProjection
 import net.kdhmedia.mochil.catalogue.LibrarySummary
 import net.kdhmedia.mochil.catalogue.LibraryViewModel
 import net.kdhmedia.mochil.catalogue.shellProjection
+import net.kdhmedia.mochil.video.VideoShelfRequest
 
 /**
  * Width the rail always occupies; it opens over the content, never pushing it, while it has focus. The resting width
  * follows the TV sheets: a slim icon column at ten feet, wide enough for a 20dp glyph with air around it.
  */
 internal val TvNavRailWidth = 48.dp
-private val TvNavRailOpenWidth = 224.dp
+// 200dp caps the open rail at a fifth of a 960dp screen; 224dp was as wide as a poster column and pushed the grid right.
+private val TvNavRailOpenWidth = 200.dp
 
 internal const val TV_RAIL_HOME = "home"
 internal const val TV_RAIL_SETTINGS = "settings"
+internal const val TV_RAIL_NOWPLAYING = "now-playing"
 internal fun tvRailLibraryKey(id: String) = "library:$id"
 
 /** The rail entry that matches the screen being shown, so Left always lands on "where I am". */
 internal fun tvRailSelectedKey(route: String, selectedLibraryId: String?): String? = when (route) {
     "Home" -> TV_RAIL_HOME
     "Settings" -> TV_RAIL_SETTINGS
+    "NowPlaying" -> TV_RAIL_NOWPLAYING
     "Library" -> selectedLibraryId?.let(::tvRailLibraryKey)
     else -> null
 }
@@ -126,13 +134,45 @@ internal fun TvNavRailHost(
     onHome: () -> Unit,
     onLibrary: (LibrarySummary) -> Unit,
     onSettings: () -> Unit,
+    onNowPlaying: () -> Unit,
+    playing: Boolean,
     onBack: () -> Unit,
     entry: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
     val flow = remember(libraryViewModel) { libraryViewModel.state.map { it.shellProjection() }.distinctUntilChanged() }
     val shell by flow.collectAsStateWithLifecycle(initialValue = LibraryShellProjection())
-    TvNavRail(shell.libraries.inTvOrder(), tvRailSelectedKey(route, shell.selected?.id), onHome, onLibrary, onSettings, onBack, entry, modifier)
+    TvNavRail(shell.libraries.inTvOrder(), tvRailSelectedKey(route, shell.selected?.id), onHome, onLibrary, onSettings, onBack, entry, modifier,
+        onNowPlaying = onNowPlaying, playing = playing)
+}
+
+/**
+ * The rows Home draws above its resume rails, taken from the same projection the rail draws.
+ *
+ * Home must not observe the catalogue itself: the rail owns the library list, so a library that is hidden,
+ * reordered or disabled moves its Home row with it, and Home keeps no second opinion about what exists.
+ */
+@Composable
+internal fun rememberTvVideoRows(libraryViewModel: LibraryViewModel): List<VideoShelfRequest> {
+    val flow = remember(libraryViewModel) { libraryViewModel.state.map { it.shellProjection() }.distinctUntilChanged() }
+    val shell by flow.collectAsStateWithLifecycle(initialValue = LibraryShellProjection())
+    val registry = rememberJellyfinRegistry()
+    val ordered = shell.libraries.inTvOrder()
+    return remember(ordered, registry) {
+        ordered
+            .filter { LibraryKind.fromWire(it.kind).category == LibraryCategory.Video }
+            .flatMap { library ->
+                // A video server's rail entry is not a catalog: its Home rows are the catalogs inside it, so a server
+                // signed in with three libraries still fills three rows. Anything else is its own row.
+                if (jellyfinIsConnectionLibrary(library.id)) {
+                    registry.sections(jellyfinConnectionIdOf(library.id)).flatMap { section ->
+                        section.catalogs.map { VideoShelfRequest(it.libraryId, it.name) }
+                    }
+                } else {
+                    listOf(VideoShelfRequest(library.id, library.name))
+                }
+            }
+    }
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -146,10 +186,13 @@ internal fun TvNavRail(
     onBack: () -> Unit,
     entry: FocusRequester,
     modifier: Modifier = Modifier,
+    onNowPlaying: () -> Unit = {},
+    playing: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val current = remember { FocusRequester() }
     val currentIsListed = selectedKey == TV_RAIL_HOME || selectedKey == TV_RAIL_SETTINGS ||
+        (playing && selectedKey == TV_RAIL_NOWPLAYING) ||
         libraries.any { tvRailLibraryKey(it.id) == selectedKey }
     val selectedLibraryIndex = libraries.indexOfFirst { tvRailLibraryKey(it.id) == selectedKey }
     val libraryListState = rememberLazyListState(initialFirstVisibleItemIndex = selectedLibraryIndex.coerceAtLeast(0))
@@ -198,6 +241,11 @@ internal fun TvNavRail(
             }
             TvNavRailItem("Settings", Icons.Default.Settings, expanded, selectedKey == TV_RAIL_SETTINGS,
                 if (selectedKey == TV_RAIL_SETTINGS) Modifier.focusRequester(current) else Modifier, item(TV_RAIL_SETTINGS, onSettings))
+            // The one destination that appears and disappears, so it sits below the list rather than among the entries
+            // that never move. It is the remote's road to the transport: the dock in the corner is only ever reached by
+            // luck, and this row is where a remote looking for "where is my audio" already goes.
+            if (playing) TvNavRailItem("Now playing", Icons.AutoMirrored.Filled.QueueMusic, expanded, selectedKey == TV_RAIL_NOWPLAYING,
+                if (selectedKey == TV_RAIL_NOWPLAYING) Modifier.focusRequester(current) else Modifier, item(TV_RAIL_NOWPLAYING, onNowPlaying))
         }
     }
 }
@@ -261,7 +309,9 @@ private fun TvNavRailItem(label: String, icon: ImageVector, expanded: Boolean, s
             Text(
                 label,
                 color = tint,
-                style = MaterialTheme.typography.bodyMedium,
+                // 14dp: the sheet's rail label, and the smallest step that still reads as a word across a room at
+                // 200dp of open rail rather than a glyph with a caption.
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

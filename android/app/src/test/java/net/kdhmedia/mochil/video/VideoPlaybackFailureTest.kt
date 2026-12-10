@@ -37,6 +37,16 @@ class VideoPlaybackFailureTest {
         assertEquals(6_000L, videoReconnectDelayMillis(3))
     }
 
+    @Test fun aRefused4xxIsAServerFailureThatIsNotRetried() {
+        val failure = classifyVideoPlaybackFailure(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS)
+
+        assertEquals(VideoPlaybackFailure.Server, failure)
+        assertTrue(!isTransientVideoHttpStatus(403))
+        assertTrue(!isTransientVideoHttpStatus(404))
+        assertTrue(!shouldRetryVideoPlayback(failure, 404, 0))
+        assertTrue(shouldRetryVideoPlayback(failure, 503, 0))
+    }
+
     @Test fun manualRetryIsOfferedOnlyWhenRepreparingCanHelp() {
         assertTrue(offersManualVideoRetry(VideoPlaybackFailure.Network))
         assertTrue(offersManualVideoRetry(VideoPlaybackFailure.Server))

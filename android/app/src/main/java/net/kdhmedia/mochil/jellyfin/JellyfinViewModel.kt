@@ -20,7 +20,7 @@ internal sealed interface JellyfinSignIn {
     data class Failed(val message: String) : JellyfinSignIn
 
     /** Quick Connect is waiting for the code to be approved elsewhere. The code is already grouped for reading. */
-    data class Pairing(val code: String) : JellyfinSignIn
+    data class Pairing(val code: String, val reconnecting: Boolean = false) : JellyfinSignIn
 
     /** A server was added. The screen closes the form on this, then calls [JellyfinViewModel.consumeSignInResult]. */
     data class Done(val connectionId: String) : JellyfinSignIn
@@ -93,7 +93,11 @@ internal class JellyfinViewModel @JvmOverloads constructor(
                 clientVersion = jellyfinClientVersion(),
             ).start(serverUrl.trim()).collect { state ->
                 when (state) {
-                    is QuickConnectState.Waiting -> _signIn.value = JellyfinSignIn.Pairing(formatQuickConnectCode(state.code))
+                    is QuickConnectState.Waiting ->
+                        _signIn.value = JellyfinSignIn.Pairing(
+                            formatQuickConnectCode(state.code),
+                            reconnecting = state.reconnecting,
+                        )
                     is QuickConnectState.Authorized -> {
                         val saved = runCatching {
                             withContext(Dispatchers.IO) {

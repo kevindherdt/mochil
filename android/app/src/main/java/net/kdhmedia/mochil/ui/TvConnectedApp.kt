@@ -113,6 +113,8 @@ internal fun TvConnectedApp(
     }
     val libraryGridPositions = remember { TvGridPositionStore() }
     val railFocus = remember { FocusRequester() }
+    // One corner cluster for every route: a screen contributes a control, this frame decides where it goes.
+    val topRightCluster = remember { TvTopRightClusterState() }
     val selectLibrary: (LibrarySummary) -> Unit = { selected ->
         libraryViewModel.select(selected)
         when (LibraryKind.fromWire(selected.kind)) {
@@ -131,11 +133,12 @@ internal fun TvConnectedApp(
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-    val backdrop = remember { androidx.compose.runtime.mutableStateOf("") }
+    val backdrop = remember { androidx.compose.runtime.mutableStateOf(TvBackdropArt()) }
     val appContext = androidx.compose.ui.platform.LocalContext.current
     val libraryOrder = remember { TvLibraryOrder(appContext) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalTvBackdrop provides backdrop, LocalTvLibraryOrder provides libraryOrder) {
-    Box(Modifier.fillMaxSize()) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalTvBackdrop provides backdrop, LocalTvLibraryOrder provides libraryOrder, LocalTvTopRightCluster provides topRightCluster) {
+    val mediaTransport = remember(playbackViewModel) { playbackTransport(playbackViewModel) }
+    Box(Modifier.fillMaxSize().tvMediaKeys(mediaTransport)) {
     TvBackdropLayer(backdrop, libraryViewModel.authorizationHeader())
     RecordTvFirstFrame(route.name.lowercase())
     val showRail = route != TvRoute.NowPlaying
@@ -173,15 +176,13 @@ internal fun TvConnectedApp(
             dashboardViewModel = dashboardViewModel,
             focusRail = leaveToRail,
             onPlayVideo = playVideo,
+            shelfRequests = rememberTvVideoRows(libraryViewModel),
         )
     } }
     // Above the content, below the rail: Box children paint in declaration order, so this has to come after the frame —
     // composed before it, every route's content drew over the clock and it was only visible where the corner happened to be
-    // empty (Home).
-    if (showRail) BoxWithConstraints(Modifier.fillMaxSize()) {
-        val corner = tvOverscan(maxWidth.value, maxHeight.value)
-        TvStatusCluster(Modifier.align(Alignment.TopEnd).padding(end = corner + MochilSpace.s24, top = corner + MochilSpace.s12))
-    }
+    // empty (Home). The clock and whatever the current screen contributes share one row owned here.
+    if (showRail) TvTopRightCluster(topRightCluster, Modifier.align(Alignment.TopEnd))
     if (showRail) TvNavRailHost(
         libraryViewModel = libraryViewModel,
         route = route.name,
@@ -191,6 +192,13 @@ internal fun TvConnectedApp(
             route = TvRoute.Library
         },
         onSettings = { route = TvRoute.Settings },
+        onNowPlaying = {
+            nowPlayingReturnRoute = route
+            route = TvRoute.NowPlaying
+        },
+        // The dock is the one place that already watches playback, and it reports itself: the coordinator owns the
+        // destination, not the queue.
+        playing = playbackDockVisible,
         onBack = { if (route == TvRoute.Home) activity?.finish() else route = TvRoute.Home },
         entry = railFocus,
         modifier = Modifier.align(Alignment.CenterStart).padding(start = TvScreenInset),

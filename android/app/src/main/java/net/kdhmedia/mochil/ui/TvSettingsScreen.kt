@@ -48,11 +48,13 @@ import net.kdhmedia.mochil.ui.theme.AppThemeSelection
 import net.kdhmedia.mochil.ui.theme.TvSettingsTypography
 import net.kdhmedia.mochil.diagnostics.CrashReportState
 import net.kdhmedia.mochil.diagnostics.PerformanceDiagnosticsState
+import net.kdhmedia.mochil.jellyfin.JellyfinConnection
+import net.kdhmedia.mochil.jellyfin.JellyfinSignIn
 import net.kdhmedia.mochil.catalogue.ClientDeviceClass
 import net.kdhmedia.mochil.catalogue.LibrarySummary
 
 @Composable
-fun TvSettingsScreen(
+internal fun TvSettingsScreen(
     serverUrl: String,
     update: AppUpdateState,
     themeSelection: AppThemeSelection,
@@ -72,6 +74,12 @@ fun TvSettingsScreen(
     visibleLibraryIds: Set<String>,
     deviceClass: ClientDeviceClass,
     onLibraryVisibility: (LibrarySummary, Boolean) -> Unit,
+    jellyfinConnections: List<JellyfinConnection> = emptyList(),
+    jellyfinSignIn: JellyfinSignIn = JellyfinSignIn.Idle,
+    onJellyfinQuickConnect: (String) -> Unit = {},
+    onJellyfinCancelPairing: () -> Unit = {},
+    onJellyfinRemove: (String) -> Unit = {},
+    onJellyfinDismissResult: () -> Unit = {},
 ) {
     var confirmDisconnect by remember { mutableStateOf(false) }
     var category by remember { mutableStateOf(TvSettingsCategory.Appearance) }
@@ -87,7 +95,7 @@ fun TvSettingsScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.padding(start = 10.dp)) {
-                    Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
                 }
             }
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -123,6 +131,16 @@ fun TvSettingsScreen(
                     if (category == TvSettingsCategory.Libraries) TvSettingsGroup("Libraries") {
                         val order = LocalTvLibraryOrder.current
                         LibraryVisibilitySettings(libraries.inTvOrder(), visibleLibraryIds, deviceClass, onLibraryVisibility, television = true, onMove = order?.let { it::move }?.let { move -> { library, delta -> move(library.id, delta, libraries) } })
+                    }
+                    if (category == TvSettingsCategory.Sources) TvSettingsGroup("Sources") {
+                        TvSourcesGroup(
+                            connections = jellyfinConnections,
+                            signIn = jellyfinSignIn,
+                            onQuickConnect = onJellyfinQuickConnect,
+                            onCancelPairing = onJellyfinCancelPairing,
+                            onRemove = onJellyfinRemove,
+                            onDismissResult = onJellyfinDismissResult,
+                        )
                     }
                     if (category == TvSettingsCategory.Playback) TvSettingsGroup("Playback") {
                         PlaybackQualitySettings(television = true)

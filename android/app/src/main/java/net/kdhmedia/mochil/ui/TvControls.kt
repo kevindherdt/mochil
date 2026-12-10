@@ -1,12 +1,14 @@
 package net.kdhmedia.mochil.ui
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -33,6 +35,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
@@ -167,14 +170,21 @@ internal fun TvIconButton(
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
+    val description = contentDescription
     IconButton(
         onClick = onClick,
         modifier = modifier.size(52.dp)
-            .semantics { selectedState?.let { selected = it } }
+            // The name belongs to the node that acts, not to the glyph inside it: with the description on the Icon the
+            // accessibility tree offered an unnamed button next to a named picture, so a remote that reads the screen
+            // had nothing to read out and no node to focus.
+            .semantics(mergeDescendants = true) {
+                this.contentDescription = description
+                selectedState?.let { selected = it }
+            }
             .onFocusChanged { focused = it.isFocused }
             .tvFocusVisual(focused, shape, focusedScale = 1.06f),
     ) {
-        Icon(icon, contentDescription, Modifier.size(30.dp), tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        Icon(icon, contentDescription = null, Modifier.size(30.dp), tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -185,7 +195,10 @@ internal fun TvTextButton(label: String, onClick: () -> Unit, modifier: Modifier
     val shape = RoundedCornerShape(12.dp)
     TextButton(
         onClick = onClick,
-        modifier = modifier.size(width = 64.dp, height = 52.dp).semantics { selected = active }
+        // The label sizes the button: a fixed 64dp box clipped anything longer than a speed factor, and a control a
+        // person cannot read is the same as one they cannot find.
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        modifier = modifier.height(52.dp).widthIn(min = 64.dp).semantics { selected = active }
             .onFocusChanged { focused = it.isFocused }
             .tvFocusVisual(focused, shape, focusedScale = 1.06f),
     ) {
