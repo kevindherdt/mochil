@@ -1,7 +1,7 @@
 ---
 title: Mochil codex index
 created: 2026-12-02
-updated: 2026-12-09
+updated: 2026-12-10
 type: index
 tags: [project]
 sources: []
@@ -12,7 +12,7 @@ sources: []
 Read this before exploring an unfamiliar area, then the 2–3 pages it names.
 Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 
-**Total pages:** 24 · **Last updated:** 2026-12-09
+**Total pages:** 25 · **Last updated:** 2026-12-10
 
 ## Architecture
 
@@ -48,3 +48,4 @@ Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 - [[a-pr-against-the-published-repo-is-reverted]] — `publish-public.sh` replaces the tree with `rsync --delete`; make dependency bumps in the source tree, or the next export reverts them.
 - [[ua-stylesheet-sets-a-checkbox-margin]] — Chrome's UA rule puts a checkbox 4px inside the column; the offset is in no stylesheet.
 - [[unverified-export-rules]] — an export rule that has never been seen to fail is indistinguishable from one that never runs; inject the leak and watch it refuse.
+- [[tv-media-keys-do-nothing-while-the-app-is-in-front]] — the platform gives transport keys to the Activity in front, not the session; answer them at the root and consume the release too.

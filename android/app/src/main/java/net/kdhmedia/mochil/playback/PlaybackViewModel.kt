@@ -168,6 +168,11 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         controller?.let { if (it.isPlaying) it.pause() else it.play() }
     }
 
+    /** A remote's dedicated Play key: start or resume, and do nothing at all when already playing. */
+    fun play() {
+        controller?.let { if (!it.isPlaying) it.play() }
+    }
+
     fun pause() = controller?.pause()
 
     fun closePlayback() {

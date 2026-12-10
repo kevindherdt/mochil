@@ -135,7 +135,8 @@ internal fun TvConnectedApp(
     val appContext = androidx.compose.ui.platform.LocalContext.current
     val libraryOrder = remember { TvLibraryOrder(appContext) }
     androidx.compose.runtime.CompositionLocalProvider(LocalTvBackdrop provides backdrop, LocalTvLibraryOrder provides libraryOrder) {
-    Box(Modifier.fillMaxSize()) {
+    val mediaTransport = remember(playbackViewModel) { playbackTransport(playbackViewModel) }
+    Box(Modifier.fillMaxSize().tvMediaKeys(mediaTransport)) {
     TvBackdropLayer(backdrop, libraryViewModel.authorizationHeader())
     RecordTvFirstFrame(route.name.lowercase())
     val showRail = route != TvRoute.NowPlaying
@@ -192,6 +193,13 @@ internal fun TvConnectedApp(
             route = TvRoute.Library
         },
         onSettings = { route = TvRoute.Settings },
+        onNowPlaying = {
+            nowPlayingReturnRoute = route
+            route = TvRoute.NowPlaying
+        },
+        // The dock is the one place that already watches playback, and it reports itself: the coordinator owns the
+        // destination, not the queue.
+        playing = playbackDockVisible,
         onBack = { if (route == TvRoute.Home) activity?.finish() else route = TvRoute.Home },
         entry = railFocus,
         modifier = Modifier.align(Alignment.CenterStart).padding(start = TvScreenInset),
