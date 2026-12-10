@@ -21,6 +21,11 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,6 +39,20 @@ import net.kdhmedia.mochil.video.VideoTitleDetails
 /** Portrait sizes the cast row draws at, shared with the page that has to fit this row into its band. */
 internal val TvCastPortraitFull = 68.dp
 internal val TvCastPortraitCompact = 42.dp
+
+/** The widest a cast column grows: past this a name or character line is cut with an ellipsis rather than spreading the row. */
+internal val TvCastColumnMax = 168.dp
+
+/**
+ * The width one cast column needs, taken from the text it draws and not from a constant: a name is a single line, so
+ * the column has to be as wide as the longest name (and, when drawn, the longest character line) at the type scale the
+ * screen is actually using, or every name is cut to its first few letters. [base] is the floor, [TvCastColumnMax] the cap.
+ */
+internal fun tvCastColumnWidth(
+    longestName: Dp,
+    longestCharacter: Dp,
+    base: Dp,
+): Dp = (maxOf(longestName, longestCharacter) + 4.dp).coerceIn(base, TvCastColumnMax)
 
 /**
  * Informational cast cards: focusable on TV, but not buttons without an actor destination.
@@ -53,7 +72,20 @@ internal fun VideoCastRow(
     val cast = details?.cast.orEmpty()
     if (cast.isEmpty()) return
     val portrait = if (compact) TvCastPortraitCompact else TvCastPortraitFull
-    val columnWidth = if (compact) 72.dp else 100.dp
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val nameStyle = MaterialTheme.typography.labelMedium
+    val characterStyle = MaterialTheme.typography.labelSmall
+    val columnWidth = remember(cast, compact, nameStyle, characterStyle, density) {
+        fun widest(texts: List<String>, style: TextStyle): Dp = with(density) {
+            texts.maxOfOrNull { measurer.measure(AnnotatedString(it), style, softWrap = false, maxLines = 1).size.width }?.toDp() ?: 0.dp
+        }
+        tvCastColumnWidth(
+            longestName = widest(cast.map { it.name }, nameStyle),
+            longestCharacter = if (compact) 0.dp else widest(cast.map { it.character }.filter(String::isNotBlank), characterStyle),
+            base = if (compact) 72.dp else 100.dp,
+        )
+    }
     Column(
         Modifier.fillMaxWidth()
             .then(if (television) Modifier.focusGroup() else Modifier)
@@ -91,8 +123,8 @@ internal fun VideoCastRow(
                             if (url.isNotBlank()) AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         }
                     }
-                    Text(member.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (!compact && member.character.isNotBlank()) Text(member.character, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(member.name, style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!compact && member.character.isNotBlank()) Text(member.character, style = characterStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

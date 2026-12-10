@@ -122,6 +122,7 @@ internal fun tvShowDetailBudget(
     storyLinesShown: Int = 3,
     cardWidths: List<Dp> = tvShowCardWidths,
 ): TvShowBudget {
+    val castPeek: (Boolean) -> Dp = { minOf(TvCastPeek, castHeight(it)) }
     fun search(facts: Dp, cast: (compact: Boolean) -> Dp, readMore: Boolean, widths: List<Dp> = cardWidths): TvShowBudget? {
         // The description outranks the year/genre line: it never drops below one line while there is a story.
         for (lines in if (storyLinesShown <= 0) listOf(0) else storyLinesShown downTo 1) {
@@ -138,12 +139,17 @@ internal fun tvShowDetailBudget(
     }
     return search(factsHeight, castHeight, readMore = true)
         ?: search(0.dp, castHeight, readMore = true)
-        // A window that cannot hold the cast as well still keeps title, description, controls and episodes whole: the
-        // cast follows the rail and the page scrolls to it, the same way the film page hands its cast to the scroll.
-        ?: search(factsHeight, { 0.dp }, readMore = true)
-        ?: search(0.dp, { 0.dp }, readMore = true)
+        // A window that cannot hold the cast as well still keeps title, description, controls and episodes whole and
+        // leaves the cast heading with the top of its portraits at the fold; the page scrolls on to the rest.
+        ?: search(factsHeight, castPeek, readMore = true)
+        ?: search(0.dp, castPeek, readMore = true)
         // Last: a window this short keeps the header whole by giving up the Read more row and shrinking the cards below
         // the normal ladder, so the focused episode stays exactly where the viewer put it.
+        ?: search(0.dp, castPeek, readMore = false, widths = cardWidths + listOf(150.dp, 130.dp))
+        // A window so short that even the peek does not fit under a whole header: the header wins and the cast follows
+        // it, below the fold, reached by the scroll. Only this case ever leaves the heading off the first screen.
+        ?: search(factsHeight, { 0.dp }, readMore = true)
+        ?: search(0.dp, { 0.dp }, readMore = true)
         ?: search(0.dp, { 0.dp }, readMore = false, widths = cardWidths + listOf(150.dp, 130.dp))
         ?: TvShowBudget(1, 130.dp, compactCast = false, showFacts = false)
 }
@@ -362,9 +368,9 @@ internal fun TvShowDetail(
 }
 
 /**
- * Keeps Cast atomic at the fold the way the film page does: when the heading and the portraits fit under the episode
- * rail they follow it directly; when they do not, the whole section starts after the first viewport and the page scrolls
- * to it as one block, rather than leaving a heading with its portraits cut by the bottom of the screen.
+ * Cast follows the episode rail directly. The budget reserves the whole section when it fits and, in a window too short
+ * for that, [TvCastPeek] of it, so the heading and the top of the portraits are on screen at the fold and the page
+ * scrolls on to the rest; the section is not moved to the next viewport unless the header alone leaves no room for the peek.
  */
 @Composable
 internal fun TvShowFold(band: Dp, above: @Composable () -> Unit, cast: @Composable () -> Unit) {
@@ -372,9 +378,10 @@ internal fun TvShowFold(band: Dp, above: @Composable () -> Unit, cast: @Composab
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val head = children[0].measure(loose)
         val actors = children[1].measure(loose)
-        val viewport = band.roundToPx()
-        val next = head.height + 12.dp.roundToPx()
-        val castTop = if (next + actors.height <= viewport) next else viewport
+        val next = head.height + if (actors.height > 0) 12.dp.roundToPx() else 0
+        // Starts under the rail unless not even its peek fits in the band: then it starts clear of the band, never as a
+        // heading cut by the bottom of the screen.
+        val castTop = if (next + minOf(TvCastPeek.roundToPx(), actors.height) <= band.roundToPx()) next else maxOf(next, band.roundToPx())
         layout(constraints.maxWidth, castTop + actors.height) {
             head.placeRelative(0, 0)
             actors.placeRelative(0, castTop)
