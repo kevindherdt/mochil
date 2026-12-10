@@ -35,7 +35,7 @@ internal fun TvDetailHero(
     onStoryOpen: (() -> Unit)? = null,
     storyFocus: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
-    val titleStyle = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp, lineHeight = 30.sp)
+    val titleStyle = MaterialTheme.typography.headlineSmall
     val storyStyle = tvDetailStoryStyle(MaterialTheme.typography.bodyMedium)
     SubcomposeLayout(modifier) { constraints ->
         val width = constraints.maxWidth

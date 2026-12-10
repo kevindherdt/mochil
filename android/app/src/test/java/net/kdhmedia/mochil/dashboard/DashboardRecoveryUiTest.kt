@@ -22,7 +22,8 @@ class DashboardRecoveryUiTest {
         compose.setContent {
             net.kdhmedia.mochil.ui.TvHomeScreen(state, { "" }, { "" }, { "" }, null, {}, {}, {}, {}, {}, {})
         }
-        compose.onNodeWithText("Continue listening").assertIsDisplayed()
+        // Shelf headers are drawn uppercase since the density pass (sectionLabel), so the literal is the drawn text.
+        compose.onNodeWithText("CONTINUE LISTENING").assertIsDisplayed()
         compose.onNodeWithText("Could not load your activity.").assertIsDisplayed()
     }
     @Test fun existingItemsRemainVisibleWhenRefreshFails() {

@@ -92,7 +92,8 @@ import net.kdhmedia.mochil.video.VideoShelfRequest
  * follows the TV sheets: a slim icon column at ten feet, wide enough for a 20dp glyph with air around it.
  */
 internal val TvNavRailWidth = 48.dp
-private val TvNavRailOpenWidth = 224.dp
+// 200dp caps the open rail at a fifth of a 960dp screen; 224dp was as wide as a poster column and pushed the grid right.
+private val TvNavRailOpenWidth = 200.dp
 
 internal const val TV_RAIL_HOME = "home"
 internal const val TV_RAIL_SETTINGS = "settings"
@@ -294,7 +295,9 @@ private fun TvNavRailItem(label: String, icon: ImageVector, expanded: Boolean, s
             Text(
                 label,
                 color = tint,
-                style = MaterialTheme.typography.bodyMedium,
+                // 14dp: the sheet's rail label, and the smallest step that still reads as a word across a room at
+                // 200dp of open rail rather than a glyph with a caption.
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

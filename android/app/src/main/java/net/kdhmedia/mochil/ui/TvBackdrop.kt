@@ -67,11 +67,17 @@ internal fun TvBackdropLayer(art: State<String>, authorizationHeader: String?) {
 
 internal fun tvIsWideArtwork(url: String): Boolean = !tvIsPosterArtwork(url) && ("video-artwork" in url || "backdrop=1" in url)
 
-/** Wide art sits in the upper right, like Plex: it dissolves into the dark on its left and bottom edges, leaving the left and lower screen for text and rows. */
+/**
+ * Wide art sits in the upper right, like Plex: it dissolves into the dark on its left and bottom edges, leaving the left
+ * and lower screen for text and rows. It used to hold 80% of the height (432dp of a 540dp screen, measured), which is a
+ * full-screen photo rather than a billboard, so the first rail never appeared above the fold. The reference home stops
+ * its billboard under the top third, so this holds 30% of the height (162dp of 540dp); with the title and metadata
+ * block inside it the whole hero closes above 32%, and the fades still carry the art into the background.
+ */
 @Composable
 private fun TvWideArtBlock(url: String, authorizationHeader: String?, background: Color) {
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(.74f).fillMaxHeight(.8f)) {
+        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(.7f).fillMaxHeight(.30f)) {
             AuthenticatedArtwork(url, authorizationHeader, "", Modifier.fillMaxSize(), cornerRadius = 0.dp)
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to background, .38f to background.copy(alpha = .55f), .75f to Color.Transparent)))
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to Color.Transparent, 1f to background)))

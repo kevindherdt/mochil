@@ -63,7 +63,9 @@ class TvNavRailBehaviorTest {
         compose.runOnIdle { requester.requestFocus() }
         val expandedBounds = compose.onNodeWithTag("rail").getUnclippedBoundsInRoot()
         val expanded = expandedBounds.right - expandedBounds.left
-        assertTrue("Expanded rail must remain 224dp: $expanded", expanded == 224.dp)
+        // 200dp: a fifth of a 960dp screen. The open rail overlays content rather than pushing it, but at 224dp it was
+        // as wide as a poster column and every grid row looked shifted right.
+        assertTrue("Expanded rail must stay within 200dp: $expanded", expanded == 200.dp)
         val expandedHome = compose.onNodeWithText("Home").getUnclippedBoundsInRoot()
         assertTrue("Expanded rows must be 40dp: $expandedHome", expandedHome.bottom - expandedHome.top == 40.dp)
         val contentAfter = compose.onNodeWithTag("content").getUnclippedBoundsInRoot()

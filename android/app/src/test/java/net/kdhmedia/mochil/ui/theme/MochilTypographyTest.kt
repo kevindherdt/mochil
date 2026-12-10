@@ -56,6 +56,8 @@ class MochilTypographyTest {
             MochilTheme(AppThemeSelection(), glow = false, cinema = true) { tvBody = MaterialTheme.typography.bodyMedium.fontSize }
         }
         compose.waitForIdle()
-        assertEquals(18.sp, tvBody)
+        // 13sp, not 18: the shelf ramp is dense now (a 28sp hero, a 13sp card title, an 11sp caption), and bodyMedium is
+        // the card-metadata and synopsis step. The floor is 11sp, which is what still reads across a room.
+        assertEquals(13.sp, tvBody)
     }
 }
