@@ -1,6 +1,7 @@
 package net.kdhmedia.mochil.video
 
 import android.app.Activity
+import android.view.View
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import net.kdhmedia.mochil.R
@@ -12,7 +13,11 @@ import net.kdhmedia.mochil.R
 internal fun newPlayerView(activity: Activity, television: Boolean, player: Player, overlay: VideoPlayerOverlay): PlayerView {
     if (television) {
         val styled = runCatching { activity.layoutInflater.inflate(R.layout.tv_player_view, null) as PlayerView }.getOrNull()
-        return (styled ?: PlayerView(activity)).apply { this.player = player }
+        return (styled ?: PlayerView(activity)).apply {
+            this.player = player
+            // The overlay's Settings gear holds playback speed; the stock one is a second gear.
+            findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
+        }
     }
     val inflated = runCatching { activity.layoutInflater.inflate(R.layout.bobo_player_view, null) as PlayerView }
     val view = inflated.getOrNull() ?: run {
