@@ -62,6 +62,9 @@ class VideoViewModel internal constructor(
     // tab that has already painted never flashes empty on the way back.
     private val mutableBrowseShelves = MutableStateFlow<Map<String, List<VideoBrowseShelf>>>(emptyMap())
     val browseShelves = mutableBrowseShelves.asStateFlow()
+    private val mutableBrowseContinue = MutableStateFlow<Map<String, List<VideoItem>>>(emptyMap())
+    val browseContinue = mutableBrowseContinue.asStateFlow()
+    private var continueJob: Job? = null
     private var browseJob: Job? = null
     private var browseKey: String? = null
     private val layoutListener = preferences.listen { layout -> mutableState.update { it.copy(layout = layout) } }
@@ -343,26 +346,23 @@ class VideoViewModel internal constructor(
         browseJob?.cancel()
         browseJob = viewModelScope.launch {
             videoBrowseShelves(catalogs) { catalog ->
-                withContext(Dispatchers.IO) { browseRow(catalog, series, limit) }
+                withContext(Dispatchers.IO) { sources.sourceFor(catalog.libraryId)?.browseRow(catalog, series, limit) }
             }.collect { rows -> mutableBrowseShelves.update { it + (key to rows) } }
         }
     }
 
-    /** One catalog's first page as a row, or null when it holds nothing this app can draw. */
-    private suspend fun browseRow(catalog: VideoCatalog, series: Boolean, limit: Int): VideoBrowseShelf? {
-        val source = sources.sourceFor(catalog.libraryId) ?: return null
-        return if (series) {
-            val shows = runCatching { source.shows(catalog.libraryId, offset = 0).items }
-                .getOrNull()?.distinctBy { it.sourceName }?.take(limit)
-            shows?.takeIf { it.isNotEmpty() }?.let { VideoBrowseShelf(catalog, shows = it) }
-        } else {
-            val items = runCatching { source.videos(catalog.libraryId, offset = 0).items }
-                .getOrNull()
-                // One poster per series: a view sorted by date hands back six episodes of one show, which reads as one
-                // title printed six times instead of six things to pick from.
-                ?.distinctBy { it.show.ifBlank { it.id } }
-                ?.take(limit)
-            items?.takeIf { it.isNotEmpty() }?.let { VideoBrowseShelf(catalog, items = it) }
+    /**
+     * Fills the "Continue Playing" row of a browse tab. Unlike the rows below it, it is asked again on every call:
+     * playing a title moves it, and the previous cards stay up until the new ones land so a refresh never flashes.
+     */
+    fun loadBrowseContinue(catalogs: List<VideoCatalog>, series: Boolean) {
+        if (catalogs.isEmpty()) return
+        continueJob?.cancel()
+        continueJob = viewModelScope.launch {
+            val items = withContext(Dispatchers.IO) {
+                videoBrowseContinue(catalogs, series) { sources.sourceFor(it.libraryId)?.continueWatching(it.libraryId).orEmpty() }
+            }
+            mutableBrowseContinue.update { it + (browseShelfKey(catalogs, series) to items) }
         }
     }
 
