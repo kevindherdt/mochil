@@ -1,11 +1,13 @@
 package net.kdhmedia.mochil.jellyfin
 
 import net.kdhmedia.mochil.playback.PlaybackQuality
+import net.kdhmedia.mochil.video.VideoItem
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,10 +23,13 @@ class JellyfinVideoSourceTest {
     private class RecordingTransport(private val answer: (String) -> JellyfinResponse) : JellyfinTransport {
         val urls = mutableListOf<String>()
         val headers = mutableListOf<Map<String, String>>()
+        val bodies = mutableListOf<String>()
+        /** When set, a POST is answered from its body: PlaybackInfo replies differ by whether `AllVersions` was asked. */
+        var postAnswer: ((String) -> JellyfinResponse)? = null
         override fun get(url: String, headers: Map<String, String>): JellyfinResponse =
             answer(url).also { urls += url; this.headers += headers }
         override fun post(url: String, headers: Map<String, String>, body: String): JellyfinResponse =
-            answer(url).also { urls += url; this.headers += headers }
+            (postAnswer?.invoke(body) ?: answer(url)).also { urls += url; this.headers += headers; bodies += body }
         override fun delete(url: String, headers: Map<String, String>): JellyfinResponse =
             answer(url).also { urls += url; this.headers += headers }
     }
@@ -66,6 +71,20 @@ class JellyfinVideoSourceTest {
         assertEquals(60, page.nextOffset)
         assertEquals("Movie 0", page.items.first().title)
         assertTrue(transport.urls.single(), transport.urls.single().contains("StartIndex=0"))
+    }
+
+    @Test
+    fun `a poster row asks for twenty titles and for the catalog's own search`() {
+        val transport = RecordingTransport { JellyfinResponse(200, moviePage(it)) }
+
+        val page = source(transport).browseVideos(libraryId, limit = 20, query = "heat")
+
+        assertEquals(20, page.items.size)
+        val url = transport.urls.single()
+        assertTrue(url, url.contains("Limit=20"))
+        assertTrue(url, url.contains("StartIndex=0"))
+        assertTrue(url, url.contains("searchTerm=heat"))
+        assertTrue(url, url.contains("ParentId=v1"))
     }
 
     @Test
@@ -156,5 +175,62 @@ class JellyfinVideoSourceTest {
         assertNull(sources.sourceFor("mochil"))
         assertEquals("jellyfin:abc", sources.sourceFor("jellyfin:abc")?.key)
         assertEquals("jellyfin:abc", sources.sourceFor("jellyfin:abc:extra")?.key)
+    }
+
+    private val movie = VideoItem(
+        id = "m1", libraryId = libraryId, title = "The Odyssey", show = "", season = 0, episode = 0,
+        durationSeconds = 7080.0, artworkPath = "", streamPath = "", hlsPath = "", resumeSeconds = 0.0,
+        subtitles = emptyList(),
+    )
+
+    private fun copies(vararg ids: String): String {
+        val sources = ids.joinToString(",") { """{"Id":"$it","Name":"$it","Path":"https://cdn.example/$it"}""" }
+        return """{"PlaySessionId":"ps-1","MediaSources":[$sources]}"""
+    }
+
+    private val refusal = """{"ErrorCode":"NoCompatibleStream","MediaSources":[]}"""
+
+    private fun versionsFrom(full: JellyfinResponse, plain: JellyfinResponse): Pair<List<String>, List<Boolean>> {
+        val transport = RecordingTransport { JellyfinResponse(200, "{}") }
+        transport.postAnswer = { body -> if (body.contains("AllVersions")) full else plain }
+        val rows = source(transport).listVersions(movie, PlaybackQuality.Maximum)
+        return rows.map { it.id } to transport.bodies.map { it.contains("AllVersions") }
+    }
+
+    @Test
+    fun `the chooser asks for every copy first, then the plain list, and keeps the fuller one`() {
+        val (ids, asked) = versionsFrom(JellyfinResponse(200, copies("a", "b", "c")), JellyfinResponse(200, copies("a")))
+        assertEquals(listOf("a", "b", "c"), ids)
+        assertEquals(listOf(true, false), asked)
+    }
+
+    @Test
+    fun `a refused full request falls back to the plain one`() {
+        val (ids, _) = versionsFrom(JellyfinResponse(404, refusal), JellyfinResponse(200, copies("a", "b")))
+        assertEquals(listOf("a", "b"), ids)
+    }
+
+    @Test
+    fun `a full reply that is only a notice falls back to the plain one`() {
+        val notice = """{"PlaySessionId":"ps-1","MediaSources":[{"Id":"n","Name":"AIOStreams","Type":"Placeholder","aiostreams":{"notice":"nothing"}}]}"""
+        val (ids, _) = versionsFrom(JellyfinResponse(200, notice), JellyfinResponse(200, copies("a", "b")))
+        assertEquals(listOf("a", "b"), ids)
+    }
+
+    @Test
+    fun `a full reply with fewer copies than the plain one loses to it`() {
+        val (ids, _) = versionsFrom(JellyfinResponse(200, copies("a")), JellyfinResponse(200, copies("a", "b", "c")))
+        assertEquals(listOf("a", "b", "c"), ids)
+    }
+
+    @Test
+    fun `when both requests fail the server's reason reaches the person`() {
+        val transport = RecordingTransport { JellyfinResponse(200, "{}") }
+        transport.postAnswer = { JellyfinResponse(404, refusal) }
+        val failure = assertThrows(JellyfinError.NoCompatibleStream::class.java) {
+            source(transport).listVersions(movie, PlaybackQuality.Maximum)
+        }
+        assertTrue(failure.message.orEmpty().contains("no compatible stream"))
+        assertEquals(2, transport.bodies.size)
     }
 }

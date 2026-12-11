@@ -29,18 +29,18 @@ internal suspend fun videoBrowseContinue(
         .take(limit)
 }
 
-/** One catalog's first page as a row, or null when it holds nothing this app can draw. */
-internal fun VideoSource.browseRow(catalog: VideoCatalog, series: Boolean, limit: Int): VideoBrowseShelf? =
+/** One catalog's first page as a row, or null when it holds nothing this app can draw. Throws on network/server errors so the caller can distinguish failure from an empty catalog. */
+internal fun VideoSource.browseRow(catalog: VideoCatalog, series: Boolean, limit: Int, query: String = ""): VideoBrowseShelf? =
     if (series) {
-        val shows = runCatching { shows(catalog.libraryId, offset = 0).items }
-            .getOrNull()?.distinctBy { it.sourceName }?.take(limit)
-        shows?.takeIf { it.isNotEmpty() }?.let { VideoBrowseShelf(catalog, shows = it) }
+        val shows = browseShows(catalog.libraryId, limit, query).items
+            .distinctBy { it.sourceName }
+            .take(limit)
+        shows.takeIf { it.isNotEmpty() }?.let { VideoBrowseShelf(catalog, shows = it) }
     } else {
-        val items = runCatching { videos(catalog.libraryId, offset = 0).items }
-            .getOrNull()
+        val items = browseVideos(catalog.libraryId, limit, query).items
             // One poster per series: a view sorted by date hands back six episodes of one show, which reads as one
             // title printed six times instead of six things to pick from.
-            ?.distinctBy { it.show.ifBlank { it.id } }
-            ?.take(limit)
-        items?.takeIf { it.isNotEmpty() }?.let { VideoBrowseShelf(catalog, items = it) }
+            .distinctBy { it.show.ifBlank { it.id } }
+            .take(limit)
+        items.takeIf { it.isNotEmpty() }?.let { VideoBrowseShelf(catalog, items = it) }
     }

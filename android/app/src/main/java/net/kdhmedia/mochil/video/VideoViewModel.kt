@@ -58,15 +58,6 @@ class VideoViewModel internal constructor(
     val shelves = mutableShelves.asStateFlow()
     private var shelfJob: Job? = null
     private var shelfRequests: List<VideoShelfRequest> = emptyList()
-    // A connection's browse rows, kept per tab so switching Movies -> Series -> Movies costs one request each and a
-    // tab that has already painted never flashes empty on the way back.
-    private val mutableBrowseShelves = MutableStateFlow<Map<String, List<VideoBrowseShelf>>>(emptyMap())
-    val browseShelves = mutableBrowseShelves.asStateFlow()
-    private val mutableBrowseContinue = MutableStateFlow<Map<String, List<VideoItem>>>(emptyMap())
-    val browseContinue = mutableBrowseContinue.asStateFlow()
-    private var continueJob: Job? = null
-    private var browseJob: Job? = null
-    private var browseKey: String? = null
     private val layoutListener = preferences.listen { layout -> mutableState.update { it.copy(layout = layout) } }
 
     fun open(libraryId: String, kind: String) {
@@ -326,43 +317,6 @@ class VideoViewModel internal constructor(
                 }
             }
             mutableShelves.value = loaded
-        }
-    }
-
-    /**
-     * Fills a server's browse screen: one row per catalog of the chosen tab, each catalog asked once, on its own.
-     *
-     * Called from a `LaunchedEffect` keyed on the tab's catalogs, so the rows are asked for once per tab and a tab that
-     * already painted is answered from memory instead of fetching the same nine views again. Every row is a separate
-     * request — the page paints as they land rather than after the slowest — and a row that fails or comes back empty
-     * is dropped, so one dead view cannot put a heading over nothing or an error over the rows that worked.
-     */
-    fun loadBrowseShelves(catalogs: List<VideoCatalog>, series: Boolean, limit: Int = TV_SHELF_LIMIT) {
-        if (catalogs.isEmpty()) return
-        val key = browseShelfKey(catalogs, series)
-        if (mutableBrowseShelves.value.containsKey(key)) return
-        if (browseKey == key && browseJob?.isActive == true) return
-        browseKey = key
-        browseJob?.cancel()
-        browseJob = viewModelScope.launch {
-            videoBrowseShelves(catalogs) { catalog ->
-                withContext(Dispatchers.IO) { sources.sourceFor(catalog.libraryId)?.browseRow(catalog, series, limit) }
-            }.collect { rows -> mutableBrowseShelves.update { it + (key to rows) } }
-        }
-    }
-
-    /**
-     * Fills the "Continue Playing" row of a browse tab. Unlike the rows below it, it is asked again on every call:
-     * playing a title moves it, and the previous cards stay up until the new ones land so a refresh never flashes.
-     */
-    fun loadBrowseContinue(catalogs: List<VideoCatalog>, series: Boolean) {
-        if (catalogs.isEmpty()) return
-        continueJob?.cancel()
-        continueJob = viewModelScope.launch {
-            val items = withContext(Dispatchers.IO) {
-                videoBrowseContinue(catalogs, series) { sources.sourceFor(it.libraryId)?.continueWatching(it.libraryId).orEmpty() }
-            }
-            mutableBrowseContinue.update { it + (browseShelfKey(catalogs, series) to items) }
         }
     }
 

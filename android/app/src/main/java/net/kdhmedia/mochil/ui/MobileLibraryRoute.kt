@@ -126,6 +126,10 @@ internal fun MobileLibraryRoute(
             loadMoreItems = videoViewModel::loadMoreItems,
             retry = videoViewModel::retry,
             loadMovieDetails = { item -> videoViewModel.loadDetails(null, item) },
+            openCatalogShow = { catalog, show ->
+                videoViewModel.openCatalogShow(catalog.libraryId, catalog.kind, show)
+                videoViewModel.loadDetails(show, null)
+            },
             openVersions = videoViewModel::openVersions,
             pickVersion = videoViewModel::playVersion,
             closeVersions = videoViewModel::closeVersions,

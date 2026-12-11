@@ -14,8 +14,12 @@ import net.kdhmedia.mochil.audio.MusicQueueViewModel
 import net.kdhmedia.mochil.jellyfin.JELLYFIN_CONNECTION_KIND
 import net.kdhmedia.mochil.jellyfin.jellyfinBrowseCatalogs
 import net.kdhmedia.mochil.jellyfin.jellyfinBrowseHasTab
-import net.kdhmedia.mochil.jellyfin.jellyfinIsFilterCatalog
+import androidx.lifecycle.viewmodel.compose.viewModel
+import net.kdhmedia.mochil.video.BrowseViewModel
+import net.kdhmedia.mochil.video.browsePage
+import net.kdhmedia.mochil.video.browseSearchTargets
 import net.kdhmedia.mochil.jellyfin.jellyfinIsConnectionLibrary
+import net.kdhmedia.mochil.video.browseSeriesTab
 import net.kdhmedia.mochil.video.browseShelfKey
 import net.kdhmedia.mochil.audio.canPersistMusicPlaybackQueue
 import net.kdhmedia.mochil.audio.MusicState
@@ -111,11 +115,7 @@ internal fun TvLibraryRoute(
             val hasSeries = jellyfinBrowseHasTab(sections, series = true)
             // A tab is offered only when the server has something under it, and a tab that was asked for but emptied
             // falls back to the one that can still fill a page.
-            val browseSeries = when {
-                tabSeries && hasSeries -> true
-                hasMovies -> false
-                else -> hasSeries
-            }
+            val browseSeries = browseSeriesTab(tabSeries, hasMovies, hasSeries)
             val back = {
                 when {
                     catalog != null -> openCatalog = null
@@ -126,17 +126,19 @@ internal fun TvLibraryRoute(
             BackHandler(onBack = back)
             if (catalog == null && isConnection) {
                 val tabCatalogs = remember(sections, browseSeries) { jellyfinBrowseCatalogs(sections, browseSeries) }
-                val (filters, catalogs) = remember(tabCatalogs) { tabCatalogs.partition(::jellyfinIsFilterCatalog) }
-                val shelvesByTab by videoViewModel.browseShelves.collectAsStateWithLifecycle()
-                val shelves = shelvesByTab[browseShelfKey(catalogs, browseSeries)].orEmpty()
-                // One request per catalog of the tab, each row drawn as it lands: the page never waits for nine.
-                LaunchedEffect(catalogs, browseSeries) { videoViewModel.loadBrowseShelves(catalogs, browseSeries) }
+                val browse: BrowseViewModel = viewModel()
+                LaunchedEffect(connectionId) { browse.useConnection(connectionId.orEmpty()) }
+                val settings by browse.settings.collectAsStateWithLifecycle()
+                val loads by browse.rows.collectAsStateWithLifecycle()
+                val search by browse.search.collectAsStateWithLifecycle()
+                val page = remember(tabCatalogs, settings) { browsePage(tabCatalogs, settings) }
+                val (filters, catalogs) = page.filters to page.rows
                 // "Continue Playing" is asked again each time the page comes back to the front, because the player is
                 // another activity and a title that was just watched has moved. Filter catalogs are asked too: a title
                 // can be part-way through in a view that has no shelf.
-                val resumeByTab by videoViewModel.browseContinue.collectAsStateWithLifecycle()
+                val resumeByTab by browse.resume.collectAsStateWithLifecycle()
                 LifecycleResumeEffect(tabCatalogs, browseSeries) {
-                    videoViewModel.loadBrowseContinue(tabCatalogs, browseSeries)
+                    browse.loadContinue(tabCatalogs, browseSeries)
                     onPauseOrDispose {}
                 }
                 TvJellyfinBrowse(
@@ -147,7 +149,6 @@ internal fun TvLibraryRoute(
                     onSeries = { tabSeries = it },
                     catalogs = catalogs,
                     filters = filters,
-                    shelves = shelves,
                     resume = resumeByTab[browseShelfKey(tabCatalogs, browseSeries)].orEmpty(),
                     video = video,
                     actions = videoActions,
@@ -162,6 +163,21 @@ internal fun TvLibraryRoute(
                         // Back from a series returns to the rows: the connection is a state reset and no request.
                         videoViewModel.open(connectionId, JELLYFIN_CONNECTION_KIND)
                     },
+                    rows = TvBrowseRows(
+                        loads = loads,
+                        onNeed = browse::requestRow,
+                        onRelease = browse::releaseRow,
+                        search = search,
+                        onSearch = { query ->
+                            val movieCatalogs = jellyfinBrowseCatalogs(sections, false)
+                            val seriesCatalogs = jellyfinBrowseCatalogs(sections, true)
+                            browse.search(query, browseSearchTargets(movieCatalogs, seriesCatalogs, browseSeries), seriesCatalogs.map { it.libraryId }.toSet())
+                        },
+                        settings = settings,
+                        editable = page.editable,
+                        onToggle = browse::toggleRow,
+                        onMove = { catalog, by -> browse.moveRow(page.editable, catalog, by) },
+                    ),
                 )
             } else {
                 val selected = library.selected

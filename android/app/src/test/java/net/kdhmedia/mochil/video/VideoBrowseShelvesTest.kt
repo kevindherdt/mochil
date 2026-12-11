@@ -39,6 +39,23 @@ class VideoBrowseShelvesTest {
     )
 
     @Test
+    fun `no more than three catalogs are out at once however many there are`() = runBlocking {
+        val catalogs = (1..9).map { catalog("c$it", "Row $it") }
+        val running = AtomicInteger()
+        val peak = AtomicInteger()
+
+        val emissions = videoBrowseShelves(catalogs) { row ->
+            peak.accumulateAndGet(running.incrementAndGet(), ::maxOf)
+            kotlinx.coroutines.delay(20)
+            running.decrementAndGet()
+            VideoBrowseShelf(row, items = listOf(item(row.libraryId, row.libraryId)))
+        }.toList()
+
+        assertEquals(9, emissions.last().size)
+        assertTrue("peak ${peak.get()}", peak.get() in 1..3)
+    }
+
+    @Test
     fun `one request per catalog and one row per catalog that answered`() = runBlocking {
         val catalogs = listOf(catalog("popular", "Popular"), catalog("netflix", "Netflix"), catalog("hbo", "HBO Max"))
         val asked = AtomicInteger()

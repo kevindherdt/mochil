@@ -75,7 +75,6 @@ internal fun TvJellyfinBrowse(
     onSeries: (Boolean) -> Unit,
     catalogs: List<VideoCatalog>,
     filters: List<VideoCatalog>,
-    shelves: List<VideoBrowseShelf>,
     resume: List<VideoItem> = emptyList(),
     video: VideoState,
     actions: TvVideoActions,
@@ -84,9 +83,12 @@ internal fun TvJellyfinBrowse(
     onOpenCatalog: (VideoCatalog) -> Unit,
     onOpenShow: (VideoCatalog, VideoShow) -> Unit,
     onCloseShow: () -> Unit,
+    rows: TvBrowseRows = TvBrowseRows(),
 ) {
     var openMovie by remember { mutableStateOf<VideoItem?>(null) }
     var filtersOpen by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
     val openShow = video.selectedShow
     // Which card opened the page that is now on screen. Back has to put focus back on it, and the card it was on is
     // gone from the composition while the detail page is up, so the requester is remembered here and attached by key.
@@ -135,8 +137,11 @@ internal fun TvJellyfinBrowse(
                         TvPill(label = TV_BROWSE_SERIES, selected = series, onClick = { onSeries(true) })
                     }
                     if (filters.isNotEmpty()) TvPill(label = TV_BROWSE_FILTERS, selected = false, onClick = { filtersOpen = true })
+                    TvPill(label = TV_BROWSE_SEARCH, selected = searching, onClick = { searching = !searching; if (!searching) rows.onSearch("") })
+                    TvPill(label = TV_BROWSE_ROWS, selected = false, onClick = { editing = true })
                 }
             }
+            if (searching) item(key = "search") { TvBrowseSearchField(rows.search.query, rows.onSearch) }
             if (catalogs.isEmpty() && filters.isEmpty()) {
                 item(key = "empty") {
                     Text(
@@ -147,22 +152,32 @@ internal fun TvJellyfinBrowse(
                     )
                 }
             }
-            if (resume.isNotEmpty()) {
-                item(key = "continue") { TvContinueShelf(resume, auth, artwork, onPlay = actions.play) }
+            val found = searching && rows.search.query.trim().length >= 2
+            if (found) {
+                tvBrowseSearchItems(rows.search) { shelf -> TvBrowseShelf(shelf, auth, artwork, returnTo, returnFocus, { onOpenCatalog(shelf.catalog) }, { item -> returnTo = item.id; openMovie = item }, { show -> returnTo = show.sourceName; onOpenShow(shelf.catalog, show) }) }
+            } else {
+                if (resume.isNotEmpty()) {
+                    item(key = "continue") { TvContinueShelf(resume, auth, artwork, onPlay = actions.play) }
+                }
+                items(catalogs, key = { it.libraryId }) { catalog ->
+                    TvLazyShelf(catalog, series, rows) { shelf ->
+                        TvBrowseShelf(
+                            shelf = shelf,
+                            auth = auth,
+                            artwork = artwork,
+                            returnKey = returnTo,
+                            returnFocus = returnFocus,
+                            onSeeAll = { onOpenCatalog(shelf.catalog) },
+                            onOpenItem = { item -> returnTo = item.id; openMovie = item },
+                            onOpenShow = { show -> returnTo = show.sourceName; onOpenShow(shelf.catalog, show) },
+                        )
+                    }
+                }
             }
-            items(shelves, key = { it.catalog.libraryId }) { shelf ->
-                TvBrowseShelf(
-                    shelf = shelf,
-                    auth = auth,
-                    artwork = artwork,
-                    series = series,
-                    returnKey = returnTo,
-                    returnFocus = returnFocus,
-                    onSeeAll = { onOpenCatalog(shelf.catalog) },
-                    onOpenItem = { item -> returnTo = item.id; openMovie = item },
-                    onOpenShow = { show -> returnTo = show.sourceName; onOpenShow(shelf.catalog, show) },
-                )
-            }
+        }
+
+        if (editing) {
+            EditRowsDialog(rows.editable, rows.settings, onToggle = rows.onToggle, onMove = rows.onMove, onDismiss = { editing = false })
         }
 
         if (filtersOpen) {
@@ -224,11 +239,10 @@ internal fun TvJellyfinBrowse(
  * screen, and a control a person has to scroll to find is a control they will not find.
  */
 @Composable
-private fun TvBrowseShelf(
+internal fun TvBrowseShelf(
     shelf: VideoBrowseShelf,
     auth: String?,
     artwork: (String) -> String,
-    series: Boolean,
     returnKey: String?,
     returnFocus: FocusRequester,
     onSeeAll: () -> Unit,
@@ -256,7 +270,7 @@ private fun TvBrowseShelf(
             contentPadding = PaddingValues(start = 8.dp, end = 24.dp, top = 4.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (series) {
+            if (shelf.shows.isNotEmpty()) {
                 items(shelf.shows, key = { it.sourceName }) { show ->
                     TvBrowsePoster(
                         title = tvCleanTitle(show.name),
@@ -409,7 +423,7 @@ private fun TvBrowsePoster(
 private val TV_BROWSE_INSET = 20.dp
 
 /** 96dp of poster is six across a 960dp television at this gap, the density the shelves were measured at. */
-private val TV_BROWSE_POSTER_WIDTH = 96.dp
+internal val TV_BROWSE_POSTER_WIDTH = 96.dp
 
 /** A 16:9 card this wide is 95dp tall: the shelf and the first catalog row both fit a 540dp screen. */
 private val TV_CONTINUE_CARD_WIDTH = 168.dp
@@ -420,5 +434,7 @@ internal const val TV_BROWSE_MOVIES = "Movies"
 internal const val TV_BROWSE_SERIES = "Series"
 internal const val TV_BROWSE_FILTERS = "Filters"
 internal const val TV_BROWSE_CONTINUE = "Continue Playing"
+internal const val TV_BROWSE_SEARCH = "Search"
+internal const val TV_BROWSE_ROWS = "Rows"
 internal const val TV_BROWSE_SEE_ALL = "See all"
 internal const val TV_BROWSE_EMPTY = "This server has no libraries"

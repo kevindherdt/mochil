@@ -22,6 +22,19 @@ internal interface VideoSource {
     fun shows(libraryId: String, query: String = "", offset: Int = 0): VideoPage<VideoShow>
     fun details(libraryId: String, show: String?, itemId: String?): VideoTitleDetails
 
+    /**
+     * The first [limit] films of a catalog, optionally narrowed by [query]: what one poster row on a browse page draws.
+     *
+     * A row is a taste of a catalog, not a page of its grid, so a source that can ask for fewer titles should; the
+     * default asks for its ordinary first page and the caller trims it.
+     */
+    fun browseVideos(libraryId: String, limit: Int, query: String = ""): VideoPage<VideoItem> =
+        videos(libraryId, query = query)
+
+    /** The series counterpart of [browseVideos]. */
+    fun browseShows(libraryId: String, limit: Int, query: String = ""): VideoPage<VideoShow> =
+        shows(libraryId, query = query)
+
     /** What to offer on the library's first screen; already filtered to this library and this source's rules. */
     fun continueWatching(libraryId: String): List<VideoItem>
     fun dismissContinueWatching(item: VideoItem)

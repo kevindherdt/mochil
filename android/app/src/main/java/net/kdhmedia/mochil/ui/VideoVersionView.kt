@@ -23,15 +23,22 @@ internal data class VersionView(
     val order: VersionOrder = VersionOrder.Best,
     val cachedOnly: Boolean = true,
     val perTier: Int = PerTier,
+    val byTier: Boolean = true,
 ) {
     companion object {
-        /** A television has no controls for these, so it keeps every copy, uncapped, and only ranks them. */
-        val Television = VersionView(cachedOnly = false, perTier = Int.MAX_VALUE)
+        /** A television has no controls for these, so it keeps every copy, uncapped, in the server's own order. */
+        val Television = VersionView(cachedOnly = false, perTier = Int.MAX_VALUE, byTier = false)
 
         /** With no tier chosen each picture size lists at most this many, so a title with hundreds stays scannable. */
         const val PerTier = 25
+
+        /** What the phone's "per size" control offers. */
+        val PerTierChoices = listOf(10, 25, 50, 100)
     }
 }
+
+/** How many copies of one picture size are on screen out of how many the server listed. */
+internal data class TierCount(val tier: VersionTier, val shown: Int, val total: Int)
 
 /**
  * The rows the chooser draws and what was left out of them, so the heading can say "12 of 140" instead of silently
@@ -41,8 +48,16 @@ internal data class ArrangedVersions(
     val rows: List<VideoPlaybackVersion>,
     val total: Int,
     val hiddenUncached: Int,
+    val tiers: List<TierCount> = emptyList(),
 ) {
     val shown: Int get() = rows.count { it.playable }
+
+    /** The sizes the cap cut short, as the heading's note: "4K 25 of 140 · 1080p 25 of 80". Empty when nothing was cut. */
+    val capNote: String
+        get() = tiers.filter { it.shown < it.total }.joinToString(" · ") { "${it.tier.label} ${it.shown} of ${it.total}" }
+
+    /** The sentences the server gave for a title with no copy at all, once each. */
+    val notices: List<String> get() = rows.filterNot { it.playable }.map { it.notice.ifBlank { it.label } }.filter { it.isNotBlank() }.distinct()
 }
 
 /** The vertical resolution a copy advertises: the label the server drew first, else the stream's measured height. */
@@ -94,11 +109,25 @@ internal fun arrangeVersions(versions: List<VideoPlaybackVersion>, view: Version
         )
         VersionOrder.Size -> pool.sortedWith(compareByDescending<VideoPlaybackVersion> { it.sizeBytes }.thenBy(::cachedRank))
     }
-    val capped = if (view.tier != null) ordered else {
-        val seen = mutableMapOf<VersionTier, Int>()
-        ordered.filter { copy -> seen.merge(versionTier(copy), 1, Int::plus)!! <= view.perTier }
+    val sizes = copies.groupingBy(::versionTier).eachCount()
+    // With no tier chosen the list reads 4K, then 1080p, then 720p, then the rest, each capped, and the order the
+    // person chose applies inside each group. A chosen tier is the whole list, uncapped. A television keeps one
+    // flat list in the server's own order.
+    val capped = view.tier == null
+    val rows = when {
+        capped && view.byTier -> {
+            val grouped = ordered.groupBy(::versionTier)
+            VersionTier.entries.flatMap { grouped[it].orEmpty().take(view.perTier) }
+        }
+        capped -> {
+            val seen = mutableMapOf<VersionTier, Int>()
+            ordered.filter { seen.merge(versionTier(it), 1, Int::plus)!! <= view.perTier }
+        }
+        else -> ordered
     }
-    return ArrangedVersions(capped + notices, copies.size, kept.size - pool.size)
+    val shownBy = rows.groupingBy(::versionTier).eachCount()
+    val counts = VersionTier.entries.filter { it in sizes }.map { TierCount(it, shownBy[it] ?: 0, sizes.getValue(it)) }
+    return ArrangedVersions(rows + notices, copies.size, kept.size - pool.size, counts)
 }
 
 /** The person's last chooser settings, kept across launches; a television never reads it. */
@@ -109,6 +138,7 @@ internal class VersionViewStore(context: Context) {
         tier = VersionTier.entries.firstOrNull { it.name == store.getString("tier", null) },
         order = VersionOrder.entries.firstOrNull { it.name == store.getString("order", null) } ?: VersionOrder.Best,
         cachedOnly = store.getBoolean("cachedOnly", true),
+        perTier = store.getInt("perTier", VersionView.PerTier).takeIf { it in VersionView.PerTierChoices } ?: VersionView.PerTier,
     )
 
     fun write(view: VersionView) {
@@ -116,6 +146,7 @@ internal class VersionViewStore(context: Context) {
             .putString("tier", view.tier?.name ?: "")
             .putString("order", view.order.name)
             .putBoolean("cachedOnly", view.cachedOnly)
+            .putInt("perTier", view.perTier)
             .apply()
     }
 }

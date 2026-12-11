@@ -82,6 +82,7 @@ internal fun VideoVersionDialog(
     onDismiss: () -> Unit,
     view: VersionView = VersionView.Television,
     onView: ((VersionView) -> Unit)? = null,
+    onRetry: (() -> Unit)? = null,
 ) {
     val arranged = remember(choice.versions, view) { arrangeVersions(choice.versions, view) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -113,13 +114,34 @@ internal fun VideoVersionDialog(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    choice.error.isNotBlank() -> Text(
-                        text = choice.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    choice.error.isNotBlank() -> {
+                        Text(
+                            text = choice.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (onRetry != null) TextButton(onClick = onRetry) { Text("Retry") }
+                    }
+                    // Only notice rows: say why in the server's words and offer another try, instead of a bare greyed row.
+                    arranged.total == 0 && onView != null -> {
+                        val reason = arranged.notices.joinToString("\n").ifBlank { "No versions were listed for this title." }
+                        Text(
+                            text = reason,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (onRetry != null) TextButton(onClick = onRetry) { Text("Retry") }
+                    }
                     else -> {
                         if (onView != null) VersionControls(view, arranged.hiddenUncached, onView)
+                        if (arranged.capNote.isNotEmpty()) {
+                            Text(
+                                text = "Showing ${arranged.capNote}",
+                                modifier = Modifier.padding(horizontal = 4.dp),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = MochilFontSize.s12),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         VersionRows(choice, arranged.rows, television, onPick, Modifier.weight(1f, fill = false))
                     }
                 }
@@ -231,6 +253,12 @@ private fun VersionControls(view: VersionView, hiddenUncached: Int, onView: (Ver
             FilterChip(view.tier == null, { onView(view.copy(tier = null)) }, { Text("All") })
             listOf(VersionTier.Uhd, VersionTier.FullHd, VersionTier.Hd).forEach { tier ->
                 FilterChip(view.tier == tier, { onView(view.copy(tier = tier)) }, { Text(tier.label) })
+            }
+            // How many of each size the "All" list shows; one tap steps to the next of 10, 25, 50, 100.
+            if (view.tier == null) {
+                val choices = VersionView.PerTierChoices
+                val next = choices[(choices.indexOf(view.perTier) + 1) % choices.size]
+                FilterChip(false, { onView(view.copy(perTier = next)) }, { Text("${view.perTier} per size") })
             }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -73,6 +73,7 @@ data class VideoBindings(
     val openVersions: (VideoItem) -> Unit = {},
     val pickVersion: (net.kdhmedia.mochil.video.source.VideoPlaybackVersion) -> Unit = {},
     val closeVersions: () -> Unit = {},
+    val openCatalogShow: (VideoCatalog, VideoShow) -> Unit = { _, _ -> },
 )
 
 @Composable
@@ -177,29 +178,14 @@ fun LibraryScreen(
                         // its catalogs, and a catalog is opened with its own id.
                         if (openCatalog == null && sections.isEmpty()) videos.open(selected.id, selected.kind.lowercase())
                     }
-                    BackHandler(enabled = openCatalog != null) { openCatalog = null }
                     val grid: @Composable () -> Unit = {
                         VideoScreen(
                             videos.state, videos.artworkUrl, videos.authorizationHeader, videos.openShow, videos.closeShow,
                             videos.selectSeason, videos.setLayout, videos.setSearchOpen, videos.search, videos.play, videos.dismissContinueWatching, videos.setWatched, videos.loadMoreShows, videos.loadMoreItems, videos.retry, videos.loadMovieDetails, videos.openVersions, videos.pickVersion, videos.closeVersions,
                         )
                     }
-                    val catalog = openCatalog
-                    when {
-                        catalog != null -> {
-                            Column(Modifier.fillMaxSize()) {
-                                CatalogBackBar(catalog.name) { openCatalog = null }
-                                Box(Modifier.weight(1f)) { grid() }
-                            }
-                        }
-                        sections.isNotEmpty() -> JellyfinCatalogRows(
-                            sections = sections,
-                            onOpen = { chosen ->
-                                openCatalog = chosen
-                                videos.open(chosen.libraryId, chosen.kind)
-                            },
-                        )
-                        else -> grid()
+                    if (sections.isEmpty()) grid() else {
+                        JellyfinConnectionPage(selected.id, selected.kind.lowercase(), sections, videos, openCatalog, { openCatalog = it }, grid)
                     }
                 }
                 state.selected?.kind?.lowercase() == "vault" -> {

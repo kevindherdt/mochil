@@ -82,6 +82,18 @@ internal class JellyfinVideoSource(
         return VideoPage(shows, jellyfinNextOffset(body.optInt("TotalRecordCount", 0), offset, shows.size))
     }
 
+    override fun browseVideos(libraryId: String, limit: Int, query: String): VideoPage<VideoItem> {
+        val body = read(jellyfinItemsUrl(base, connection.userId, viewId(libraryId), "Movie", query, 0, limit))
+        val items = jellyfinItems(body).map { jellyfinItem(it, connection, libraryId) }
+        return VideoPage(items, jellyfinNextOffset(body.optInt("TotalRecordCount", 0), 0, items.size))
+    }
+
+    override fun browseShows(libraryId: String, limit: Int, query: String): VideoPage<VideoShow> {
+        val body = read(jellyfinItemsUrl(base, connection.userId, viewId(libraryId), "Series", query, 0, limit))
+        val shows = jellyfinItems(body).map { jellyfinShow(it, connection, libraryId) }
+        return VideoPage(shows, jellyfinNextOffset(body.optInt("TotalRecordCount", 0), 0, shows.size))
+    }
+
     override fun details(libraryId: String, show: String?, itemId: String?): VideoTitleDetails {
         val id = itemId ?: show ?: throw JellyfinError.BadResponse()
         return jellyfinDetails(read(jellyfinDetailsUrl(base, connection.userId, id)), connection)
@@ -164,10 +176,29 @@ internal class JellyfinVideoSource(
         version = version,
     )
 
-    /** The chooser's list: the same reply, asked for without the server's limit on how many versions it carries. */
-    override fun listVersions(item: VideoItem, quality: PlaybackQuality): List<VideoPlaybackVersion> =
+    /**
+     * The chooser's list. It asks for every copy first (`AllVersions`), which makes an AIOStreams server search again
+     * and can fail or come back empty where the plain request would have answered from the list it already holds. So
+     * the plain request is the fallback — when the full one throws or has no playable copy — and the better of the two
+     * wins: a full answer with fewer copies than the plain one is not an improvement. Only when both fail does the
+     * person see the server's reason.
+     */
+    override fun listVersions(item: VideoItem, quality: PlaybackQuality): List<VideoPlaybackVersion> {
+        val all = runCatching { versionRows(item, quality, allVersions = true) }
+        val full = all.getOrNull()
+        val plain = runCatching { versionRows(item, quality, allVersions = false) }
+        val simple = plain.getOrNull()
+        return when {
+            full == null && simple == null -> throw all.exceptionOrNull() ?: plain.exceptionOrNull()!!
+            full == null -> simple!!
+            simple == null -> full
+            else -> if (simple.count { it.playable } > full.count { it.playable }) simple else full
+        }
+    }
+
+    private fun versionRows(item: VideoItem, quality: PlaybackQuality, allVersions: Boolean): List<VideoPlaybackVersion> =
         jellyfinPlaybackPreparation(
-            info = playbackInfo(item.id, quality, null, allVersions = true),
+            info = playbackInfo(item.id, quality, null, allVersions = allVersions),
             itemId = item.id,
             base = base,
             authorization = playbackHeaders(item),

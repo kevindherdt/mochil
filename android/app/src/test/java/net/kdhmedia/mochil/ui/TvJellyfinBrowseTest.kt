@@ -10,7 +10,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import net.kdhmedia.mochil.ui.theme.AppThemeSelection
 import net.kdhmedia.mochil.ui.theme.MochilTheme
+import net.kdhmedia.mochil.video.BrowseRowLoad
+import net.kdhmedia.mochil.video.BrowseSearchState
 import net.kdhmedia.mochil.video.VideoBrowseShelf
+import net.kdhmedia.mochil.video.browseRowKey
 import net.kdhmedia.mochil.video.VideoCatalog
 import net.kdhmedia.mochil.video.VideoItem
 import net.kdhmedia.mochil.video.VideoState
@@ -56,6 +59,7 @@ class TvJellyfinBrowseTest {
         series: Boolean = false,
         onSeries: (Boolean) -> Unit = {},
         onOpenCatalog: (VideoCatalog) -> Unit = {},
+        rows: TvBrowseRows? = null,
     ) {
         MochilTheme(selection = AppThemeSelection(), cinema = true, glow = false) {
             Surface {
@@ -67,7 +71,6 @@ class TvJellyfinBrowseTest {
                     onSeries = onSeries,
                     catalogs = catalogs,
                     filters = filters,
-                    shelves = shelves,
                     resume = resume,
                     video = VideoState(),
                     actions = TvVideoActions(play = onPlay),
@@ -76,6 +79,11 @@ class TvJellyfinBrowseTest {
                     onOpenCatalog = onOpenCatalog,
                     onOpenShow = { _, _ -> },
                     onCloseShow = {},
+                    rows = rows ?: TvBrowseRows(
+                        loads = catalogs.associate { c ->
+                            browseRowKey(c, series) to (shelves.firstOrNull { it.catalog == c }?.let { BrowseRowLoad.Ready(it) } ?: BrowseRowLoad.Empty)
+                        },
+                    ),
                 )
             }
         }
@@ -188,5 +196,43 @@ class TvJellyfinBrowseTest {
         compose.setContent { Screen(rows.map { it.catalog }, rows) }
 
         assertTrue(compose.onAllNodesWithText("Continue Playing").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun `a row still out draws its heading over placeholders and asks for itself once`() {
+        val asked = mutableListOf<String>()
+        val popular = catalog("popular", "Popular")
+        compose.setContent {
+            Screen(listOf(popular), emptyList(), rows = TvBrowseRows(onNeed = { c, _ -> asked += c.libraryId }))
+        }
+
+        compose.onNodeWithText("Popular").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithText("See all").fetchSemanticsNodes().isEmpty())
+        assertEquals(listOf("jellyfin:s:popular"), asked)
+    }
+
+    @Test
+    fun `rows scrolled far below the fold are not asked for`() {
+        val asked = mutableListOf<String>()
+        val many = (1..30).map { catalog("c$it", "Row $it") }
+        compose.setContent { Screen(many, emptyList(), rows = TvBrowseRows(onNeed = { c, _ -> asked += c.libraryId })) }
+        compose.waitForIdle()
+
+        assertTrue("asked ${asked.size} of 30 rows", asked.size in 1..10)
+    }
+
+    @Test
+    fun `Search shows the groups the search found, one shelf per catalog`() {
+        val found = BrowseSearchState(
+            query = "heat",
+            groups = listOf(shelf("popular", "Popular", "Heat"), shelf("recent", "Recently Added", "Heat 2")),
+        )
+        val popular = catalog("popular", "Popular")
+        compose.setContent { Screen(listOf(popular), emptyList(), rows = TvBrowseRows(search = found)) }
+
+        compose.onNodeWithText("Search").performClick()
+
+        compose.onNodeWithText("Heat").assertIsDisplayed()
+        compose.onNodeWithText("Recently Added").assertIsDisplayed()
     }
 }

@@ -4,6 +4,14 @@ Written for someone upgrading, not for someone reading the diff. The detailed en
 lives in `internal/changelog/changelog.json`; this file is what a user needs to know.
 
 
+## 2026-12-11 — 0.2.22
+
+### Android phone
+- Version chooser no longer shows "Versions (0)" on AIOStreams/Jellyfin titles. The dialog first asks for all copies; if the server returns an error or no playable versions, it falls back to the plain request, so titles with many debrid copies list them again. Empty state shows the server's reason and a Retry button. Tier chips (4K, 1080p, 720p) each show the top 25 by resolution then size; per-tier count is configurable (10/25/50/100).
+
+### Android phone + TV
+- Jellyfin library page is now Netflix-style poster rows on both phone and TV. A Movies/Series segmented switch hides the tab with no catalogs. Continue Playing sits on top with resume bars. One horizontal row per catalog (~20 2:3 poster cards, episode caption S1E2 · Title, press resumes from stop point). "See all" opens a paged grid; Filters consolidates genre, year and language. D-pad navigation on TV. Row visibility and order are per-profile: show/hide/reorder catalog rows, filter-only catalogs are hidden by default.
+
 ## 2026-12-10 — 0.2.21
 
 ### Android phone

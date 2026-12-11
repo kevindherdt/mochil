@@ -59,4 +59,34 @@ class VideoVersionControlsTest {
         compose.onNodeWithText("Ready only", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Versions (3)").assertExists()
     }
+
+    @Test fun aTitleWithNoCopiesSaysWhyAndCanBeRetried() {
+        val refused = VideoVersionChoice(item, listOf(VideoPlaybackVersion(id = "n", label = "Not playable", notice = "Every addon timed out.")))
+        var retried = 0
+        compose.setContent {
+            MaterialTheme { VideoVersionDialog(refused, false, {}, {}, view = VersionView(), onView = {}, onRetry = { retried++ }) }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Every addon timed out.").assertExists()
+        compose.onNodeWithText("Ready only", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Retry").performClick()
+        assertEquals(1, retried)
+    }
+
+    @Test fun theCapChipStepsThroughTheChoicesAndTheHeadingNamesWhatWasLeftOut() {
+        val many = (1..30).map { copy("u$it", 2160, true) }
+        var latest = VersionView(perTier = 10)
+        compose.setContent {
+            MaterialTheme {
+                var view by remember { mutableStateOf(VersionView(perTier = 10)) }
+                VideoVersionDialog(VideoVersionChoice(item, many), false, {}, {}, view = view, onView = { view = it; latest = it })
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Showing 4K 10 of 30").assertExists()
+        compose.onNodeWithText("10 per size").performClick()
+        compose.waitForIdle()
+        assertEquals(25, latest.perTier)
+        compose.onNodeWithText("Showing 4K 25 of 30").assertExists()
+    }
 }

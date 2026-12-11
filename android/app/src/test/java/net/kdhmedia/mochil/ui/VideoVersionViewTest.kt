@@ -33,13 +33,13 @@ class VideoVersionViewTest {
 
     @Test fun bestKeepsServerOrderAndLiftsReadyCopies() {
         val view = VersionView(cachedOnly = false)
-        // Cached first, unknown next, uncached last; the server's order inside each group.
-        assertEquals(listOf("a1080", "c2160", "e1080-big", "d720", "b2160-uncached"), ids(view))
+        // 4K, then 1080p, then 720p; inside a size cached first, unknown next, uncached last, server order otherwise.
+        assertEquals(listOf("c2160", "b2160-uncached", "a1080", "e1080-big", "d720"), ids(view))
     }
 
     @Test fun readyOnlyDropsUncachedButKeepsUnknown() {
         val arranged = arrangeVersions(list, VersionView(cachedOnly = true))
-        assertEquals(listOf("a1080", "c2160", "e1080-big", "d720"), arranged.rows.map { it.id })
+        assertEquals(listOf("c2160", "a1080", "e1080-big", "d720"), arranged.rows.map { it.id })
         assertEquals(1, arranged.hiddenUncached)
         assertEquals(5, arranged.total)
     }
@@ -78,5 +78,41 @@ class VideoVersionViewTest {
         val arranged = arrangeVersions(listOf(notice, copy("a", 1080, 1)), VersionView(tier = VersionTier.Uhd))
         assertEquals(listOf(""), arranged.rows.map { it.id })
         assertEquals(0, arranged.shown)
+    }
+
+    @Test fun sizeOrderStillKeepsTheSizesInTheirOwnGroups() {
+        val mixed = listOf(copy("hd", 720, 50), copy("full", 1080, 40), copy("uhd", 2160, 1), copy("sd", 480, 90))
+        assertEquals(listOf("uhd", "full", "hd", "sd"), ids(VersionView(order = VersionOrder.Size), mixed))
+        assertEquals(listOf("uhd", "full", "hd", "sd"), ids(VersionView(order = VersionOrder.Resolution), mixed))
+    }
+
+    @Test fun theCapIsConfigurableAndSaysWhatItLeftOut() {
+        val many = (1..40).map { copy("u$it", 2160, it.toLong()) } + (1..30).map { copy("f$it", 1080, it.toLong()) }
+        val arranged = arrangeVersions(many, VersionView(perTier = 10))
+        assertEquals(20, arranged.rows.size)
+        assertEquals(List(10) { "u${it + 1}" } + List(10) { "f${it + 1}" }, arranged.rows.map { it.id })
+        assertEquals("4K 10 of 40 · 1080p 10 of 30", arranged.capNote)
+        assertEquals("", arrangeVersions(many, VersionView(perTier = 100)).capNote)
+        assertEquals(25, VersionView().perTier)
+        assertEquals(listOf(10, 25, 50, 100), VersionView.PerTierChoices)
+    }
+
+    @Test fun aTelevisionKeepsOneFlatListInTheServersOrder() {
+        // No size groups: a cached 1080p still leads a cached 4K because the server listed it first.
+        val tv = arrangeVersions(list, VersionView.Television).rows.map { it.id }
+        assertEquals(listOf("a1080", "c2160", "e1080-big", "d720", "b2160-uncached"), tv)
+    }
+
+    @Test fun unknownReadinessIsNeverTreatedAsUncached() {
+        val allUnknown = listOf(copy("a", 1080, 5, cached = null), copy("b", 720, 2, cached = null))
+        val arranged = arrangeVersions(allUnknown, VersionView(cachedOnly = true))
+        assertEquals(listOf("a", "b"), arranged.rows.map { it.id })
+        assertEquals(0, arranged.hiddenUncached)
+    }
+
+    @Test fun aTitleWithOnlyNoticesReportsTheirSentencesOnce() {
+        val arranged = arrangeVersions(listOf(notice, notice.copy(id = "n2")), VersionView())
+        assertEquals(0, arranged.shown)
+        assertEquals(listOf("Nothing found"), arranged.notices)
     }
 }

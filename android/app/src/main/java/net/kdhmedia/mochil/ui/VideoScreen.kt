@@ -115,6 +115,7 @@ fun VideoScreen(
             onDismiss = onCloseVersions,
             view = versionView,
             onView = { versionView = it; versionStore.write(it) },
+            onRetry = { onVersions(choice.item) },
         )
     }
     // Only the movie's catalogue key is saved across a rotation: the item itself is looked up from the shelf again
