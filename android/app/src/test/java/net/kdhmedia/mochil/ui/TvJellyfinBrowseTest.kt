@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import net.kdhmedia.mochil.ui.theme.AppThemeSelection
@@ -49,6 +50,8 @@ class TvJellyfinBrowseTest {
         catalogs: List<VideoCatalog>,
         shelves: List<VideoBrowseShelf>,
         filters: List<VideoCatalog> = emptyList(),
+        resume: List<VideoItem> = emptyList(),
+        onPlay: (VideoItem) -> Unit = {},
         seriesAvailable: Boolean = true,
         series: Boolean = false,
         onSeries: (Boolean) -> Unit = {},
@@ -65,8 +68,9 @@ class TvJellyfinBrowseTest {
                     catalogs = catalogs,
                     filters = filters,
                     shelves = shelves,
+                    resume = resume,
                     video = VideoState(),
-                    actions = TvVideoActions(),
+                    actions = TvVideoActions(play = onPlay),
                     auth = null,
                     artwork = { it },
                     onOpenCatalog = onOpenCatalog,
@@ -150,5 +154,39 @@ class TvJellyfinBrowseTest {
         compose.onNodeWithText("By Year").performClick()
 
         assertEquals("jellyfin:s:year", opened?.libraryId)
+    }
+
+    private fun resuming(id: String, title: String, show: String = "", episode: Int = 0, episodeTitle: String = "") =
+        VideoItem(id, "jellyfin:s:popular", title, show, if (episode > 0) 1 else 0, episode, 3600.0, "/art", "/s", "", 1800.0, emptyList(), episodeTitle = episodeTitle)
+
+    @Test
+    fun `Continue Playing is the first shelf and plays the title from where it stopped`() {
+        var played: VideoItem? = null
+        val rows = listOf(shelf("popular", "Popular", "Heat"))
+        val resume = listOf(resuming("r1", "Ronin"))
+        compose.setContent { Screen(rows.map { it.catalog }, rows, resume = resume, onPlay = { played = it }) }
+
+        compose.onNodeWithText("Continue Playing").assertIsDisplayed()
+        compose.onNodeWithText("Popular").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Artwork for Ronin").performClick()
+
+        assertEquals("r1", played?.id)
+    }
+
+    @Test
+    fun `an episode on Continue Playing names its series and place`() {
+        val resume = listOf(resuming("e1", "Severance", show = "Severance", episode = 2, episodeTitle = "Half Loop"))
+        compose.setContent { Screen(emptyList(), emptyList(), resume = resume, series = true) }
+
+        compose.onNodeWithText("Severance").assertIsDisplayed()
+        compose.onNodeWithText("S1E2 · Half Loop").assertIsDisplayed()
+    }
+
+    @Test
+    fun `nothing part-way through draws no Continue Playing heading`() {
+        val rows = listOf(shelf("popular", "Popular", "Heat"))
+        compose.setContent { Screen(rows.map { it.catalog }, rows) }
+
+        assertTrue(compose.onAllNodesWithText("Continue Playing").fetchSemanticsNodes().isEmpty())
     }
 }

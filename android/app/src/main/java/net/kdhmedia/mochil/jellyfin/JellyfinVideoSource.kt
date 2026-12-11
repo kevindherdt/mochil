@@ -10,6 +10,7 @@ import net.kdhmedia.mochil.video.VideoShow
 import net.kdhmedia.mochil.video.VideoTitleDetails
 import net.kdhmedia.mochil.video.source.JELLYFIN_SOURCE_PREFIX
 import net.kdhmedia.mochil.video.source.VideoPlaybackPreparation
+import net.kdhmedia.mochil.video.source.VideoPlaybackVersion
 import net.kdhmedia.mochil.video.source.VideoSource
 import org.json.JSONObject
 
@@ -163,6 +164,16 @@ internal class JellyfinVideoSource(
         version = version,
     )
 
+    /** The chooser's list: the same reply, asked for without the server's limit on how many versions it carries. */
+    override fun listVersions(item: VideoItem, quality: PlaybackQuality): List<VideoPlaybackVersion> =
+        jellyfinPlaybackPreparation(
+            info = playbackInfo(item.id, quality, null, allVersions = true),
+            itemId = item.id,
+            base = base,
+            authorization = playbackHeaders(item),
+            version = null,
+        ).versions
+
     /**
      * The reply that makes a title playable, or the sentence explaining why it is not.
      *
@@ -170,10 +181,15 @@ internal class JellyfinVideoSource(
      * (`jellyfinPlaybackInfoBody`). An error body is read too: `404 NotAllowed` and `NoCompatibleStream` both arrive as
      * a readable reason, and reading it is what keeps a specific failure from being reported as a generic one.
      */
-    private fun playbackInfo(itemId: String, quality: PlaybackQuality, version: String?): JellyfinPlaybackInfo {
+    private fun playbackInfo(
+        itemId: String,
+        quality: PlaybackQuality,
+        version: String?,
+        allVersions: Boolean = false,
+    ): JellyfinPlaybackInfo {
         val url = jellyfinPlaybackInfoUrl(base, itemId, version.orEmpty())
         val response = try {
-            transport.post(url, headers, jellyfinPlaybackInfoBody(quality.jellyfinMaxBitrateKbps()))
+            transport.post(url, headers, jellyfinPlaybackInfoBody(quality.jellyfinMaxBitrateKbps(), allVersions))
         } catch (failure: IOException) {
             throw JellyfinError.Unreachable(failure, connection.serverUrl)
         }

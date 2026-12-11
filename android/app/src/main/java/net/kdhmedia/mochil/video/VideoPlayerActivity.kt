@@ -105,9 +105,9 @@ class VideoPlayerActivity : ComponentActivity() {
         if (libraryId.isBlank() || itemId.isBlank() || playbackEntries[activeIndex].url.isBlank()) return finish()
 
         val dataSource = videoPlaybackDataSource(this, playbackEntries, credential)
-        val exoPlayer = ExoPlayer.Builder(this).setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(dataSource)).build()
+        val exoPlayer = ExoPlayer.Builder(this).setSeekBackIncrementMs(VIDEO_SKIP_MS).setSeekForwardIncrementMs(VIDEO_SKIP_MS).setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(dataSource)).build()
         player = exoPlayer
-        playerOverlay = VideoPlayerOverlay(this, onClose = ::closePlayer, onRotate = ::toggleOrientation, onAudioTracks = ::showAudioTracks, onSubtitleTracks = ::showSubtitleTracks, onPictureInPicture = ::enterVideoPictureInPicture, onVersions = ::showVersions, versionCount = videoPlayableVersions(playbackEntries[activeIndex]).size, title = playbackEntries[activeIndex].title, television = television)
+        playerOverlay = VideoPlayerOverlay(this, onClose = ::closePlayer, onRotate = ::toggleOrientation, onAudioTracks = ::showAudioTracks, onSubtitleTracks = ::showSubtitleTracks, onPictureInPicture = ::enterVideoPictureInPicture, onPlaybackSpeed = { showVideoPlaybackSpeed(this, exoPlayer) }, onVersions = ::showVersions, versionCount = videoPlayableVersions(playbackEntries[activeIndex]).size, title = playbackEntries[activeIndex].title, television = television)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (!playerOverlay.dismissMenu()) closePlayer() }
         })

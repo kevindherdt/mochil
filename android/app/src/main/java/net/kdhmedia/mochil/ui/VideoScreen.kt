@@ -47,6 +47,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -104,11 +105,16 @@ fun VideoScreen(
     // One dialog for the whole screen, driven by the ViewModel's single chooser state: the version list is not part of
     // the movie's own state, so it survives the detail page being rebuilt and closes the same way from anywhere.
     state.versionChoice?.let { choice ->
+        val context = LocalContext.current
+        val versionStore = remember { VersionViewStore(context) }
+        var versionView by remember { mutableStateOf(versionStore.read()) }
         VideoVersionDialog(
             choice = choice,
             television = false,
             onPick = onPickVersion,
             onDismiss = onCloseVersions,
+            view = versionView,
+            onView = { versionView = it; versionStore.write(it) },
         )
     }
     // Only the movie's catalogue key is saved across a rotation: the item itself is looked up from the shelf again

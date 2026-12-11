@@ -23,6 +23,7 @@ internal class VideoPlayerOverlay(
     onAudioTracks: () -> Unit,
     onSubtitleTracks: () -> Unit,
     onPictureInPicture: () -> Unit,
+    onPlaybackSpeed: () -> Unit = {},
     onVersions: () -> Unit = {},
     versionCount: Int = 0,
     title: String = "",
@@ -43,15 +44,12 @@ internal class VideoPlayerOverlay(
         setPadding(dp(6), dp(6), dp(6), dp(6))
         background = roundedBackground(0xE61A1A1E.toInt(), dp(12).toFloat())
 
-        // A TV is never turned on its side and rarely floats a window, so those two only clutter its menu.
-        // On mobile, audio/subtitle selection already has a quick-access path in the bottom bar
-        // (audioLabel/subtitleLabel), so this overflow menu does not duplicate those entries.
-        if (!isTelevision) {
-            addView(menuAction("Rotate", R.drawable.ic_player_rotate) { onRotate() })
-            addView(menuAction("Picture in picture", R.drawable.ic_player_pip) { onPictureInPicture() })
-        }
+        // A TV is never turned on its side and rarely floats a window, so those entries only clutter its menu.
+        // On mobile, audio, subtitles and rotate live in the bottom bar, so this settings menu does not
+        // duplicate them. There is no Close entry: Back (and the arrow in the title bar) already leaves the video.
+        addView(menuAction("Playback speed", R.drawable.ic_player_speed) { onPlaybackSpeed() })
+        if (!isTelevision) addView(menuAction("Picture in picture", R.drawable.ic_player_pip) { onPictureInPicture() })
         addView(versionsAction)
-        addView(menuAction("Close video", R.drawable.ic_player_close) { onClose() })
         visibility = GONE
     }
     private val trackMenu = LinearLayout(context).apply {
@@ -73,8 +71,8 @@ internal class VideoPlayerOverlay(
         visibility = GONE
     }
     private val more = ImageButton(context).apply {
-        setImageResource(if (isTelevision) R.drawable.ic_player_settings else R.drawable.ic_player_more)
-        contentDescription = "More video options"
+        setImageResource(R.drawable.ic_player_settings)
+        contentDescription = "Settings"
         setColorFilter(Color.WHITE)
         background = focusBackground()
         setOnClickListener { toggleMenu(menu, this) }
@@ -82,7 +80,7 @@ internal class VideoPlayerOverlay(
     }
     private val back = ImageButton(context).apply {
         setImageResource(R.drawable.ic_player_back)
-        contentDescription = "Close video"
+        contentDescription = "Back"
         setColorFilter(Color.WHITE)
         background = focusBackground()
         setOnClickListener { onClose() }
@@ -98,11 +96,22 @@ internal class VideoPlayerOverlay(
     }
     private val subtitleLabel = labelled("Subtitles", R.drawable.ic_player_subtitles) { onSubtitleTracks() }
     private val audioLabel = labelled("Audio tracks", R.drawable.ic_player_audio) { onAudioTracks() }
+    // Rotate sits beside the track buttons rather than inside the settings menu: it is used mid-film, so it
+    // gets one tap, and an icon alone is enough because the glyph is unambiguous.
+    private val rotateButton = ImageButton(context).apply {
+        setImageResource(R.drawable.ic_player_rotate)
+        contentDescription = "Rotate"
+        setColorFilter(Color.WHITE)
+        background = focusBackground()
+        setOnClickListener { onRotate() }
+        layoutParams = LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.MATCH_PARENT)
+    }
     private val bottomRow = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
-        setPadding(dp(8), 0, dp(8), 0)
+        setPadding(dp(8), 0, dp(64), 0)
         addView(subtitleLabel)
         addView(audioLabel)
+        addView(rotateButton)
         visibility = GONE
     }
     private val message = TextView(context).apply {
@@ -162,9 +171,12 @@ internal class VideoPlayerOverlay(
             addView(heading, LayoutParams(LayoutParams.MATCH_PARENT, dp(48), Gravity.TOP or Gravity.START).apply { topMargin = dp(12); marginStart = dp(68); marginEnd = dp(72) }.also { heading.gravity = Gravity.CENTER_VERTICAL })
         }
         if (!television) addView(bottomRow, LayoutParams(LayoutParams.MATCH_PARENT, dp(48), Gravity.BOTTOM or Gravity.START).apply { bottomMargin = dp(8) })
-        addView(more, LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { topMargin = dp(12); marginEnd = dp(12) })
+        // One settings gear: bottom-right on a phone, in the same row as the other bottom-bar buttons; top-right on TV.
+        if (television) addView(more, LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { topMargin = dp(12); marginEnd = dp(12) })
+        else addView(more, LayoutParams(dp(48), dp(48), Gravity.BOTTOM or Gravity.END).apply { bottomMargin = dp(8); marginEnd = dp(8) })
         if (television) addView(tracks, LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { topMargin = dp(12); marginEnd = dp(64) })
-        addView(menu, LayoutParams(dp(210), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = dp(68); marginEnd = dp(12) })
+        addView(menu, if (television) LayoutParams(dp(210), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = dp(68); marginEnd = dp(12) }
+        else LayoutParams(dp(230), LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { bottomMargin = dp(64); marginEnd = dp(8) })
         if (television) addView(trackMenu, LayoutParams(dp(210), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = dp(68); marginEnd = dp(12) })
         addView(messagePanel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { marginStart = dp(24); marginEnd = dp(24); bottomMargin = dp(190) })
         addView(
@@ -309,7 +321,7 @@ internal class VideoPlayerOverlay(
         gravity = Gravity.CENTER_VERTICAL
         compoundDrawablePadding = dp(8)
         setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
-        setPadding(dp(12), 0, dp(16), 0)
+        setPadding(dp(10), 0, dp(12), 0)
         isFocusable = true
         background = focusBackground()
         setOnClickListener { action() }

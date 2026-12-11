@@ -96,6 +96,8 @@ internal data class JellyfinSourceFacts(
     val indexer: String = "",
     val service: String = "",
     val notice: String = "",
+    /** Whether the debrid service already holds the file (so it plays at once); null when the server did not say. */
+    val cached: Boolean? = null,
 )
 
 /**
@@ -105,12 +107,16 @@ internal data class JellyfinSourceFacts(
  * reply is `NoCompatibleStream` and no version plays. `IsPlayback` asks for the resolved list rather than the stubs an
  * item page lists. `SkipSubtitles` keeps a play from waiting on a subtitle search. [maxBitrateKbps] is the quality
  * ceiling the user set, and is left out when they asked for the file as it is.
+ *
+ * [allVersions] sets `AllVersions`, which lifts the server's limit on how many versions one reply lists. Only the
+ * chooser asks for it: playing a title needs one version, and every row of the list carries a link and headers.
  */
-internal fun jellyfinPlaybackInfoBody(maxBitrateKbps: Int? = null): String = JSONObject()
+internal fun jellyfinPlaybackInfoBody(maxBitrateKbps: Int? = null, allVersions: Boolean = false): String = JSONObject()
     .put("EnableRequiredHttpHeaders", true)
     .put("IsPlayback", true)
     .put("SkipSubtitles", true)
     .apply { maxBitrateKbps?.takeIf { it > 0 }?.let { put("MaxStreamingBitrate", it) } }
+    .apply { if (allVersions) put("AllVersions", true) }
     .toString()
 
 /**
@@ -169,6 +175,7 @@ private fun jellyfinSourceFacts(value: JSONObject): JellyfinSourceFacts {
         indexer = extension.optString("indexer").trim().take(40),
         service = extension.optString("service").trim().take(40),
         notice = extension.optString("notice").trim().take(240),
+        cached = if (extension.isNull("cached")) null else extension.optBoolean("cached"),
     )
 }
 
@@ -298,6 +305,7 @@ private fun jellyfinVersionRow(
         height = source.height,
         sizeBytes = source.sizeBytes,
         details = jellyfinVersionDetails(source),
+        cached = source.facts.cached,
         url = url,
         fallbackUrl = jellyfinAbsoluteUrl(base, source.transcodingUrl),
         headers = jellyfinVersionHeaders(base, authorization, source, url),

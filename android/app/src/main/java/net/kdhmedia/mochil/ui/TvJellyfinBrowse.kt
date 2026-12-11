@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -53,8 +54,8 @@ import net.kdhmedia.mochil.video.VideoShow
 import net.kdhmedia.mochil.video.VideoState
 
 /**
- * A Jellyfin server opened on the television: one choice at the top (Movies or Series) and, under it, a row per
- * catalog of that kind — "Popular", "Recently Added", "Netflix" — each a shelf of posters.
+ * A Jellyfin server opened on the television: one choice at the top (Movies or Series) and, under it, "Continue
+ * Playing" when something is part-way through, then a row per catalog of that kind — "Popular", "Recently Added", "Netflix" — each a shelf of posters.
  *
  * The shape is the one a streaming service uses because it answers "what is on this server" before it asks "which of
  * eighteen lists do you want": the screen this replaced was a heading, nine chips, another heading and the same nine
@@ -75,6 +76,7 @@ internal fun TvJellyfinBrowse(
     catalogs: List<VideoCatalog>,
     filters: List<VideoCatalog>,
     shelves: List<VideoBrowseShelf>,
+    resume: List<VideoItem> = emptyList(),
     video: VideoState,
     actions: TvVideoActions,
     auth: String?,
@@ -144,6 +146,9 @@ internal fun TvJellyfinBrowse(
                         modifier = Modifier.padding(start = 8.dp, top = 24.dp),
                     )
                 }
+            }
+            if (resume.isNotEmpty()) {
+                item(key = "continue") { TvContinueShelf(resume, auth, artwork, onPlay = actions.play) }
             }
             items(shelves, key = { it.catalog.libraryId }) { shelf ->
                 TvBrowseShelf(
@@ -278,6 +283,51 @@ private fun TvBrowseShelf(
     }
 }
 
+/**
+ * What the owner is part-way through, as the page's first row: landscape cards with a progress bar, because a person
+ * resuming something recognises the frame they stopped at faster than a poster. Pressing a card plays it from where it
+ * left off — this row is a shortcut back into a title, so it skips the detail page the other rows open.
+ *
+ * A film draws its backdrop when the listing has one and its poster otherwise; an episode draws its still. An episode is captioned with its place in the series, which its own title alone does not say.
+ */
+@Composable
+private fun TvContinueShelf(
+    items: List<VideoItem>,
+    auth: String?,
+    artwork: (String) -> String,
+    onPlay: (VideoItem) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            TV_BROWSE_CONTINUE,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(start = 8.dp, end = 24.dp, top = 4.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(items, key = { it.id }) { item ->
+                val episode = item.show.isNotBlank()
+                val still = if (episode || item.backdropPath.isBlank()) item.artworkPath else item.backdropPath
+                val place = if (item.episode > 0) "S${item.season}E${item.episode}" else ""
+                TvBrowsePoster(
+                    title = tvCleanTitle(item.show.ifBlank { item.displayTitle }),
+                    art = artwork(still),
+                    auth = auth,
+                    progress = item.progressFraction,
+                    width = TV_CONTINUE_CARD_WIDTH,
+                    aspect = 16f / 9f,
+                    caption = if (episode) listOf(place, item.episodeTitle).filter(String::isNotBlank).joinToString(" · ") else "",
+                    onClick = { onPlay(item) },
+                )
+            }
+        }
+    }
+}
+
 /** One poster on a browse row: 2:3 artwork with its title beneath, because a poster is not legible from a couch. */
 @Composable
 private fun TvBrowsePoster(
@@ -286,6 +336,9 @@ private fun TvBrowsePoster(
     auth: String?,
     progress: Float,
     modifier: Modifier = Modifier,
+    width: Dp = TV_BROWSE_POSTER_WIDTH,
+    aspect: Float = 2f / 3f,
+    caption: String = "",
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -296,13 +349,13 @@ private fun TvBrowsePoster(
     var tileSize by remember { mutableStateOf(IntSize.Zero) }
     val ring = with(LocalDensity.current) { 8.dp.toPx() }
     Column(
-        modifier = modifier.width(TV_BROWSE_POSTER_WIDTH),
+        modifier = modifier.width(width),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(2f / 3f)
+                .aspectRatio(aspect)
                 .bringIntoViewRequester(tile)
                 .onSizeChanged { tileSize = it }
                 .onFocusChanged { state ->
@@ -336,6 +389,16 @@ private fun TvBrowsePoster(
             textAlign = TextAlign.Start,
             modifier = Modifier.padding(horizontal = 2.dp),
         )
+        if (caption.isNotBlank()) {
+            Text(
+                caption,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 2.dp),
+            )
+        }
     }
 }
 
@@ -348,10 +411,14 @@ private val TV_BROWSE_INSET = 20.dp
 /** 96dp of poster is six across a 960dp television at this gap, the density the shelves were measured at. */
 private val TV_BROWSE_POSTER_WIDTH = 96.dp
 
+/** A 16:9 card this wide is 95dp tall: the shelf and the first catalog row both fit a 540dp screen. */
+private val TV_CONTINUE_CARD_WIDTH = 168.dp
+
 private val TV_BROWSE_POSTER_SHAPE = RoundedCornerShape(8.dp)
 
 internal const val TV_BROWSE_MOVIES = "Movies"
 internal const val TV_BROWSE_SERIES = "Series"
 internal const val TV_BROWSE_FILTERS = "Filters"
+internal const val TV_BROWSE_CONTINUE = "Continue Playing"
 internal const val TV_BROWSE_SEE_ALL = "See all"
 internal const val TV_BROWSE_EMPTY = "This server has no libraries"

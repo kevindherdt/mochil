@@ -6,7 +6,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -51,16 +61,20 @@ class MiniPlayerTest {
 
     private val timeline = MutableStateFlow(PlaybackTimelineState(positionMs = 42_000, durationMs = 238_000))
 
+    private var toggles = 0
+    private var closes = 0
+    private var expands = 0
+
     @Composable
-    private fun Host(title: String) {
+    private fun Host(title: String, playing: Boolean = true) {
         MochilTheme(AppThemeSelection(AppPalette.Tide, AppThemeMode.Dark), glow = false) {
             Surface(Modifier.width(390.dp).testTag("host"), color = MaterialTheme.colorScheme.background) {
                 MiniPlayer(
-                    state = PlaybackDockState(current = track(title), isPlaying = true),
+                    state = PlaybackDockState(current = track(title), isPlaying = playing),
                     timeline = timeline,
-                    onToggle = {},
-                    onClose = {},
-                    onExpand = {},
+                    onToggle = { toggles++ },
+                    onClose = { closes++ },
+                    onExpand = { expands++ },
                     navigationInset = false,
                 )
             }
@@ -79,6 +93,41 @@ class MiniPlayerTest {
         val title = "Kensington Nights (Extended Mix) — Live at the Roundhouse"
         compose.setContent { Host(title) }
         compose.onNodeWithText(title, useUnmergedTree = true).assertWidthIsAtLeast(220.dp)
+    }
+
+    @Test fun `the bar spans the screen from edge to edge`() {
+        compose.setContent { Host("Main Title") }
+        compose.onNodeWithTag("host").assertWidthIsEqualTo(390.dp)
+        compose.onNodeWithTag("mini-player").assertWidthIsEqualTo(390.dp)
+    }
+
+    @Test fun `pause is the biggest target and stop sits beside it, clear of it`() {
+        compose.setContent { Host("Main Title") }
+        val pause = compose.onNodeWithContentDescription("Pause").assertHasClickAction()
+        pause.assertWidthIsAtLeast(56.dp).assertHeightIsAtLeast(56.dp)
+        val stop = compose.onNodeWithContentDescription("Stop and close player").assertHasClickAction()
+        stop.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        val gap = stop.getUnclippedBoundsInRoot().left - pause.getUnclippedBoundsInRoot().right
+        assertTrue("pause and stop must be 12dp apart, were $gap", gap >= 12.dp)
+        assertTrue(stop.getUnclippedBoundsInRoot().right <= 390.dp)
+    }
+
+    @Test fun `the buttons do what they say`() {
+        compose.setContent { Host("Main Title", playing = false) }
+        compose.onNodeWithContentDescription("Play").performClick()
+        compose.onNodeWithContentDescription("Stop and close player").performClick()
+        assertEquals(1, toggles)
+        assertEquals(1, closes)
+        assertEquals(0, expands)
+    }
+
+    @Test fun `the bar says it opens and a tap or a swipe up opens it`() {
+        compose.setContent { Host("Main Title") }
+        compose.onNodeWithContentDescription("Drag up or tap to open the player", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("mini-player").performClick()
+        assertEquals(1, expands)
+        compose.onNodeWithTag("mini-player").performTouchInput { swipeUp() }
+        assertEquals(2, expands)
     }
 
     @Test fun `golden mini player`() {

@@ -109,6 +109,7 @@ internal fun encodeVideoPlaybackVersions(versions: List<VideoPlaybackVersion>): 
                         put("details", JSONArray().apply { version.details.forEach { put(it) } })
                     }
                     if (version.notice.isNotBlank()) put("notice", version.notice)
+                    version.cached?.let { put("cached", it) }
                     if (version.url.isNotBlank()) put("url", version.url)
                     if (version.fallbackUrl.isNotBlank()) put("fallback", version.fallbackUrl)
                     if (version.headers.isNotEmpty()) {
@@ -138,6 +139,7 @@ internal fun decodeVideoPlaybackVersions(encoded: String): List<VideoPlaybackVer
                 url = value.optString("url").take(4 * 1024),
                 fallbackUrl = value.optString("fallback").take(4 * 1024),
                 headers = readVideoPlaybackAuthorization(value.optJSONObject("auth")),
+                cached = if (value.has("cached")) value.optBoolean("cached") else null,
             )
         }
 }

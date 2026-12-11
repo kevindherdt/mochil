@@ -14,11 +14,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -67,8 +69,10 @@ internal val VersionSheetMaxWidthTv = 640.dp
  * own label (the file name) shows on a second line only under the remote's focus, so the line a person scans stays
  * the same height on every row. A notice row is shown with
  * its sentence and cannot be chosen — the server sends one when it found nothing, and offering it would start a player
- * on a link that does not exist. Nothing here sorts, filters or reshuffles: the rows arrive in the server's order and
- * are drawn in it, because that order is the person's formatter ranking.
+ * on a link that does not exist. The rows are arranged by [arrangeVersions] for [view]: the default only lifts copies
+ * known to start at once and otherwise keeps the server's order, because that order is the person's formatter ranking.
+ * A phone passes [onView] and gets the controls to filter by picture size, hide uncached copies and re-order; a
+ * television passes none and sees the ranked list alone.
  */
 @Composable
 internal fun VideoVersionDialog(
@@ -76,7 +80,10 @@ internal fun VideoVersionDialog(
     television: Boolean,
     onPick: (VideoPlaybackVersion) -> Unit,
     onDismiss: () -> Unit,
+    view: VersionView = VersionView.Television,
+    onView: ((VersionView) -> Unit)? = null,
 ) {
+    val arranged = remember(choice.versions, view) { arrangeVersions(choice.versions, view) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             modifier = Modifier
@@ -92,7 +99,11 @@ internal fun VideoVersionDialog(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = if (choice.loading) "Versions" else "Versions (${choice.choices.size})",
+                    text = when {
+                        choice.loading -> "Versions"
+                        arranged.shown == arranged.total -> "Versions (${arranged.total})"
+                        else -> "Versions (${arranged.shown} of ${arranged.total})"
+                    },
                     style = MaterialTheme.typography.titleMedium.copy(fontSize = MochilFontSize.s18),
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
@@ -107,7 +118,10 @@ internal fun VideoVersionDialog(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    else -> VersionRows(choice, television, onPick, Modifier.weight(1f, fill = false))
+                    else -> {
+                        if (onView != null) VersionControls(view, arranged.hiddenUncached, onView)
+                        VersionRows(choice, arranged.rows, television, onPick, Modifier.weight(1f, fill = false))
+                    }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Close") }
@@ -128,11 +142,11 @@ private class VersionColumns(television: Boolean) {
 @Composable
 private fun VersionRows(
     choice: VideoVersionChoice,
+    rows: List<VideoPlaybackVersion>,
     television: Boolean,
     onPick: (VideoPlaybackVersion) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val rows = choice.versions
     val firstPick = remember(rows) { rows.indexOfFirst { it.playable } }
     val requesters = remember(rows.size) { List(rows.size) { FocusRequester() } }
     // The row the remote is on. Focus and the scroll follow this index instead of the platform's focus search: inside
@@ -202,6 +216,32 @@ private fun VersionRows(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * The phone's filter and order controls: a picture size (or all), the order, and whether copies that must be fetched
+ * first are hidden. Chips scroll sideways so none wraps onto a second line.
+ */
+@Composable
+private fun VersionControls(view: VersionView, hiddenUncached: Int, onView: (VersionView) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(view.tier == null, { onView(view.copy(tier = null)) }, { Text("All") })
+            listOf(VersionTier.Uhd, VersionTier.FullHd, VersionTier.Hd).forEach { tier ->
+                FilterChip(view.tier == tier, { onView(view.copy(tier = tier)) }, { Text(tier.label) })
+            }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            VersionOrder.entries.forEach { order ->
+                FilterChip(view.order == order, { onView(view.copy(order = order)) }, { Text(order.label) })
+            }
+            FilterChip(
+                selected = view.cachedOnly,
+                onClick = { onView(view.copy(cachedOnly = !view.cachedOnly)) },
+                label = { Text(if (view.cachedOnly && hiddenUncached > 0) "Ready only (+$hiddenUncached hidden)" else "Ready only") },
+            )
         }
     }
 }

@@ -7,6 +7,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -60,13 +61,47 @@ class VideoOverlayFocusTest {
             }
             return null
         }
-        val more = find(overlay, "More video options")!!
+        val more = find(overlay, "Settings")!!
         more.performClick()
         assertTrue(find(overlay, "Audio track") == null)
         assertTrue(find(overlay, "Subtitle track") == null)
-        assertTrue(find(overlay, "Rotate")!!.isShown)
         assertTrue(find(overlay, "Picture in picture")!!.isShown)
-        assertTrue(find(overlay, "Close video")!!.isShown)
+        assertTrue(find(overlay, "Playback speed")!!.isShown)
+        assertTrue("Back leaves the video, so the menu has no Close entry", find(overlay, "Close video") == null)
+    }
+
+    @Test
+    fun `phone has one bottom bar with subtitles audio rotate and a single settings gear`() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val rotated = mutableListOf<String>()
+        val overlay = VideoPlayerOverlay(activity, {}, { rotated.add("rotate") }, {}, {}, {})
+        activity.setContentView(overlay)
+        overlay.setTrackAvailability(audio = true, subtitles = true)
+        overlay.setControlsVisible(true)
+        fun count(view: View, description: String): Int =
+            (if (view.contentDescription == description) 1 else 0) +
+                ((view as? ViewGroup)?.let { group -> (0 until group.childCount).sumOf { count(group.getChildAt(it), description) } } ?: 0)
+        fun find(view: View, description: String): View? {
+            if (view.contentDescription == description) return view
+            if (view is ViewGroup) for (index in 0 until view.childCount) {
+                find(view.getChildAt(index), description)?.let { return it }
+            }
+            return null
+        }
+        assertTrue(find(overlay, "Subtitles")!!.isShown)
+        assertTrue(find(overlay, "Audio tracks")!!.isShown)
+        assertEquals(1, count(overlay, "Settings"))
+        assertTrue(find(overlay, "Settings")!!.isShown)
+        val rotate = find(overlay, "Rotate")!!
+        assertTrue("Rotate is one tap away, not inside the menu", rotate.isShown)
+        rotate.performClick()
+        assertEquals(listOf("rotate"), rotated)
+        assertEquals("only the title bar's Back arrow leaves", 0, count(overlay, "Close video"))
+    }
+
+    @Test
+    fun `skip buttons step fifteen seconds both ways`() {
+        assertEquals(15_000L, VIDEO_SKIP_MS)
     }
 
     @Test
@@ -88,7 +123,7 @@ class VideoOverlayFocusTest {
         val audio = find(overlay, "Audio track")!!
         assertTrue(audio.isShown)
         assertTrue(audio.isFocused)
-        assertTrue(!find(overlay, "Close video")!!.isShown)
+        assertTrue(find(overlay, "Close video") == null)
         assertTrue(overlay.dismissMenu())
         assertTrue(tracks.isFocused)
         assertTrue(!audio.isShown)
@@ -110,7 +145,7 @@ class VideoOverlayFocusTest {
             return null
         }
         val tracks = find(overlay, "Audio and subtitles")!!
-        val more = find(overlay, "More video options")!!
+        val more = find(overlay, "Settings")!!
         tracks.performClick()
         val audio = find(overlay, "Audio track")!!
         val subtitles = find(overlay, "Subtitle track")!!
@@ -159,27 +194,28 @@ class VideoOverlayFocusTest {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val activated = mutableListOf<String>()
         val overlay = VideoPlayerOverlay(
-            activity, { activated.add("Close video") }, {},
-            { activated.add("Audio track") }, { activated.add("Subtitle track") }, {}, television = true,
+            activity, {}, {},
+            { activated.add("Audio track") }, { activated.add("Subtitle track") }, {},
+            onPlaybackSpeed = { activated.add("Playback speed") }, television = true,
         )
         activity.setContentView(overlay)
         overlay.setTrackAvailability(audio = true, subtitles = true)
         overlay.setControlsVisible(true)
 
         fun find(view: View, description: String): View? {
-            if (view.contentDescription == description && (description != "Close video" || view is TextView)) return view
+            if (view.contentDescription == description) return view
             if (view is ViewGroup) for (index in 0 until view.childCount) {
                 find(view.getChildAt(index), description)?.let { return it }
             }
             return null
         }
-        val more = find(overlay, "More video options")!!
+        val more = find(overlay, "Settings")!!
         for ((label, key) in listOf(
             "Audio track" to KeyEvent.KEYCODE_DPAD_CENTER,
             "Subtitle track" to KeyEvent.KEYCODE_ENTER,
-            "Close video" to KeyEvent.KEYCODE_DPAD_CENTER,
+            "Playback speed" to KeyEvent.KEYCODE_DPAD_CENTER,
         )) {
-            (if (label == "Close video") more else find(overlay, "Audio and subtitles")!!).performClick()
+            (if (label == "Playback speed") more else find(overlay, "Audio and subtitles")!!).performClick()
             val action = find(overlay, label)!!
             assertTrue("$label must take focus", action.requestFocus())
             assertTrue("$label must be focused", action.isFocused)
