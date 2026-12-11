@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
@@ -44,7 +43,10 @@ internal fun BoxScope.TvPlaybackDock(
     track ?: return
     val shape = RoundedCornerShape(14.dp)
     Surface(
-        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 44.dp, bottom = 12.dp).width(480.dp)
+        // Full width across the bottom, inset only by the safe area, so a remote reaches it with one press of Down
+        // instead of hunting a pill in the corner. The frame reserves this height, so it never covers a row.
+        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            .padding(horizontal = TvScreenInset, vertical = 12.dp)
             .focusRestorer().focusGroup(),
         shape = shape,
         color = androidx.compose.ui.graphics.Color.Transparent,

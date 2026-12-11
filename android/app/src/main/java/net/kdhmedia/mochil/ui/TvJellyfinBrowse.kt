@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -28,12 +29,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -101,16 +104,31 @@ internal fun TvJellyfinBrowse(
         if (openMovie != null || openShow != null || wasOpen) runCatching { contentFocus?.requestFocus() }
         wasOpen = openMovie != null || openShow != null
     }
-    // The rows are back: put the ring on the card that was opened, not on the first card of the page.
+    // The rows are back: put the ring on the card that was opened, not on the first card of the page. The card left the
+    // composition while the detail page was up, so its focus node is a frame or two younger than this effect.
     LaunchedEffect(openMovie, openShow, returnTo) {
         if (openMovie == null && openShow == null && returnTo != null) {
-            runCatching { returnFocus.requestFocus() }
+            repeat(4) {
+                if (runCatching { returnFocus.requestFocus() }.isSuccess) return@LaunchedEffect
+                withFrameNanos { }
+            }
             returnTo = null
         }
     }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        LazyColumn(
+    // A detail page is a screen, not a layer over the grid: while one is up the rows leave the composition, so their
+    // posters cannot show through it, and the title's backdrop gets the whole frame instead of the page's flat fill.
+    // The list state stays here so coming back lands on the same place, and the loader drops only rows still in flight.
+    val detailOpen = openMovie != null || openShow != null
+    val listState = rememberLazyListState()
+
+    Box(
+        Modifier.fillMaxSize().background(
+            if (detailOpen) Color.Transparent else MaterialTheme.colorScheme.background,
+        ),
+    ) {
+        if (!detailOpen) LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = TV_BROWSE_INSET, top = 20.dp, end = 12.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),

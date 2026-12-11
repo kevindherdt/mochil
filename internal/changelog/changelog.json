@@ -2,10 +2,24 @@
   "entries": [
     {
       "component": "android",
+      "version": "0.2.23",
+      "date": "2026-12-11",
+      "changes": [
+        "TV: the now-playing bar runs the full width along the bottom edge. It was a small pill in the corner, which a remote had to hunt for; Down from any row lands on it."
+      ],
+      "fixed": [
+        "Cover art shows again on Jellyfin libraries. A connection's poster page was asking the wrong backend for its artwork and its sign-in header, so every poster came back blank. The page now asks the server it belongs to.",
+        "The version chooser is back on the Jellyfin poster page, on phone and TV. Opening a title from a row resolved to the wrong backend, so the app thought the title had no other copies and offered only Resume. Every copy the server lists is reachable again.",
+        "TV Settings: subtitle text size and background are chooseable chips instead of a slider that held the remote's focus on Up and Down, which made every setting below it unreachable.",
+        "TV: a title page no longer draws over the poster rows it was opened from. Opening a title left the grid composed underneath it, so posters and their captions showed through the synopsis and the cast, and the title's own artwork was hidden behind the page's flat fill. The grid now leaves while a title is open and comes back where it was."
+      ]
+    },
+    {
+      "component": "android",
       "version": "0.2.22",
       "date": "2026-12-11",
       "new": [
-        "Phone version chooser no longer shows \"Versions (0)\" on AIOStreams/Jellyfin titles. The dialog first asks for all copies; if the server returns an error or no playable versions, it falls back to the plain request, so titles with many debrid copies list them again. Empty state shows the server's reason and a Retry button. Tier chips (4K, 1080p, 720p) each show the top 25 by resolution then size; per-tier count is configurable (10/25/50/100).",
+        "Phone version chooser no longer shows \"Versions (0)\" on Jellyfin titles. The dialog first asks for all copies; if the server returns an error or no playable versions, it falls back to the plain request, so titles with many debrid copies list them again. Empty state shows the server's reason and a Retry button. Tier chips (4K, 1080p, 720p) each show the top 25 by resolution then size; per-tier count is configurable (10/25/50/100).",
         "Phone and TV Jellyfin library page is now Netflix-style poster rows. A Movies/Series segmented switch hides the tab with no catalogs. Continue Playing sits on top with resume bars. One horizontal row per catalog (~20 2:3 poster cards, episode caption S1E2 · Title, press resumes from stop point). \"See all\" opens a paged grid; Filters consolidates genre, year and language. D-pad navigation on TV. Row visibility and order are per-profile: show/hide/reorder catalog rows, filter-only catalogs are hidden by default."
       ]
     },
@@ -17,7 +31,7 @@
         "Phone version chooser lists every available copy from the server, hides uncached copies by default (\"Ready only\" chip shows +N hidden), filters by 4K/1080p/720p tier chips, and orders by resolution then size so the best and safest versions appear first.",
         "Phone audio player is now a full-width bottom bar with a 56 dp accent play/pause circle, a separate 48 dp \"Stop and close\" button, a grab handle, and swipe-up or tap to open the full player.",
         "Phone video player gains 15 s skip forward/back buttons, a single bottom bar (Subtitles | Audio tracks | Rotate | Settings gear), no redundant Close entry (Back already exits), and a more reachable Rotate button. TV also loses its Close entry and second gear.",
-        "TV Jellyfin browse replaces the chip wall: Movies/Series tabs lead to a Continue Playing shelf (16:9 cards with progress, episode caption S1E2 \u00b7 Title, press resumes from stop point) followed by one horizontal shelf per configured catalog (Popular, Year, Language, Trending, Netflix, etc.)."
+        "TV Jellyfin browse replaces the chip wall: Movies/Series tabs lead to a Continue Playing shelf (16:9 cards with progress, episode caption S1E2 · Title, press resumes from stop point) followed by one horizontal shelf per configured catalog (Popular, Year, Language, Trending, Netflix, etc.)."
       ]
     },
     {
@@ -333,7 +347,7 @@
       "version": "0.2.1",
       "date": "2026-11-26",
       "fixed": [
-        "A series group that lists books with no series \u2014 \"Standalone books\" \u2014 now returns those books rather than an empty shelf, so a client that opens the group shows its titles."
+        "A series group that lists books with no series — \"Standalone books\" — now returns those books rather than an empty shelf, so a client that opens the group shows its titles."
       ]
     },
     {
@@ -344,7 +358,7 @@
         "The phone app is rebuilt around the web's design: a dock for Library, Discover, the assistant, Notes and Settings, with the libraries as scrollable pills marked by a glyph.",
         "Reading-status chips filter a shelf by All, In Progress or Unread, and the counts and paging follow the filter.",
         "Book, video and music cards share one shape: the kind glyph, volume plate and headphones on the artwork, a thin progress bar while reading and a tick when read, and video cards print the resolution the server probed.",
-        "Discover is four rails \u2014 continue reading, listening and watching, plus recently added \u2014 each drawn with the same cards a shelf uses.",
+        "Discover is four rails — continue reading, listening and watching, plus recently added — each drawn with the same cards a shelf uses.",
         "Settings is a hub of cards with an Appearance page that shows the four themes as swatches.",
         "The player's transport gained 15-second skips around a single play button, and the About page lists the version and the licence notices for the icons and bundled fonts."
       ],
@@ -380,7 +394,7 @@
       "version": "0.2.0",
       "date": "2026-11-25",
       "new": [
-        "Tasks: every tool in the editor now has its own row \u2014 Find ISBNs, Hardcover matches and Clean up titles \u2014 showing what it found, how much you have put aside and when it last ran, with Review, Discard rest and Re-run on the row. Putting the ISBN results aside no longer hides those books from the match run, and a batch can be reviewed and applied one task at a time instead of as one blended pile.",
+        "Tasks: every tool in the editor now has its own row — Find ISBNs, Hardcover matches and Clean up titles — showing what it found, how much you have put aside and when it last ran, with Review, Discard rest and Re-run on the row. Putting the ISBN results aside no longer hides those books from the match run, and a batch can be reviewed and applied one task at a time instead of as one blended pile.",
         "Playlists: make one, add tracks from the Now Playing screen, reorder or remove tracks, rename, delete and play the list in order. Every edit is guarded by the playlist's own revision, so a change made on another device is reported instead of overwritten.",
         "Clean up titles in the editor's Tasks panel, with the rules' findings shown before anything is staged."
       ],
@@ -431,7 +445,7 @@
       "version": "0.1.95",
       "date": "2026-11-24",
       "new": [
-        "A stale link to the old app now lands on the new one instead of an error page: everything under /legacy/ redirects home, except the three pages that have not been ported \u2014 the spreadsheet editor, managed import and the old chat."
+        "A stale link to the old app now lands on the new one instead of an error page: everything under /legacy/ redirects home, except the three pages that have not been ported — the spreadsheet editor, managed import and the old chat."
       ],
       "changes": [
         "The retired web app is gone. Its 245 modules and 19 000 lines of JavaScript existed only to draw the library screens the new app owns, and they were still being built, served and shipped in every release. What remains under /legacy/ is the three unported pages and the reader.",
@@ -455,11 +469,11 @@
         "The editor says so when a batch is larger than the server will save at once, instead of letting Review changes end in a refusal after two round trips."
       ],
       "fixed": [
-        "Applying one book from the review panel no longer resets every other book staged for \u201cback to the files\u201d: that batch-wide list was sent with the single book's save.",
-        "A search, filter, collection, sort or library change clears the selection, so \u201cMove or copy\u201d can no longer act on books that are not on the table \u2014 with 10 selected and a search showing 2, the table also read \u201cselect all\u201d as ticked.",
+        "Applying one book from the review panel no longer resets every other book staged for “back to the files”: that batch-wide list was sent with the single book's save.",
+        "A search, filter, collection, sort or library change clears the selection, so “Move or copy” can no longer act on books that are not on the table — with 10 selected and a search showing 2, the table also read “select all” as ticked.",
         "While the review panel is open the table's cells are closed for editing: the panel shows a snapshot, and a cell edited behind it was written by Apply without appearing in the diff.",
         "Writing metadata into a book's folder no longer leaves a half-written metadata.opf when the write is interrupted, and the sidecar write now reaches the disk before it replaces the old file.",
-        "A Calibre backup that was cut short by a crash no longer makes every later attempt fail with \u201cexisting Calibre backup is invalid\u201d: it is written aside and moved into place.",
+        "A Calibre backup that was cut short by a crash no longer makes every later attempt fail with “existing Calibre backup is invalid”: it is written aside and moved into place.",
         "The list of already-copied drop-folder files can no longer lose its marks or publish a mixture of two writers.",
         "A library whose folder cannot be resolved to a real path now refuses to be used as a transfer source, instead of treating the server's own working directory as the library.",
         "A batch of books can no longer load for ever when the server reports a total it will not deliver, and a new search now cancels the scan it replaced."
@@ -470,16 +484,16 @@
       "version": "0.1.92",
       "date": "2026-11-24",
       "new": [
-        "A judgement now carries a mark as well as a colour \u2014 94% \u2713, 72% ~, 31% \u00d7 \u2014 so the scale still reads on an e-ink palette that has one ink, and for anyone who cannot separate two hues."
+        "A judgement now carries a mark as well as a colour — 94% ✓, 72% ~, 31% × — so the scale still reads on an e-ink palette that has one ink, and for anyone who cannot separate two hues."
       ],
       "fixed": [
-        "Discarding a book during review withdraws everything staged for it, including \u201cback to what the files say\u201d: before, a discarded book could still be the one thing Apply wrote.",
+        "Discarding a book during review withdraws everything staged for it, including “back to what the files say”: before, a discarded book could still be the one thing Apply wrote.",
         "The editor's keyboard now belongs to the table. It used to listen to the whole page, so Tab could not reach the toolbar and could not leave the table at all, Space selected a book instead of scrolling, and with a dialog open the keys typed into the grid behind it. Tab at the last cell is now an exit.",
         "Tab with a cell open moves onto the next row, as Tab between cells already did, instead of stopping at the last column.",
         "The match dialog keeps the focus inside itself, closes on Escape, and no longer scrolls the page underneath it.",
-        "Starting \u201cFind ISBNs\u201d while another lookup is running is no longer possible: the second job took over the progress line and left the first one running invisibly.",
+        "Starting “Find ISBNs” while another lookup is running is no longer possible: the second job took over the progress line and left the first one running invisibly.",
         "The single-book search returns the book's blurb again, so replacing a wrong description works instead of silently staging nothing.",
-        "Menu rows inside the editor's toolbar have their full height back \u2014 the toolbar's height rule was reaching into the popover and squashing every row to a 32px strip.",
+        "Menu rows inside the editor's toolbar have their full height back — the toolbar's height rule was reaching into the popover and squashing every row to a 32px strip.",
         "Small red text in the editor's tool panel meets the contrast minimum in every theme, and the toolbar's 32px controls are one named size rather than a number repeated in four files."
       ]
     },
@@ -507,7 +521,7 @@
       "version": "0.1.90",
       "date": "2026-11-23",
       "changes": [
-        "The assistant's endpoint can be set in Settings \u2192 Assistant: the address, the model, the key and what the assistant is called, with a button that tries the connection and says what happened. Until now the only way was to edit the server's configuration file by hand.",
+        "The assistant's endpoint can be set in Settings → Assistant: the address, the model, the key and what the assistant is called, with a button that tries the connection and says what happened. Until now the only way was to edit the server's configuration file by hand.",
         "The chat says so plainly when no endpoint is configured, with a link to that setting, instead of offering a message box that cannot answer.",
         "Messages from the server about the assistant no longer name a particular product: it is \"the assistant endpoint\" whether that is a Hermes gateway or anything else that answers an OpenAI-compatible chat request."
       ]
@@ -678,7 +692,7 @@
       "version": "0.1.72",
       "date": "2026-11-21",
       "changes": [
-        "The card lost the \u22ef menu over its artwork: the tile already opens on tap, and the menu sat on the cover's subject. The same actions are in list layout and on the book's own page.",
+        "The card lost the ⋯ menu over its artwork: the tile already opens on tap, and the menu sat on the cover's subject. The same actions are in list layout and on the book's own page.",
         "One badge per fact. The volume plate on the cover corner is gone (the series position is printed under the title), and the pill under the author no longer repeats the word the cover strip already says -- 'Started' over 'In progress' was one fact on two lines. What is left is what the cover cannot say: a recording ('Narrated') or 'To read'."
       ]
     },
@@ -788,7 +802,7 @@
       "version": "0.1.62",
       "date": "2026-11-20",
       "changes": [
-        "The app carries the release's own version now. Every build since 0.1.20 called itself 0.1.20 in the file, so a phone was told it was already up to date, and Android refused to install a newer APK over an equal version number \u2014 which is why the removed Paper theme was still on your phone.",
+        "The app carries the release's own version now. Every build since 0.1.20 called itself 0.1.20 in the file, so a phone was told it was already up to date, and Android refused to install a newer APK over an equal version number — which is why the removed Paper theme was still on your phone.",
         "Paper is gone on the phone as well as the server once this APK is installed: a stored Paper preference moves to e-ink rather than resetting your choice.",
         "The release build now refuses to publish an APK whose version does not match the release, and a unit test fails if the app's label ever drifts from VERSION again."
       ]
@@ -869,7 +883,7 @@
         "The top bar no longer paints a strip of its own: it is transparent, so a page's background runs under it and the app reads as one surface. Once content scrolls beneath it, it frosts instead of turning opaque.",
         "The dark themes moved off the near-black end. Ember, Tide and Magenta Cream each sat so close to black that the only alternative was a very bright light theme; every dark background and surface is lifted to a softer middle ground, and the light themes are untouched.",
         "A first visit no longer loads the page twice. Installing the service worker claims the page it is running in, which fires controllerchange, and the app answered that by reloading itself - the second paint of a page the reader had just watched arrive. Only a worker replacing a live one reloads now.",
-        "The Settings \u2192 Editor page is gone. It held one switch, 'show the editor in the menu on this device'; the editor is a normal page in the menu, like Hermes, offered whenever the server says this person may use it.",
+        "The Settings → Editor page is gone. It held one switch, 'show the editor in the menu on this device'; the editor is a normal page in the menu, like Hermes, offered whenever the server says this person may use it.",
         "The Hardcover shelf was loaded whole, which cannot work with a few thousand books: every request now asks for a page (25 rows) of one of four groups - needs a link, check these, matched, left alone - with a total from the server, and the search field is answered by the server too. Two matches at a time was all the old cap allowed once a shelf grew past 500, so the cap that silently dropped the oldest matches is now a runaway guard rather than a product limit."
       ]
     },
@@ -1148,7 +1162,7 @@
       "version": "0.1.26",
       "date": "2026-11-19",
       "changes": [
-        "Settings \u2192 Hermes persona templates were all personal/romantic (girlfriend, wife, close companion) -- fine for a personal install, but the only options for someone installing Mochil fresh. Added three general-audience templates (Helpful librarian, Friendly assistant, Plain and concise) alongside the existing ones.",
+        "Settings → Hermes persona templates were all personal/romantic (girlfriend, wife, close companion) -- fine for a personal install, but the only options for someone installing Mochil fresh. Added three general-audience templates (Helpful librarian, Friendly assistant, Plain and concise) alongside the existing ones.",
         "The Helper model fields sat inside the Hermes card with no visual signal that they are an independent connection (works without the Hermes agent at all). It now has its own divider, a \"Separate from Hermes\" badge and an explanatory line."
       ]
     },
@@ -1157,7 +1171,7 @@
       "version": "0.1.25",
       "date": "2026-11-19",
       "changes": [
-        "Settings \u2192 Modules could show a module as Off with \"No libraries use it yet\" even when it was actually running (gating itself was always correct server-side). The page recomputed on/off state from its own copy of settings.modules/settings.libraries instead of trusting the enabled field GET /api/modules already computes authoritatively -- two sources of the same fact that could drift apart. The toggle now always reflects what the server is actually enforcing."
+        "Settings → Modules could show a module as Off with \"No libraries use it yet\" even when it was actually running (gating itself was always correct server-side). The page recomputed on/off state from its own copy of settings.modules/settings.libraries instead of trusting the enabled field GET /api/modules already computes authoritatively -- two sources of the same fact that could drift apart. The toggle now always reflects what the server is actually enforcing."
       ]
     },
     {
@@ -1174,7 +1188,7 @@
       "version": "0.1.23",
       "date": "2026-11-19",
       "changes": [
-        "Settings \u2192 Hermes now explains where the Hermes address, API key and model name actually come from: turning on Hermes's own built-in API server (API_SERVER_ENABLED / API_SERVER_KEY in Hermes's .env, port 8642 by default, optionally /p/<profile> for a specific profile), with a link to Hermes's own docs. Previously the fields just sat there with no hint anyone not already running their own Hermes server would understand."
+        "Settings → Hermes now explains where the Hermes address, API key and model name actually come from: turning on Hermes's own built-in API server (API_SERVER_ENABLED / API_SERVER_KEY in Hermes's .env, port 8642 by default, optionally /p/<profile> for a specific profile), with a link to Hermes's own docs. Previously the fields just sat there with no hint anyone not already running their own Hermes server would understand."
       ]
     },
     {
@@ -1182,10 +1196,10 @@
       "version": "0.1.22",
       "date": "2026-11-19",
       "changes": [
-        "Fixed a real bug: Settings \u2192 Libraries \u2192 Advanced had its own, separate Incoming/Managed folder fields for the exact same thing the new Import page's drop-folder picker sets. Saving Settings for any unrelated reason silently wiped the drop folder Import had just set, which is why \"New library\u2026\" on the Import page could fail with \"managed ingest...is not available\" even right after setting it up. Those duplicate fields are gone; Import owns its drop folder exclusively now.",
-        "The folder picker on the Import page was completely unstyled (missing stylesheet) \u2014 fixed, and it now matches the rest of the app.",
+        "Fixed a real bug: Settings → Libraries → Advanced had its own, separate Incoming/Managed folder fields for the exact same thing the new Import page's drop-folder picker sets. Saving Settings for any unrelated reason silently wiped the drop folder Import had just set, which is why \"New library…\" on the Import page could fail with \"managed ingest...is not available\" even right after setting it up. Those duplicate fields are gone; Import owns its drop folder exclusively now.",
+        "The folder picker on the Import page was completely unstyled (missing stylesheet) — fixed, and it now matches the rest of the app.",
         "Folder pickers everywhere can create a new folder in place, so picking a destination that doesn't exist yet no longer needs a shell.",
-        "Retired the old manual relative-path-typing \"Managed ingest\" workflow from Settings \u2192 Libraries \u2192 Metadata, fully superseded by the Import page. \"Import preview\" renamed to \"Metadata path preview\" to stop colliding with the unrelated new Import feature \u2014 it previews folder-structure metadata guesses for books already in a library, not file copying."
+        "Retired the old manual relative-path-typing \"Managed ingest\" workflow from Settings → Libraries → Metadata, fully superseded by the Import page. \"Import preview\" renamed to \"Metadata path preview\" to stop colliding with the unrelated new Import feature — it previews folder-structure metadata guesses for books already in a library, not file copying."
       ]
     },
     {
@@ -1193,7 +1207,7 @@
       "version": "0.1.21",
       "date": "2026-11-19",
       "changes": [
-        "Clearer labels on the Import page: \"Compare with\" is now \"Check for duplicates against\", \"Default library\" is now \"Copy books into\", and \"Managed folder (not a library)\" \u2014 which read as unexplained jargon \u2014 is now \"Don't sort yet \u2014 just copy them\", with the explanation of what that actually means spelled out in plain language instead of a short code-y phrase."
+        "Clearer labels on the Import page: \"Compare with\" is now \"Check for duplicates against\", \"Default library\" is now \"Copy books into\", and \"Managed folder (not a library)\" — which read as unexplained jargon — is now \"Don't sort yet — just copy them\", with the explanation of what that actually means spelled out in plain language instead of a short code-y phrase."
       ]
     },
     {
@@ -1201,7 +1215,7 @@
       "version": "0.1.20",
       "date": "2026-11-19",
       "changes": [
-        "Import now actually works. It needed a drop folder (managed_ingest.incoming_directory) that previously only existed as a config.json field to hand-edit, with no picker and no feedback beyond a message telling you to edit the configuration. The Import page now has a real folder picker for it \u2014 the managed folder it also needed is derived automatically, so picking one folder is the whole setup. The drop folder can be changed any time from the same page.",
+        "Import now actually works. It needed a drop folder (managed_ingest.incoming_directory) that previously only existed as a config.json field to hand-edit, with no picker and no feedback beyond a message telling you to edit the configuration. The Import page now has a real folder picker for it — the managed folder it also needed is derived automatically, so picking one folder is the whole setup. The drop folder can be changed any time from the same page.",
         "Fixed a second, deeper cause of the same symptom: the Import API itself (/api/metadata/editor/import and friends) was still gated behind the unrelated \"Library editor\" module even after 0.1.18 un-gated the page that calls it, so the page loaded but every request against it 404'd unless that module happened to be on."
       ]
     },
@@ -1210,7 +1224,7 @@
       "version": "0.1.19",
       "date": "2026-11-19",
       "changes": [
-        "The Storage choice (Local folder / Calibre library) in the library editor is now only shown for kinds where it actually means something \u2014 books, comics, manga, mixed. Movies, TV, anime, audiobooks, podcasts and music never offered a real choice (Calibre is a book format), so the dropdown is gone for those and the model self-heals to Local folder if it was ever saved otherwise."
+        "The Storage choice (Local folder / Calibre library) in the library editor is now only shown for kinds where it actually means something — books, comics, manga, mixed. Movies, TV, anime, audiobooks, podcasts and music never offered a real choice (Calibre is a book format), so the dropdown is gone for those and the model self-heals to Local folder if it was ever saved otherwise."
       ]
     },
     {
@@ -1218,7 +1232,7 @@
       "version": "0.1.18",
       "date": "2026-11-19",
       "changes": [
-        "Settings \u2192 Libraries now has a top-level \"Import\u2026\" link to the existing import page \u2014 copy files from a drop folder straight into any writable library (Calibre libraries are correctly excluded as targets, since Mochil never writes to those). The page already existed but was hidden behind an unrelated \"Library editor\" module toggle that was off by default, so it was effectively undiscoverable."
+        "Settings → Libraries now has a top-level \"Import…\" link to the existing import page — copy files from a drop folder straight into any writable library (Calibre libraries are correctly excluded as targets, since Mochil never writes to those). The page already existed but was hidden behind an unrelated \"Library editor\" module toggle that was off by default, so it was effectively undiscoverable."
       ]
     },
     {
@@ -1234,7 +1248,7 @@
       "version": "0.1.16",
       "date": "2026-11-19",
       "changes": [
-        "A requested server restart now replaces the running process in place instead of asking the container or systemd unit to notice it died and start a new one \u2014 a restart policy of \"on-failure\" never restarted it after a clean shutdown, which could leave the server down until someone started it by hand.",
+        "A requested server restart now replaces the running process in place instead of asking the container or systemd unit to notice it died and start a new one — a restart policy of \"on-failure\" never restarted it after a clean shutdown, which could leave the server down until someone started it by hand.",
         "Movies and TV shows on Home now show their own icon instead of a book badge: the server was never telling the page what kind of library a watched item belonged to."
       ]
     },
@@ -1422,7 +1436,7 @@
         "The cards sit four across on a laptop, so all ten areas fit on one screen without scrolling."
       ],
       "fixed": [
-        "The list-of-rows settings index is gone again \u2014 the cards were better, they only needed to stop being solid boxes."
+        "The list-of-rows settings index is gone again — the cards were better, they only needed to stop being solid boxes."
       ]
     },
     {
@@ -1430,7 +1444,7 @@
       "version": "2026.11.129",
       "date": "2026-11-18",
       "changes": [
-        "The settings index is a menu, not a wall of cards: two quiet columns of rows \u2014 icon, name, one line saying what the page holds, and a chevron \u2014 in ten rows that fit on one screen without scrolling. No boxes, no shadows; hairlines do the work."
+        "The settings index is a menu, not a wall of cards: two quiet columns of rows — icon, name, one line saying what the page holds, and a chevron — in ten rows that fit on one screen without scrolling. No boxes, no shadows; hairlines do the work."
       ]
     },
     {
@@ -1438,7 +1452,7 @@
       "version": "2026.11.128",
       "date": "2026-11-18",
       "fixed": [
-        "Settings was still laid out as the old two-column shell \u2014 a 220px menu beside the panels \u2014 so the new index was squeezed into one narrow stack of cards while the panels sat a third of a page to the right, with Save floating above everything. It is one centred column now: the index fills it with three card columns on a laptop, and a page shows the way back and Save on one row, the page's own title under them, then its content.",
+        "Settings was still laid out as the old two-column shell — a 220px menu beside the panels — so the new index was squeezed into one narrow stack of cards while the panels sat a third of a page to the right, with Save floating above everything. It is one centred column now: the index fills it with three card columns on a laptop, and a page shows the way back and Save on one row, the page's own title under them, then its content.",
         "A card's hint no longer leaves a single word alone on a second line."
       ]
     },
@@ -1478,7 +1492,7 @@
       ],
       "fixed": [
         "A row of Jump back in cards stays level: a book with its own recording used to add a line and push its card taller than the rest.",
-        "Episode titles are readable in full \u2014 they wrap to two lines on the episode card and carry their whole text on hover.",
+        "Episode titles are readable in full — they wrap to two lines on the episode card and carry their whole text on hover.",
         "An empty or failed shelf centres its panel in the space it has instead of hanging near the top, and its body copy is no longer the faintest grey on the page."
       ]
     },
@@ -1507,7 +1521,7 @@
         "A plugin update now ends with a \"Restart now\" button that restarts KOReader, so the new version is actually loaded instead of needing a manual restart. Plugin 1.26.0."
       ],
       "fixed": [
-        "The restart prompt after an update went through KOReader's Restart event handler, which silently does nothing on a device that does not install that handler \u2014 the update landed with no prompt at all."
+        "The restart prompt after an update went through KOReader's Restart event handler, which silently does nothing on a device that does not install that handler — the update landed with no prompt at all."
       ]
     },
     {
@@ -1581,7 +1595,7 @@
         "A failed revocation no longer leaves an old password working from the credential cache.",
         "Each account reads its own KoSync progress on the book sync screen; a configured KoSync username is used only by the account it belongs to.",
         "Saving settings no longer risks losing reading progress acknowledged during the reload: the replacement server continues the same progress store instead of opening a second copy, and a reload stops if the pending progress cannot be written.",
-        "A page that fails to load no longer retries by itself forever \u2014 it waits for the Retry button, so an outage stops being a request storm.",
+        "A page that fails to load no longer retries by itself forever — it waits for the Retry button, so an outage stops being a request storm.",
         "Loading earlier books can no longer paste the previous library's books into the one on screen after you switch libraries, searches or sorts.",
         "Two Home rails sharing one request no longer cancel each other when one of them stops loading.",
         "Repeatedly regenerating a cover thumbnail no longer counts its size twice against the cover cache budget."
@@ -1637,7 +1651,7 @@
       "version": "2026.11.112",
       "date": "2026-11-16",
       "changes": [
-        "Sorting by author, series or date no longer disables the A\u2013Z rail; a letter picked under those sorts filters the shelf.",
+        "Sorting by author, series or date no longer disables the A–Z rail; a letter picked under those sorts filters the shelf.",
         "Closing the search panel no longer runs the search you just dismissed, and it puts the unfiltered shelf back.",
         "Switching between Covers and List keeps the book you were looking at on screen instead of jumping to the top.",
         "Alphabet jumps land on the row you picked, not a row or two above it, and the first row is no longer hidden behind the top bar.",
@@ -1657,11 +1671,11 @@
       "changes": [
         "Adding a library now starts with picking its folder. Mochil recognises a Calibre library by its database, works out what is inside (books, comics, video, audio or a Markdown vault) and suggests a name, so you can check one card instead of filling in five fields.",
         "Online metadata is no longer a per-library choice: books, comics and manga use Hardcover when its token is saved and Open Library otherwise, movies, TV and anime use TMDB, and a vault or audio library gets none. Libraries you set by hand keep their choice.",
-        "Modules has one Hardcover switch instead of three, with reading progress and ratings as options inside it. The two Hardcover/ISBN questions the Library editor can ask moved to Hermes \u2192 What she can do.",
+        "Modules has one Hardcover switch instead of three, with reading progress and ratings as options inside it. The two Hardcover/ISBN questions the Library editor can ask moved to Hermes → What she can do.",
         "Library cards are shorter: preferred formats and folder layout sit under Advanced, while the switches that let Mochil write to your files stay visible.",
-        "Changing a library\u2019s Content also clears an online-metadata choice that no longer fits it, so the change always saves.",
-        "The Metadata panel\u2019s \"Used by\" line now names every library that will really use that provider, including libraries that let Mochil choose.",
-        "With no browsable folders configured on the server, \"Add a folder\u2026\" falls back to a card whose path you can type instead of closing with nothing.",
+        "Changing a library’s Content also clears an online-metadata choice that no longer fits it, so the change always saves.",
+        "The Metadata panel’s \"Used by\" line now names every library that will really use that provider, including libraries that let Mochil choose.",
+        "With no browsable folders configured on the server, \"Add a folder…\" falls back to a card whose path you can type instead of closing with nothing.",
         "A Hardcover option that is disabled because the main switch is off no longer announces itself as on to a screen reader."
       ]
     },
@@ -1670,7 +1684,7 @@
       "version": "2026.11.140",
       "date": "2026-11-16",
       "changes": [
-        "Settings \u2192 Libraries: OPDS catalogues and WebDAV libraries are now one \"Add a source\" entry.",
+        "Settings → Libraries: OPDS catalogues and WebDAV libraries are now one \"Add a source\" entry.",
         "Covers or List is now one setting for books, music, podcasts and video. Your existing choice carries over, and changing it anywhere changes it everywhere.",
         "Podcast download settings are clearer: one \"On this device\" section (keep the newest N, Wi-Fi only) and one \"On the server\" section. The misleading \"manual downloads\" sentence is gone, and the switch rows are fully tappable.",
         "EPUB reader: Progress bar, Chapter time left and Book time left are now one \"Reading progress\" choice (None, Bar or Time), in the Appearance tab with Status icons; the Display tab is gone. Your old settings carry over.",
@@ -1710,7 +1724,7 @@
         "Theme families are now four: Espresso, Kiln, Paper and e-ink. A saved Nocturne becomes Kiln.",
         "Removed the Background picker. Espresso and Kiln keep the soft glow; Paper and e-ink stay flat.",
         "Removed the Sign-in background setting. The sign-in screen always shows the glow, and old config files that still mention it keep loading.",
-        "Removed the duplicate tap-zone setting from Settings \u2192 Appearance. Tap zones are set in the reader, where they already were.",
+        "Removed the duplicate tap-zone setting from Settings → Appearance. Tap zones are set in the reader, where they already were.",
         "Hid the Book reader (Readium/Classic) setting. Readium is the default, and adding ?engine=classic to a reader address still opens the classic reader.",
         "KOReader plugin 1.23.0: the update check always runs once a day and its switch is gone, \"Test connection\" lives under Plugin, and the separate Search shortcut in settings is removed. (This version also dropped the per-page and per-chapter push choices; 1.24.0 brings them back.)"
       ]
@@ -1750,7 +1764,7 @@
       "version": "2026.11.108",
       "date": "2026-11-16",
       "changes": [
-        "The book, series, series-detail and collection grids now use the screen width better on wide and mid-size screens: the same covers (about 200\u2013250px wide) sit with tighter gaps and no wide empty margins, so 1920px fits seven columns and 1024px four. Every library kind (books, light novels, manga) uses the one rule.",
+        "The book, series, series-detail and collection grids now use the screen width better on wide and mid-size screens: the same covers (about 200–250px wide) sit with tighter gaps and no wide empty margins, so 1920px fits seven columns and 1024px four. Every library kind (books, light novels, manga) uses the one rule.",
         "Book and series titles are a little bolder in full text colour, and series titles keep room for two lines like book titles so card rows line up. Authors stay muted."
       ]
     },
@@ -1769,7 +1783,7 @@
       "date": "2026-11-16",
       "fixed": [
         "A [[link]] written as an example inside a code block or inline code no longer counts as a mention: the note appeared in the linked page's backlinks and drew an edge in the graph. Code is now skipped the same way tags already skip it.",
-        "A link after an unmatched [[ is no longer swallowed: in \u201coops [[broken then [[Good]]\u201d the scan resumes at the inner opener, so Good now lists the note that links to it."
+        "A link after an unmatched [[ is no longer swallowed: in “oops [[broken then [[Good]]” the scan resumes at the inner opener, so Good now lists the note that links to it."
       ]
     },
     {
@@ -2013,7 +2027,7 @@
       "fixed": [
         "A note saved as .markdown is now editable in the wiki editor, like a .md note. It used to open read-only and refuse edits, and its text was not read byte-for-byte, so the editor could not tell a real conflict from its own normalisation.",
         "The same notes now appear in the offline notes bundle KOReader downloads and can be polished like any other note; both checks asked for exactly \"md\" while the rest of the app has treated both extensions as Markdown for a while.",
-        "There is one definition of \"is this Markdown\" now \u2014 the catalogue's own extension table \u2014 so a read, a write and a bundle cannot disagree about it again."
+        "There is one definition of \"is this Markdown\" now — the catalogue's own extension table — so a read, a write and a bundle cannot disagree about it again."
       ]
     },
     {
@@ -2488,7 +2502,7 @@
       "version": "2026.11.108",
       "date": "2026-11-10",
       "changes": [
-        "Dependency updates: AGP 9.2.0\u21929.5.1, Kotlin 2.3.21\u21922.4.21, Gradle 9.4.1\u21929.9.0, Compose BOM 2026.08.00\u21922026.09.00, fragment-ktx 1.8.9\u21921.9.1, media3 1.11.0\u21921.11.1, Coil 3.5.0\u21923.6.3, OkHttp 5.4.0\u21925.5.1, kotlinx-serialization-json 1.11.0\u21921.12.0, Readium 3.3.0\u21923.4.0"
+        "Dependency updates: AGP 9.2.0→9.5.1, Kotlin 2.3.21→2.4.21, Gradle 9.4.1→9.9.0, Compose BOM 2026.08.00→2026.09.00, fragment-ktx 1.8.9→1.9.1, media3 1.11.0→1.11.1, Coil 3.5.0→3.6.3, OkHttp 5.4.0→5.5.1, kotlinx-serialization-json 1.11.0→1.12.0, Readium 3.3.0→3.4.0"
       ]
     },
     {
@@ -3392,7 +3406,7 @@
       "date": "2026-11-03",
       "new": [
         "Hermes chat (optional module): talk to your Hermes Agent from the website at /hermes, with streaming replies, stop, and a list of conversations. Hermes keeps the memory; Mochil only relays the chat and keeps the Hermes key on the server",
-        "Switch it on in Settings \u2192 Modules after adding hermes.url and hermes.key to the config",
+        "Switch it on in Settings → Modules after adding hermes.url and hermes.key to the config",
         "Only administrators can use the Hermes chat, and it talks to a separate Hermes profile (its own memory, no terminal or file tools) so your main Hermes is unaffected",
         "Settings has a Hermes tab: address, key (write-only), model, the assistant's name, and a persona you can start from a template and edit, with a Test connection button",
         "Chats are saved on the server (as Hermes sessions): start a chat on one device and open it on another; rename or delete from the list. A reply that finishes after you close the tab is still saved",
@@ -3666,7 +3680,7 @@
       "version": "0.18.64",
       "date": "2026-11-02",
       "changes": [
-        "Browse views (Continue, Series, Authors\u2026) are tabs in the header instead of a hidden menu"
+        "Browse views (Continue, Series, Authors…) are tabs in the header instead of a hidden menu"
       ],
       "tv": true
     },

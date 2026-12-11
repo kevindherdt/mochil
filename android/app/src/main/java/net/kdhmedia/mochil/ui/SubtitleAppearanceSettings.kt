@@ -22,9 +22,18 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import net.kdhmedia.mochil.video.SubtitlePreferences
 import net.kdhmedia.mochil.video.SubtitlePreferencesStore
 import net.kdhmedia.mochil.video.SubtitlePreset
+
+/**
+ * Discrete stops for the TV subtitle controls. A Material Slider swallows Up/Down to change its own value, so on a
+ * remote it becomes a trap: focus stays on the bar and the settings below it can never be reached. Chips take Up/Down
+ * as focus movement like every other control and still change the value on OK.
+ */
+private val TvSubtitleTextScales = listOf(.75f, .875f, 1f, 1.125f, 1.25f, 1.375f, 1.5f)
+private val TvSubtitleBackgroundOpacities = listOf(0f, .2f, .4f, .6f, .72f, .85f, 1f)
 
 @Composable
 internal fun SubtitleAppearanceSettings(television: Boolean = false) {
@@ -53,11 +62,33 @@ internal fun SubtitleAppearanceSettings(television: Boolean = false) {
         }
     }
     Text(preferences.preset.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text("Text size ${(preferences.textScale * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
-    Slider(preferences.textScale, { update(preferences.copy(textScale = it)) }, valueRange = .75f..1.5f, steps = 5, modifier = Modifier.fillMaxWidth().tvFocusBorder())
+    Text("Text size ${(preferences.textScale * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
+    if (television) {
+        TvSettingsChoiceRail(
+            choices = TvSubtitleTextScales,
+            selected = { kotlin.math.abs(it - preferences.textScale) < 0.001f },
+            label = { "${(it * 100).roundToInt()}%" },
+            key = { it },
+            onSelect = { update(preferences.copy(textScale = it)) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    } else {
+        Slider(preferences.textScale, { update(preferences.copy(textScale = it)) }, valueRange = .75f..1.5f, steps = 5, modifier = Modifier.fillMaxWidth().tvFocusBorder())
+    }
     if (preferences.preset == SubtitlePreset.Cinema || preferences.preset == SubtitlePreset.HighContrast) {
-        Text("Background ${(preferences.backgroundOpacity * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
-        Slider(preferences.backgroundOpacity, { update(preferences.copy(backgroundOpacity = it)) }, valueRange = 0f..1f, steps = 9, modifier = Modifier.fillMaxWidth().tvFocusBorder())
+        Text("Background ${(preferences.backgroundOpacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
+        if (television) {
+            TvSettingsChoiceRail(
+                choices = TvSubtitleBackgroundOpacities,
+                selected = { kotlin.math.abs(it - preferences.backgroundOpacity) < 0.001f },
+                label = { "${(it * 100).roundToInt()}%" },
+                key = { it },
+                onSelect = { update(preferences.copy(backgroundOpacity = it)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            Slider(preferences.backgroundOpacity, { update(preferences.copy(backgroundOpacity = it)) }, valueRange = 0f..1f, steps = 9, modifier = Modifier.fillMaxWidth().tvFocusBorder())
+        }
     }
     val previewBackground = when (preferences.preset) {
         SubtitlePreset.HighContrast -> Color.Black.copy(alpha = preferences.backgroundOpacity)

@@ -137,15 +137,20 @@ internal const val JELLYFIN_SOURCE_PREFIX = "jellyfin:"
 /**
  * Which source answers for [libraryId].
  *
- * A Jellyfin library is `jellyfin:{connectionId}:{viewId}`; everything else — a server library, a saved shelf, an
- * empty id — is the Mochil source. A malformed Jellyfin id (no connection, no view) is not a source of its own: it
- * resolves to `mochil`, where it fails as an unknown library instead of pretending to be a connection that cannot
- * exist.
+ * A Jellyfin library is `jellyfin:{connectionId}:{viewId}`; a whole connection is `jellyfin:{connectionId}`.
+ * Everything else — a server library, a saved shelf, an empty id — is the Mochil source. An id that names no
+ * connection at all (`jellyfin:`, `jellyfin::view`) is not a source of its own: it resolves to `mochil`, where it
+ * fails as an unknown library instead of pretending to be a connection that cannot exist.
  */
 internal fun videoSourceKeyFor(libraryId: String): String {
     if (!libraryId.startsWith(JELLYFIN_SOURCE_PREFIX)) return MOCHIL_SOURCE_KEY
     val rest = libraryId.substring(JELLYFIN_SOURCE_PREFIX.length)
+    if (rest.isEmpty()) return MOCHIL_SOURCE_KEY
     val separator = rest.indexOf(':')
-    if (separator <= 0 || separator == rest.length - 1) return MOCHIL_SOURCE_KEY
+    // No second segment: a whole connection (`jellyfin:{connectionId}`), which is a Jellyfin source in its own right.
+    // The browse page opens with this id, so resolving it to a real source is what gives it artwork, its auth header
+    // and its version chooser.
+    if (separator < 0) return JELLYFIN_SOURCE_PREFIX + rest
+    if (separator == 0 || separator == rest.length - 1) return MOCHIL_SOURCE_KEY
     return JELLYFIN_SOURCE_PREFIX + rest.substring(0, separator)
 }

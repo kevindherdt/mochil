@@ -226,7 +226,5 @@ private fun PosterCard(
     }
 }
 
-private fun Modifier.fillMaxSize(): Modifier = this.fillMaxWidth().aspectRatio(1f).let { this }
-
 internal const val CONTINUE_PLAYING = "Continue Playing"
 internal const val SEE_ALL = "See all"
