@@ -238,12 +238,12 @@ class VideoViewModel internal constructor(
         versionJob = viewModelScope.launch {
             val quality = playbackQuality.effective()
             val choice = withContext(Dispatchers.IO) {
-                runCatching { source.preparePlayback(item, quality, null) }.fold(
+                runCatching { source.listVersions(item, quality) }.fold(
                     onSuccess = { prepared ->
                         VideoVersionChoice(
                             item = item,
-                            versions = prepared.versions,
-                            selected = versionChoices.prune(item.libraryId, item.id, prepared.versions).orEmpty(),
+                            versions = prepared,
+                            selected = versionChoices.prune(item.libraryId, item.id, prepared).orEmpty(),
                         )
                     },
                     onFailure = { failure ->
