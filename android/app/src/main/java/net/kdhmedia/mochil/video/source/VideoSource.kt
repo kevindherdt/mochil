@@ -68,6 +68,14 @@ internal interface VideoSource {
             fallbackUrl = fallbackUrl(item, quality),
             headers = playbackHeaders(item),
         )
+
+    /**
+     * Every version of [item] the server will list, for the chooser. Unlike [preparePlayback] this asks past the
+     * server's own limit on how many a reply carries; a source with one stream per title answers with that one.
+     * Runs network I/O on a source whose [requiresPlaybackPreparation] is true: call it off the main thread.
+     */
+    fun listVersions(item: VideoItem, quality: PlaybackQuality): List<VideoPlaybackVersion> =
+        preparePlayback(item, quality, null).versions
 }
 
 /**
@@ -92,6 +100,8 @@ data class VideoPlaybackVersion(
     val url: String = "",
     val fallbackUrl: String = "",
     val headers: Map<String, String> = emptyMap(),
+    /** Whether the service behind this copy already holds it, so it starts at once; null when the source cannot say. */
+    val cached: Boolean? = null,
 ) {
     /** Whether this row can be played. A notice is a sentence, not a copy of the title. */
     val playable: Boolean get() = notice.isBlank() && id.isNotBlank()
