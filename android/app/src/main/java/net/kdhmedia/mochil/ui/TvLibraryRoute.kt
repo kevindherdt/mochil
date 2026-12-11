@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.kdhmedia.mochil.audio.MusicQueueViewModel
 import net.kdhmedia.mochil.jellyfin.JELLYFIN_CONNECTION_KIND
@@ -130,6 +131,14 @@ internal fun TvLibraryRoute(
                 val shelves = shelvesByTab[browseShelfKey(catalogs, browseSeries)].orEmpty()
                 // One request per catalog of the tab, each row drawn as it lands: the page never waits for nine.
                 LaunchedEffect(catalogs, browseSeries) { videoViewModel.loadBrowseShelves(catalogs, browseSeries) }
+                // "Continue Playing" is asked again each time the page comes back to the front, because the player is
+                // another activity and a title that was just watched has moved. Filter catalogs are asked too: a title
+                // can be part-way through in a view that has no shelf.
+                val resumeByTab by videoViewModel.browseContinue.collectAsStateWithLifecycle()
+                LifecycleResumeEffect(tabCatalogs, browseSeries) {
+                    videoViewModel.loadBrowseContinue(tabCatalogs, browseSeries)
+                    onPauseOrDispose {}
+                }
                 TvJellyfinBrowse(
                     title = library.selected?.name.orEmpty(),
                     movies = hasMovies,
@@ -139,6 +148,7 @@ internal fun TvLibraryRoute(
                     catalogs = catalogs,
                     filters = filters,
                     shelves = shelves,
+                    resume = resumeByTab[browseShelfKey(tabCatalogs, browseSeries)].orEmpty(),
                     video = video,
                     actions = videoActions,
                     auth = libraryViewModel.authorizationHeader(),
