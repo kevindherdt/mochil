@@ -30,7 +30,7 @@ internal fun PlaylistPickerDialog(
                 Text(trackTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (playlistNames.isNotEmpty()) {
                     LazyColumn(Modifier.heightIn(max = 220.dp)) {
-                        items(playlistNames, key = { it.lowercase() }) { name ->
+                        items(playlistNames, key = { musicPlaylistItemKey(it) }) { name ->
                             Text(
                                 name,
                                 Modifier.fillMaxWidth().clickable(role = Role.Button) { onAdd(name) }.padding(vertical = 12.dp),

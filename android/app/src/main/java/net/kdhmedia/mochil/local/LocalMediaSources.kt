@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.media.MediaMetadataRetriever
+import java.security.MessageDigest
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +21,7 @@ enum class LocalMediaKind { Publications, Audio, Video }
 data class LocalMediaItem(val sourceUri: String, val documentUri: String, val name: String, val extension: String, val mimeType: String, val size: Long, val kind: LocalMediaKind,
     val lastModified: Long = 0, val embeddedTitle: String = "", val artist: String = "", val album: String = "", val durationSeconds: Double = 0.0) {
     val title get() = embeddedTitle.ifBlank { name.substringBeforeLast('.').ifBlank { name } }
-    val stableId get() = documentUri.hashCode().toUInt().toString(16)
+    val stableId get() = MessageDigest.getInstance("SHA-256").digest(documentUri.encodeToByteArray()).take(16).joinToString("") { "%02x".format(it) }
 }
 data class LocalFolderSource(val uri: String, val name: String, val mediaCount: Int = 0, val scanning: Boolean = false, val error: String? = null)
 data class LocalSourceState(val folders: List<LocalFolderSource> = emptyList(), val items: List<LocalMediaItem> = emptyList())

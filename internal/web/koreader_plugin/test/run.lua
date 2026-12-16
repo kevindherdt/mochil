@@ -113,6 +113,73 @@ test("a position the reader declined to replace is not pushed back over it", fun
     eq(puts(), 2, "returning to the declined place was swallowed")
 end)
 
+test("closing a freshly opened book before its pull sends no stale position", function()
+    local plugin = H.newPlugin()
+    local progress_puts = function()
+        local n = 0
+        for _, request in ipairs(H.requests) do
+            if request.method == "PUT" and request.url:find("/progress/", 1, true) then n = n + 1 end
+        end
+        return n
+    end
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{position = {koreader_locator = "/body/DocFragment[9]/p[1]", updated_at = 50, fraction = 0.62}} end
+        return 200, H.encode{saved = true, linked = true}
+    end
+    plugin:onReaderReady()
+    plugin:onCloseDocument()
+    eq(progress_puts(), 0, "closing before the open-time pull pushed page one over real progress")
+    -- A page turn means the reader really moved, so closing before the pull is allowed to save it.
+    H.scheduled = {}
+    H.requests = {}
+    plugin:onReaderReady()
+    plugin:onPageUpdate()
+    plugin:onCloseDocument()
+    eq(progress_puts(), 1, "a real page turn before the pull was not saved on close")
+end)
+
+test("a push does not store the device clock as the server seen watermark", function()
+    local plugin, _, settings = H.newPlugin()
+    local real_time, device_time = os.time, 5000
+    H.respond = function(req)
+        if req.method == "PUT" then return 200, H.encode{saved = true, linked = true, updated_at = 1400000} end
+        return 200, H.encode{position = {koreader_locator = "/body/DocFragment[9]/p[1]", updated_at = 1405000, fraction = 0.62}}
+    end
+    os.time = function(t) if t then return real_time(t) end return device_time end
+    local ok, err = pcall(plugin.push, plugin, true)
+    os.time = real_time
+    assert(ok, err)
+    assert((settings.mochil_seen_at or 0) < device_time * 1000, "the device clock watermark suppressed server positions")
+    H.requests, H.shown = {}, {}
+    plugin:pull(false)
+    local prompt = H.shown[#H.shown]
+    assert(prompt and prompt.ok_callback, "a server position newer than the push was ignored because of clock skew")
+end)
+
+test("switching to another book does not reuse the previous book's push deduplication", function()
+    local plugin, ui = H.newPlugin()
+    H.respond = function() return 200, H.encode{saved = true, linked = true} end
+    plugin:push(false)
+    eq(#H.requests, 1)
+    ui.document.file = "/books/b.epub"
+    plugin:push(false)
+    eq(#H.requests, 2, "the second book's identical position was swallowed as a duplicate")
+    -- A declined remote position in one book must not suppress a push in the next.
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{position = {koreader_locator = "/body/DocFragment[9]/p[1]", updated_at = 50, fraction = 0.62}} end
+        return 200, H.encode{saved = true, linked = true}
+    end
+    local plugin2, ui2 = H.newPlugin()
+    plugin2:pull(false)
+    local prompt = H.shown[#H.shown]
+    assert(prompt and prompt.cancel_callback, "the newer remote position was not offered")
+    prompt.cancel_callback()
+    ui2.document.file = "/books/c.epub"
+    local before = #H.requests
+    plugin2:push(false)
+    eq(#H.requests, before + 1, "a declined position from the previous book swallowed the next book's push")
+end)
+
 test("a highlight deleted elsewhere is removed through KOReader's own annotation list", function()
     local removed
     local plugin, ui, settings = H.newPlugin()
@@ -2326,6 +2393,60 @@ test("an empty 200 response is rejected instead of being saved and owned as a bo
     assert(H.shown[#H.shown].text:find("empty", 1, true) or H.shown[#H.shown].text:find("no data", 1, true), "the failure must say the download was empty")
 end)
 
+test("a download whose final flush fails is rejected and never saved", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    local book = {id = "flush", library = "books", title = "Flushed", authors = {"Writer"}, format = "epub", size = 10}
+    H.respond = function() return 200, "0123456789" end
+    local real_open, opened_path = io.open, nil
+    io.open = function(path, mode)
+        if mode == "wb" and path:sub(-9) == "/download" then
+            opened_path = path
+            local real = real_open(path, mode)
+            return {
+                write = function(_, data)
+                    local ok, write_err = real:write(data)
+                    if not ok then return nil, write_err end
+                    return true
+                end,
+                close = function()
+                    real:close()
+                    return nil, "No space left on device"
+                end,
+            }
+        end
+        return real_open(path, mode)
+    end
+    local failed, succeeded
+    local ok, err = pcall(function()
+        plugin:downloadBook(book, function() succeeded = true end, function() end, function(message) failed = message end)
+        H.scheduled[#H.scheduled].fn()
+    end)
+    io.open = real_open
+    assert(ok, err)
+    assert(opened_path, "the download never opened its staging file")
+    assert(failed, "a failed final flush must report a failure")
+    eq(succeeded, nil, "a failed final flush must not call done")
+    eq(H.fileSize(root .. "/Writer/Flushed.epub"), 0, "a truncated download was published as complete")
+    local owners = G_reader_settings:readSetting("mochil_download_owners") or {}
+    for path in pairs(owners) do
+        assert(not path:find("Flushed.epub", 1, true), "a failed download was recorded as owned")
+    end
+end)
+
+test("a download shorter than its Content-Length is rejected", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    local book = {id = "short", library = "books", title = "Short", authors = {"Writer"}, format = "epub", size = 10}
+    H.respond = function() return 200, "0123", {["content-length"] = "10"} end
+    local failed, succeeded
+    plugin:downloadBook(book, function() succeeded = true end, function() end, function(message) failed = message end)
+    H.scheduled[#H.scheduled].fn()
+    assert(failed, "a truncated body must report a failure")
+    eq(succeeded, nil)
+    eq(H.fileSize(root .. "/Writer/Short.epub"), 0, "a truncated download was published as complete")
+end)
+
 test("Back up all highlights saves the export to a file in the download folder", function()
     local root = downloadFolder()
     local plugin = H.newPlugin()
@@ -2344,6 +2465,47 @@ test("a failed highlight backup says what happened and saves nothing", function(
     H.respond = function() return 404, "" end
     plugin:backupHighlights()
     assert(H.shown[#H.shown].text:find("ould not", 1, true), H.shown[#H.shown].text)
+end)
+
+test("a highlight backup whose write or close fails is never reported as saved", function()
+    for _, failure_mode in ipairs({"write", "close"}) do
+        local root = downloadFolder()
+        local plugin = H.newPlugin()
+        H.respond = function() return 200, "EXPORTED-JSON" end
+        local real_open, staged_path = io.open, nil
+        io.open = function(path, mode)
+            if mode == "wb" then
+                staged_path = path
+                local real = real_open(path, mode)
+                return {
+                    write = function(_, data)
+                        if failure_mode == "write" then return nil, "No space left on device" end
+                        local ok, write_err = real:write(data)
+                        if not ok then return nil, write_err end
+                        return true
+                    end,
+                    close = function()
+                        real:close()
+                        if failure_mode == "close" then return nil, "No space left on device" end
+                        return true
+                    end,
+                }
+            end
+            return real_open(path, mode)
+        end
+        local ok, err = pcall(plugin.backupHighlights, plugin)
+        io.open = real_open
+        assert(ok, err)
+        assert(staged_path, "the backup did not stage a file")
+        local final_path = staged_path:gsub("%.part$", "")
+        local message = H.shown[#H.shown]
+        assert(message and message.text:find("Could not write", 1, true), "no failure message for " .. failure_mode .. ": " .. tostring(message and message.text))
+        for _, shown in ipairs(H.shown) do
+            assert(not shown.text:find("backed up", 1, true), "a failed " .. failure_mode .. " was reported as a successful backup")
+        end
+        eq(H.fileSize(final_path), 0, "a failed " .. failure_mode .. " left a backup at the final path")
+        eq(H.fileSize(staged_path), 0, "a failed " .. failure_mode .. " left a staging file")
+    end
 end)
 
 test("Export highlights to Notes posts to the book's notes endpoint and confirms", function()
@@ -2412,6 +2574,51 @@ test("a failed notes read says what happened and opens nothing", function()
     assert(H.shown[#H.shown].text:find("ould not", 1, true), H.shown[#H.shown].text)
 end)
 
+test("notes and vault HTML are not opened when their final flush fails", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    H.respond = function(req)
+        if req.url:find("/wiki.html", 1, true) then return 200, "<html>MY NOTES</html>" end
+        if req.url:find("/home", 1, true) then return 200, H.encode{vaults = {{id = "wiki", name = "My notes"}}} end
+        if req.url:find("/vault/wiki.html", 1, true) then return 200, "<html>VAULT NOTES</html>" end
+        return 404, ""
+    end
+    local real_open = io.open
+    io.open = function(path, mode)
+        if mode == "wb" then
+            local real = real_open(path, mode)
+            return {
+                write = function(_, data)
+                    local ok, write_err = real:write(data)
+                    if not ok then return nil, write_err end
+                    return true
+                end,
+                close = function()
+                    real:close()
+                    return nil, "ENOSPC"
+                end,
+            }
+        end
+        return real_open(path, mode)
+    end
+    local ok, err = pcall(function()
+        plugin:readWikiOnDevice()
+        plugin:readVaultOnDevice()
+    end)
+    io.open = real_open
+    assert(ok, err)
+    eq(#H.opened, 0, "a page whose final flush failed was opened as if complete")
+    local write_failures = 0
+    for _, message in ipairs(H.shown) do
+        if message.text and message.text:find("Could not write", 1, true) then write_failures = write_failures + 1 end
+    end
+    eq(write_failures, 2, "both failed writes should report an error")
+    for _, name in ipairs({"mochil-notes.html", "vault-wiki.html"}) do
+        eq(H.fileSize(root .. "/" .. name), 0, name .. " was published after a failed flush")
+        eq(H.fileSize(root .. "/" .. name .. ".part"), 0, name .. " staging file was left behind")
+    end
+end)
+
 test("reading a vault downloads its rendered HTML directly when only one vault exists", function()
     local root = downloadFolder()
     local plugin = H.newPlugin()
@@ -2442,6 +2649,30 @@ test("reading a vault offers a picker when several vaults exist", function()
     assert(H.findButton(picker.buttons, "Journal"), "both vaults should be offered: " .. pageText(picker))
     H.findButton(picker.buttons, "Journal").callback()
     eq(H.read(H.opened[1]), "<html>JOURNAL</html>")
+end)
+
+test("a vault id cannot escape the download folder", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    H.respond = function(req)
+        if req.url:find("/home", 1, true) then return 200, H.encode{vaults = {{id = "../../escape", name = "x"}}} end
+        if req.url:find("/vault/", 1, true) then return 200, "<html>ESCAPED</html>" end
+        return 404, ""
+    end
+    local real_open, written_path = io.open, nil
+    io.open = function(path, mode)
+        if mode == "wb" then written_path = path end
+        return real_open(path, mode)
+    end
+    local ok, err = pcall(plugin.readVaultOnDevice, plugin)
+    io.open = real_open
+    assert(ok, err)
+    assert(written_path, "the vault was never written")
+    eq(written_path:sub(1, #root + 1), root .. "/", "the vault write escaped the download folder")
+    assert(not written_path:find("..", 1, true), "the vault path still contains '..': " .. written_path)
+    eq(#H.opened, 1)
+    eq(H.opened[1]:sub(1, #root + 1), root .. "/", "the opened vault escaped the download folder")
+    assert(not H.opened[1]:find("..", 1, true), "the opened vault path still contains '..': " .. H.opened[1])
 end)
 
 test("reading a vault with none configured says so and opens nothing", function()

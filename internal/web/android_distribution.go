@@ -135,5 +135,5 @@ func (m *multiServer) androidAppDownload(w http.ResponseWriter, r *http.Request)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("X-Mochil-App-Version", androidAppVersion)
 	w.Header().Set("ETag", fmt.Sprintf(`W/"%x-%x"`, info.Size(), info.ModTime().Unix()))
-	http.ServeContent(w, r, filepath.Base(m.cfg.AndroidAPK), info.ModTime(), file)
+	http.ServeContent(newStallGuard(w), r, filepath.Base(m.cfg.AndroidAPK), info.ModTime(), file)
 }

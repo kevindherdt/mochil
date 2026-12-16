@@ -1,9 +1,14 @@
 package web
 
-import "mochil/internal/accounts"
+import (
+	"sync"
 
-// StoreSet is the mutable security state of the process: who exists, which
-// devices may talk to the server, and which KOReader devices are registered.
+	"mochil/internal/accounts"
+)
+
+// StoreSet is the mutable process state shared by handler generations: who
+// exists, which devices may talk to the server, which KOReader devices are
+// registered, and the Hardcover stores and worker.
 //
 // A live settings reload builds a whole new handler, and it used to open these
 // stores again from disk. Two generations then held independent snapshots: an
@@ -16,6 +21,69 @@ type StoreSet struct {
 	androidDevices  *androidDeviceStore
 	jellyfinDevices *androidDeviceStore
 	devices         *koReaderDeviceStore
+
+	hardcoverMu     sync.Mutex
+	hardcoverStores *hardcoverStores
+	hardcoverWorker *hardcoverWorkerRef
+}
+
+// hardcoverWorkerRef identifies the worker a handler generation started, so a
+// replacement can retire it before starting its own.
+type hardcoverWorkerRef struct {
+	stop func()
+}
+
+// hardcoverState returns the process's Hardcover state, opening it on the first
+// generation that needs it. A live reload reuses the same maps and file handles
+// instead of opening a second snapshot whose writes would erase changes made
+// after the reload.
+func (s *StoreSet) hardcoverState(open func() (*hardcoverStores, error)) (*hardcoverStores, error) {
+	if s == nil {
+		return open()
+	}
+	s.hardcoverMu.Lock()
+	defer s.hardcoverMu.Unlock()
+	if s.hardcoverStores != nil {
+		return s.hardcoverStores, nil
+	}
+	store, err := open()
+	if err == nil {
+		s.hardcoverStores = store
+	}
+	return store, err
+}
+
+func (s *StoreSet) existingHardcoverStores() *hardcoverStores {
+	if s == nil {
+		return nil
+	}
+	s.hardcoverMu.Lock()
+	defer s.hardcoverMu.Unlock()
+	return s.hardcoverStores
+}
+
+// swapHardcoverWorker records the new generation's worker and returns the one
+// it replaced, if any.
+func (s *StoreSet) swapHardcoverWorker(next *hardcoverWorkerRef) *hardcoverWorkerRef {
+	if s == nil {
+		return nil
+	}
+	s.hardcoverMu.Lock()
+	defer s.hardcoverMu.Unlock()
+	previous := s.hardcoverWorker
+	s.hardcoverWorker = next
+	return previous
+}
+
+func (s *StoreSet) clearHardcoverWorker(ref *hardcoverWorkerRef) {
+	if s == nil || ref == nil {
+		return
+	}
+	s.hardcoverMu.Lock()
+	defer s.hardcoverMu.Unlock()
+	if s.hardcoverWorker == ref {
+		s.hardcoverWorker = nil
+	}
 }
 
 // NewStoreSet is where a process records the stores it opens, so a later

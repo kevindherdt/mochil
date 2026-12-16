@@ -33,7 +33,7 @@ class TvSourcesGroupTest {
 
     private val connection = JellyfinConnection(
         id = "jf-1",
-        name = "AIOStreams",
+        name = "Media server",
         serverUrl = "https://jellyfin.example.com",
         userId = "u1",
         deviceId = "d1",
@@ -68,7 +68,7 @@ class TvSourcesGroupTest {
     @Test
     fun `a saved server is listed by name and can be forgotten`() {
         compose.setContent { Pane(JellyfinSignIn.Idle, listOf(connection)) }
-        compose.onNodeWithText("AIOStreams").assertExists()
+        compose.onNodeWithText("Media server").assertExists()
         compose.onNodeWithText("https://jellyfin.example.com").assertExists()
         compose.onNodeWithText("Remove").assertExists()
         // The token is never drawn: it is only ever a header on the wire.

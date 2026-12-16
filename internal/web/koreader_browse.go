@@ -319,7 +319,7 @@ func (m *multiServer) serveKoReaderDownload(w http.ResponseWriter, r *http.Reque
 	}
 	w.Header().Set("Content-Type", mediaType)
 	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(filepath.Base(book.Path)))
-	http.ServeContent(w, r, filepath.Base(book.Path), book.Modified, acquisition.Reader)
+	http.ServeContent(newStallGuard(w), r, filepath.Base(book.Path), book.Modified, acquisition.Reader)
 }
 
 // serveKoReaderPage serves one OPDS-PSE comic page over the Bearer-gated KOReader API:
@@ -369,7 +369,7 @@ func (m *multiServer) serveKoReaderPage(w http.ResponseWriter, r *http.Request) 
 	if page.Size >= 0 {
 		w.Header().Set("Content-Length", strconv.FormatInt(page.Size, 10))
 	}
-	_, _ = io.Copy(w, page.Reader)
+	_, _ = io.Copy(newStallGuard(w), page.Reader)
 }
 
 // cutLastSlash splits "{library}/{id}/{page}" into ("{library}/{id}", "{page}") at the final

@@ -462,7 +462,7 @@ func (m *multiServer) androidPublicationPage(w http.ResponseWriter, r *http.Requ
 	if page.Size >= 0 {
 		w.Header().Set("Content-Length", strconv.FormatInt(page.Size, 10))
 	}
-	_, _ = io.Copy(w, page.Reader)
+	_, _ = io.Copy(newStallGuard(w), page.Reader)
 }
 
 func forwardAndroidPath(r *http.Request, from, to string, handler http.HandlerFunc, w http.ResponseWriter) {

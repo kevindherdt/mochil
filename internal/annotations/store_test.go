@@ -184,3 +184,32 @@ func TestTransferRefusesOneLibraryAndDifferentIdsOfTheSameName(t *testing.T) {
 		t.Fatal("a transfer needs a source library")
 	}
 }
+
+// Undoing a transfer must move back only the publications the transfer actually
+// carried. A target key whose source book had no annotations was never touched
+// by the transfer, so its resident annotations belong to the target library.
+func TestTransferUndoLeavesTargetPublicationsThatWereNotMoved(t *testing.T) {
+	store, _ := Open("")
+	if _, err := store.Apply("reader", "books", "one", []Change{{Annotation: Annotation{ID: "moved", Kind: "highlight", Quote: "moved"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Apply("reader", "shelf", "new2", []Change{{Annotation: Annotation{ID: "resident", Kind: "note", Note: "resident"}}}); err != nil {
+		t.Fatal(err)
+	}
+	undo, err := store.Transfer("books", "shelf", map[string]string{"one": "new1", "two": "new2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	if resident := store.List("reader", "shelf", "new2", 0); len(resident.Applied) != 1 || resident.Applied[0].ID != "resident" {
+		t.Fatalf("undo disturbed a target publication the transfer never carried: %#v", resident.Applied)
+	}
+	if misplaced := store.List("reader", "books", "two", 0); len(misplaced.Applied) != 0 {
+		t.Fatalf("undo moved an untouched target publication into the source library: %#v", misplaced.Applied)
+	}
+	if moved := store.List("reader", "books", "one", 0); len(moved.Applied) != 1 || moved.Applied[0].ID != "moved" {
+		t.Fatalf("undo did not return the moved publication: %#v", moved.Applied)
+	}
+}

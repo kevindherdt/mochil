@@ -44,13 +44,22 @@ export function loadHls(): Promise<HlsConstructor> {
   if (loader !== undefined) return loader;
   loader = new Promise<HlsConstructor>((resolve, reject) => {
     const script = document.createElement("script");
+    const cleanup = () => {
+      script.onload = null;
+      script.onerror = null;
+      script.remove();
+    };
     script.src = HLS_SOURCE;
     script.async = true;
     script.onload = () => {
+      cleanup();
       if (window.Hls !== undefined) resolve(window.Hls);
       else reject(new Error("The HLS client did not initialise."));
     };
-    script.onerror = () => reject(new Error("The HLS client could not be loaded."));
+    script.onerror = () => {
+      cleanup();
+      reject(new Error("The HLS client could not be loaded."));
+    };
     document.head.append(script);
   });
   // A failed load must be retryable: clear the cached promise so the next attempt makes a fresh request rather than

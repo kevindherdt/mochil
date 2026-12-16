@@ -225,7 +225,6 @@ func suggestedTarget(source string, proposal Proposal) string {
 		if proposal.Series != "" {
 			parts = append(parts, component(proposal.Series))
 		}
-		name := component(proposal.Title)
 		if proposal.SeriesIndex != nil && sensibleVolume(*proposal.SeriesIndex) {
 			volume := "Vol " + strconv.FormatFloat(*proposal.SeriesIndex, 'f', -1, 64)
 			if proposal.Series != "" {
@@ -233,12 +232,13 @@ func suggestedTarget(source string, proposal Proposal) string {
 			}
 			// a title that only repeats the series and volume ("Series - Volume 01") adds nothing to the name
 			if lean := leanTitle(proposal.Series, proposal.Title); lean != "" {
-				name = volume + " - " + component(lean)
+				parts = append(parts, namedComponent(volume+" - ", component(lean), "", extension))
 			} else {
-				name = volume
+				parts = append(parts, namedComponent("", volume, "", extension))
 			}
+		} else {
+			parts = append(parts, namedComponent("", component(proposal.Title), "", extension))
 		}
-		parts = append(parts, name+extension)
 	case Music:
 		// Same rule as a book with no title: with an empty title and no track number the file part is
 		// exactly ".mp3", the clean loop drops it, and the target becomes the album folder with no file
@@ -252,7 +252,7 @@ func suggestedTarget(source string, proposal Proposal) string {
 		if proposal.Track > 0 {
 			prefix = fmt.Sprintf("%02d - ", proposal.Track)
 		}
-		parts = append(parts, prefix+component(proposal.Title)+extension)
+		parts = append(parts, namedComponent(prefix, component(proposal.Title), "", extension))
 	case Video:
 		// And the same for a movie with no title: the parts would be an empty name plus the extension,
 		// which the clean loop drops, leaving a bare folder as the target.
@@ -260,13 +260,15 @@ func suggestedTarget(source string, proposal Proposal) string {
 			return ""
 		}
 		if proposal.Series != "" && proposal.Episode > 0 {
-			parts = append(parts, component(proposal.Series), fmt.Sprintf("Season %02d", proposal.Season), fmt.Sprintf("%s - S%02dE%02d - %s%s", component(proposal.Series), proposal.Season, proposal.Episode, component(proposal.Title), extension))
+			series := component(proposal.Series)
+			prefix := fmt.Sprintf("%s - S%02dE%02d - ", series, proposal.Season, proposal.Episode)
+			parts = append(parts, series, fmt.Sprintf("Season %02d", proposal.Season), namedComponent(prefix, component(proposal.Title), "", extension))
 		} else {
-			name := component(proposal.Title)
+			suffix := ""
 			if proposal.Year > 0 {
-				name += fmt.Sprintf(" (%d)", proposal.Year)
+				suffix = fmt.Sprintf(" (%d)", proposal.Year)
 			}
-			parts = append(parts, name+extension)
+			parts = append(parts, namedComponent("", component(proposal.Title), suffix, extension))
 		}
 	}
 	clean := parts[:0]

@@ -31,7 +31,7 @@ RUN apt-get update \
 # The voice runtime lives in its own environment so nothing else can depend on it.
 RUN python -m venv /opt/voice \
     && /opt/voice/bin/pip install --no-cache-dir 'torch==2.14.1+cpu' --index-url https://download.pytorch.org/whl/cpu \
-    && /opt/voice/bin/pip install --no-cache-dir 'pocket-tts==3.3.0' 'torchao==0.13.0'
+    && /opt/voice/bin/pip install --no-cache-dir 'pocket-tts==4.0.1' 'torchao==0.13.0'
 # Speech recognition for the Hermes chat's voice input (faster-whisper on the CPU). The model is not downloaded here:
 # put models--Systran--faster-whisper-base.en under <voice cache>/whisper (see docs/NARRATION.md).
 RUN /opt/voice/bin/pip install --no-cache-dir 'faster-whisper==1.2.1'

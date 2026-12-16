@@ -27,11 +27,13 @@ internal class EncryptedPayloadStore(
 
     fun save(plaintext: ByteArray): Boolean {
         if (plaintext.size > maxPlaintextBytes) return false
-        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, secretKey()) }
-        return preferences.edit()
-            .putString("payload", Base64.encodeToString(cipher.doFinal(plaintext), Base64.NO_WRAP))
-            .putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-            .commit()
+        return runCatching {
+            val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, secretKey()) }
+            preferences.edit()
+                .putString("payload", Base64.encodeToString(cipher.doFinal(plaintext), Base64.NO_WRAP))
+                .putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+                .commit()
+        }.getOrDefault(false)
     }
 
     fun load(): ByteArray? = runCatching {

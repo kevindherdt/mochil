@@ -52,9 +52,11 @@ export async function saveVideoProgress(write: ProgressWrite): Promise<void> {
 
 /** A deliberate seek — the reader dragged the bar or jumped back. Sends the revision it is replacing plus
  *  `explicit_seek`, which is the only way the server accepts a position earlier than the stored one
- *  (`video.ProgressStore.put`'s monotonic guard). */
-export async function saveVideoSeek(write: ProgressWrite): Promise<void> {
-  const current = await fetchVideoProgress(write.libraryId, write.itemId);
+ *  (`video.ProgressStore.put`'s monotonic guard). Callers that already read the revision should pass it so a
+ *  concurrent write from another device cannot slip in between the read and the seek. */
+export async function saveVideoSeek(write: ProgressWrite, expectedRevision?: number): Promise<void> {
+  const revision =
+    expectedRevision ?? (await fetchVideoProgress(write.libraryId, write.itemId)).revision ?? 0;
   await request<unknown>(
     `/api/video-progress/${encodeURIComponent(write.libraryId)}/${encodeURIComponent(write.itemId)}`,
     {
@@ -62,7 +64,7 @@ export async function saveVideoSeek(write: ProgressWrite): Promise<void> {
       body: {
         position_seconds: write.positionSeconds,
         duration_seconds: write.durationSeconds,
-        expected_revision: current.revision ?? 0,
+        expected_revision: revision,
         explicit_seek: true,
         ...(write.mediaRevision === undefined ? {} : { expected_media_revision: write.mediaRevision }),
       },

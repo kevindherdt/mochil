@@ -16,6 +16,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -75,9 +80,19 @@ internal fun TvLazyShelf(catalog: VideoCatalog, series: Boolean, rows: TvBrowseR
 
 @Composable
 internal fun TvBrowseSearchField(query: String, onQuery: (String) -> Unit) {
+    // Hold the typed draft locally: the collected query arrives a frame or more late, and drawing it directly made a
+    // fast typist's next keystroke replace the previous one before it reached the state.
+    var draft by remember { mutableStateOf(query) }
+    LaunchedEffect(query) {
+        if (query.isBlank() && draft.isNotBlank()) draft = ""
+    }
     OutlinedTextField(
-        value = query,
-        onValueChange = onQuery,
+        value = draft,
+        onValueChange = { value ->
+            val next = value.take(160)
+            draft = next
+            onQuery(next)
+        },
         modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp),
         singleLine = true,
         placeholder = { Text(BROWSE_SEARCH_HINT) },

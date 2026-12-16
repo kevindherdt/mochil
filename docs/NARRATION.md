@@ -58,7 +58,7 @@ megabytes of disk; after that it runs on the CPU with no network.
 uv venv --python python3.13 /opt/mochil-voice
 uv pip install --python /opt/mochil-voice/bin/python \
   torch==2.14.1+cpu --index-url https://download.pytorch.org/whl/cpu
-uv pip install --python /opt/mochil-voice/bin/python pocket-tts==3.3.0 torchao==0.13.0
+uv pip install --python /opt/mochil-voice/bin/python pocket-tts==4.0.1 torchao==0.13.0
 ```
 
 Then add to `config.json` and switch the module on in Settings:

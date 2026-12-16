@@ -45,6 +45,7 @@ internal fun videoVersionSwitch(
         url = version.url,
         fallbackUrl = version.fallbackUrl,
         authorization = version.headers,
+        fallbackAuthorization = version.fallbackHeaders,
     )
     val switchedEntries = entries.toMutableList().also { it[index] = switched }
     return VideoPlaybackQueue(switchedEntries, index, startOverrideMs = positionMs.coerceAtLeast(0L))

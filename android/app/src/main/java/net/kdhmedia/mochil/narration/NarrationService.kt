@@ -48,8 +48,8 @@ class NarrationService : MediaSessionService() {
     private var sleep: NarrationSleep = NarrationSleep.Off
     private var sleepDeadline = 0L
     private var sleepChapter = -1
-    private var failures = 0
     private lateinit var locatorStore: EpubLocatorStore
+    private lateinit var playbackSession: NarrationPlaybackSession
 
     private class BookQueue(
         val credential: DeviceCredential, val libraryId: String, val bookId: String, val title: String,
@@ -60,6 +60,7 @@ class NarrationService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         locatorStore = EpubLocatorStore(this)
+        playbackSession = NarrationPlaybackSession(NarrationPreferences(this))
         val token = DeviceCredentialStore(this).load()?.token
         val http = DefaultHttpDataSource.Factory().apply {
             if (token != null) setDefaultRequestProperties(mapOf("Authorization" to "Bearer $token"))
@@ -79,6 +80,7 @@ class NarrationService : MediaSessionService() {
         }
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                playbackSession.onMediaItemTransition(mediaItem, player.mediaItemCount)
                 val extras = mediaItem?.mediaMetadata?.extras ?: return
                 rememberPosition(extras)
                 if (sleep == NarrationSleep.EndOfChapter && sleepChapter >= 0 && extras.getInt(CHAPTER) != sleepChapter) {
@@ -87,17 +89,12 @@ class NarrationService : MediaSessionService() {
                 }
                 queueMoreIfLow()
             }
-            override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) failures = 0 }
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED) NarrationPreferences(this@NarrationService).saveActiveBook("")
-            }
+            override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) playbackSession.onPlaying() }
+            override fun onPlaybackStateChanged(playbackState: Int) { playbackSession.onPlaybackStateChanged(playbackState) }
             override fun onPlayerError(error: PlaybackException) {
                 // One sentence that cannot be made is skipped; a server that is gone ends narration.
                 net.kdhmedia.mochil.network.httpStatusFromPlaybackError(error)?.let { net.kdhmedia.mochil.network.reportIfExpiredDeviceSession(it) }
-                if (++failures > MAX_FAILURES) { player.stop(); return }
-                player.seekToNextMediaItem()
-                player.prepare()
-                player.play()
+                playbackSession.onPlayerError(player)
             }
         })
         scope.launch {
@@ -111,6 +108,7 @@ class NarrationService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onTaskRemoved(rootIntent: android.content.Intent?) {
+        playbackSession.clearActiveBook()
         session?.player?.run { stop(); clearMediaItems() }
         stopSelf()
         super.onTaskRemoved(rootIntent)
@@ -335,6 +333,38 @@ class NarrationService : MediaSessionService() {
         const val AFTER = "after"
         const val SLEEP_KIND = "sleep_kind"
         const val SLEEP_MINUTES = "sleep_minutes"
-        private const val MAX_FAILURES = 3
     }
+}
+
+/** Translates player state and errors into narration's active-book and retry decisions. */
+internal class NarrationPlaybackSession(
+    private val preferences: NarrationPreferences,
+    private val maxFailures: Int = 3,
+) {
+    private var failures = 0
+
+    fun onPlaying() { failures = 0 }
+
+    fun onPlaybackStateChanged(playbackState: Int) {
+        // STATE_IDLE also arrives when a sentence error transitions through idle, but narration
+        // retries the next item; only a real end or an explicit clear ends the active book.
+        if (playbackState == Player.STATE_ENDED) preferences.saveActiveBook("")
+    }
+
+    fun onMediaItemTransition(mediaItem: MediaItem?, itemCount: Int) {
+        if (mediaItem == null && itemCount == 0) preferences.saveActiveBook("")
+    }
+
+    fun onPlayerError(player: Player) {
+        if (++failures > maxFailures) {
+            preferences.saveActiveBook("")
+            player.stop()
+            return
+        }
+        player.seekToNextMediaItem()
+        player.prepare()
+        player.play()
+    }
+
+    fun clearActiveBook() { preferences.saveActiveBook("") }
 }

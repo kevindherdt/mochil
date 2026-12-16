@@ -31,6 +31,8 @@ export interface ShelfItem {
 export interface ShelfPage {
   items: ShelfItem[];
   total: number | null;
+  /** The server's cursor for the next window, on endpoints that provide one (/api/audio). */
+  nextCursor?: string | null | undefined;
 }
 
 /** Video streams and metadata overrides are deep; only the fields a card prints are parsed, and the rest is
@@ -46,7 +48,7 @@ const videoItemSchema = z.looseObject({
   metadata_override: z.optional(
     z.looseObject({ title: z.optional(z.string()), artwork_url: z.optional(z.string()), year: z.optional(z.number()) }),
   ),
-  progress: z.optional(z.looseObject({ position_seconds: z.number(), duration_seconds: z.number() })),
+  progress: z.optional(z.looseObject({ position_seconds: z.number(), duration_seconds: z.number(), finished: z.optional(z.boolean()) })),
   // The three fields playback needs. `stream_url` is present only for DirectPlay files and `hls_url` for anything the
   // server transcodes — exactly one of them shows up, which is why the player takes both as optional.
   stream_url: z.optional(z.string()),
@@ -94,6 +96,14 @@ export const audioItemSchema = z.looseObject({
     }),
   ),
 });
+
+/** Matches internal/video/progress.go: a video is finished once position/duration reaches 95%, or when the server
+    already flagged the progress record (a status patch can set it independently of the fraction). */
+export const VIDEO_FINISHED_FRACTION = 0.95;
+
+export function videoFinished(finished: boolean | undefined, fraction: number): boolean {
+  return finished === true || fraction >= VIDEO_FINISHED_FRACTION;
+}
 
 /** Shared by the flat shelf below and api/audioGroups.ts's group-tracks fetch — both endpoints answer the same
     audioView shape, and a track found via "Albums" must look identical to the same track found via "All tracks". */
@@ -157,7 +167,7 @@ export async function fetchVideoItems(
       coverUrl: posterUrl(item),
       // 0.1% watched is not progress; the legacy player writes a position the moment playback starts.
       progress: fraction > 0.001 && fraction < 1 ? fraction : undefined,
-      finished: fraction >= 0.98,
+      finished: videoFinished(item.progress?.finished, fraction),
       formatLabel: resolutionLabel(item),
     };
   });
@@ -194,7 +204,7 @@ export async function fetchShows(
  *  ones has to happen before paging, or the first page is still full of them. */
 export interface AudioShelfOptions {
   q?: string | undefined;
-  offset?: number | undefined;
+  cursor?: string | null | undefined;
   limit?: number | undefined;
   sort?: "title" | "recent" | "oldest" | undefined;
   played?: "played" | "unplayed" | "continue" | undefined;
@@ -203,13 +213,14 @@ export interface AudioShelfOptions {
 }
 
 export async function fetchAudioItems(libraryId: string, options: AudioShelfOptions = {}): Promise<ShelfPage> {
-  const { q, offset = 0, limit = 120, sort, played, feed } = options;
-  const params = new URLSearchParams({ library: libraryId, limit: String(limit), offset: String(offset) });
+  const { q, cursor, limit = 120, sort, played, feed } = options;
+  const params = new URLSearchParams({ library: libraryId, limit: String(limit) });
   if (q !== undefined && q !== "") params.set("q", q);
+  if (cursor !== undefined && cursor !== null && cursor !== "") params.set("cursor", cursor);
   if (sort !== undefined) params.set("sort", sort);
   if (played !== undefined) params.set("played", played);
   if (feed !== undefined) params.set("feed", feed);
   const envelope = await requestEnvelope<unknown>(`/api/audio?${params}`);
   const items = z.array(audioItemSchema).parse(envelope.data).map(toShelfAudioItem);
-  return { items, total: envelope.total };
+  return { items, total: envelope.total, nextCursor: envelope.nextCursor };
 }

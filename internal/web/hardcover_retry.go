@@ -65,6 +65,18 @@ func (r *hardcoverRetries) settled(job hardcoverJob) {
 	delete(r.waiting, retryKey(job))
 }
 
+// deferDue puts back a due job that could not be queued (the queue was full) so the next maintenance tick tries it
+// again instead of waiting another full retry delay.
+func (r *hardcoverRetries) deferDue(job hardcoverJob, now time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	key := retryKey(job)
+	if entry, ok := r.waiting[key]; ok && entry.job == job {
+		entry.due = now
+		r.waiting[key] = entry
+	}
+}
+
 // due hands back the jobs whose time has come. They stay on the list until they go through, so a second failure
 // counts as the next attempt.
 func (r *hardcoverRetries) due(now time.Time) []hardcoverJob {

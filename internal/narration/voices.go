@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"mochil/internal/statefile"
 )
 
 var voiceID = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -170,23 +172,10 @@ func (v *Voices) Delete(id string) error {
 
 func (v *Voices) writeVoice(voice Voice) error {
 	dir, _ := v.path(voice.ID)
-	raw, err := json.Marshal(voice)
-	if err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".voice-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(raw); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), filepath.Join(dir, voiceFile))
+	return statefile.WriteJSON(filepath.Join(dir, voiceFile), voice, statefile.WriteOptions{
+		Prefix:   ".voice-*",
+		FilePerm: 0o600,
+	})
 }
 
 func newVoiceID() string {

@@ -4,8 +4,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"mochil/internal/document"
 )
 
 func TestModuleRoutesMapToTheirModule(t *testing.T) {
@@ -13,7 +17,8 @@ func TestModuleRoutesMapToTheirModule(t *testing.T) {
 		"/videos/a/b": "video", "/api/video-hls/x": "video", "/api/videos": "video", "/api/metadata/video-quality": "video",
 		"/audio/a/b": "audio", "/api/audio-queue": "audio", "/api/audiobook-series": "audio", "/podcast-media/x": "audio", "/api/podcast-feeds": "audio",
 		"/documents/a": "documents", "/api/wiki": "documents", "/api/vaults/x": "documents",
-		"/api/android/v1/videos": "video", "/api/android/v1/audio-groups": "audio", "/api/android/v1/podcast-feeds": "audio", "/api/android/v1/documents": "documents",
+		"/api/android/v1/document-assets/vault/x/file.pdf": "documents",
+		"/api/android/v1/videos":                           "video", "/api/android/v1/audio-groups": "audio", "/api/android/v1/podcast-feeds": "audio", "/api/android/v1/documents": "documents",
 		"/api/android/v1/books": "", "/api/android/v1/home": "", "/api/android/v1/reading": "", "/api/android/v1/libraries": "",
 		"/api/books": "", "/api/series": "", "/read/a/b": "", "/covers/a/b": "", "/": "", "/api/reading": "",
 	} {
@@ -120,5 +125,35 @@ func TestModulesViewExposesHardcoverGroups(t *testing.T) {
 	}
 	if _, grouped := byID["video"]["group"]; grouped {
 		t.Fatalf("ungrouped modules must not carry an empty group: %v", byID["video"])
+	}
+}
+
+func TestAndroidDocumentAssetsRespectDisabledDocumentsModule(t *testing.T) {
+	root := t.TempDir()
+	pdf := []byte("%PDF-1.7\nfixture bytes\n%%EOF\n")
+	if err := os.WriteFile(filepath.Join(root, "Manual.pdf"), pdf, 0600); err != nil {
+		t.Fatal(err)
+	}
+	documents := document.NewVaultStore("vault", root, "")
+	if _, err := documents.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	devices, err := newAndroidDeviceStore(filepath.Join(t.TempDir(), "devices.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &multiServer{cfg: MultiConfig{Username: "reader", Modules: map[string]bool{"documents": false, "android": true}}, androidDevices: devices,
+		libraries: []Library{{ID: "vault", Kind: "vault", Documents: documents}}}
+	token, _, err := devices.issue("reader", "Fixture phone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/android/v1/document-assets/vault/" + documents.Items()[0].ID + "/Manual.pdf"
+	request := httptest.NewRequest(http.MethodGet, path, nil)
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	m.ServeHTTP(response, request)
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("disabled documents module served Android document asset: %d %q", response.Code, response.Body.String())
 	}
 }

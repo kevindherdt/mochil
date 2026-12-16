@@ -3,10 +3,16 @@ package net.kdhmedia.mochil.ui
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.performClick
 import net.kdhmedia.mochil.ui.theme.AppThemeSelection
 import net.kdhmedia.mochil.ui.theme.MochilTheme
@@ -62,9 +68,12 @@ class TvJellyfinBrowseTest {
         rows: TvBrowseRows? = null,
     ) {
         MochilTheme(selection = AppThemeSelection(), cinema = true, glow = false) {
+            // The television app runs in keyboard input mode; without asking for it here, nothing focusable takes focus.
+            val input = androidx.compose.ui.platform.LocalInputModeManager.current
+            androidx.compose.runtime.LaunchedEffect(Unit) { input.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
             Surface {
                 TvJellyfinBrowse(
-                    title = "AIOStreams",
+                    title = "Media server",
                     movies = true,
                     seriesAvailable = seriesAvailable,
                     series = series,
@@ -98,7 +107,7 @@ class TvJellyfinBrowseTest {
         )
         compose.setContent { Screen(rows.map { it.catalog }, rows) }
 
-        compose.onNodeWithText("AIOStreams").assertIsDisplayed()
+        compose.onNodeWithText("Media server").assertIsDisplayed()
         compose.onNodeWithText("Movies").assertIsDisplayed()
         compose.onNodeWithText("Series").assertIsDisplayed()
         // Two shelves fill a 540dp screen under the header; the third is a scroll away, which is what a page of rows is.
@@ -234,5 +243,38 @@ class TvJellyfinBrowseTest {
 
         compose.onNodeWithText("Heat").assertIsDisplayed()
         compose.onNodeWithText("Recently Added").assertIsDisplayed()
+    }
+
+    @Test
+    fun `See all ends at the page's right edge, not beside the name`() {
+        val rows = listOf(shelf("popular", "Popular", "Heat", "Ronin"))
+        compose.setContent { Screen(rows.map { it.catalog }, rows) }
+
+        val seeAll = compose.onNodeWithText("See all").fetchSemanticsNode().boundsInRoot
+        val name = compose.onNodeWithText("Popular").fetchSemanticsNode().boundsInRoot
+
+        // The page is 960dp wide and the poster row's content ends 36dp in — the list's 12dp right padding plus the
+        // row's own 24dp inset: whatever the catalog is called, the pill ends on that same line, so going up and down
+        // between rows puts the way through to each catalog in the same place.
+        assertTrue("See all ends at ${seeAll.right}", seeAll.right >= 924f)
+        assertTrue("See all at ${seeAll.left} should start after the name ending ${name.right}", seeAll.left > name.right)
+    }
+
+    @Test
+    fun `opening a poster hands the ring to the page's Play control`() {
+        val rows = listOf(shelf("popular", "Popular", "Heat", "Ronin"))
+        compose.setContent { Screen(rows.map { it.catalog }, rows) }
+
+        // The click lives on the artwork tile, with the title as a caption below it: aim at the tile over the caption.
+        val caption = compose.onNodeWithText("Heat").fetchSemanticsNode().boundsInRoot
+        compose.onRoot().performTouchInput { click(Offset(caption.center.x, caption.top - 40f)) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Play").fetchSemanticsNodes().isNotEmpty() }
+        // The retries wait a frame each: advance the test clock so the frames the request needs actually happen.
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+
+        // The page is its own route, outside the screen that provides LocalTvContentFocus: if nobody hands the page a
+        // requester the ring stays on the navigation rail and Enter does nothing here.
+        compose.onNodeWithText("Play").assertIsFocused()
     }
 }

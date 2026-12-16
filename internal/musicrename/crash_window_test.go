@@ -53,3 +53,27 @@ func TestUndoingTwiceStopsAtTheLedgerGuard(t *testing.T) {
 		t.Fatalf("second undo = %v, want the already-undone guard", err)
 	}
 }
+
+// A file created at the target between plan/Apply's existence check and the rename must never be
+// destroyed: the publish step has to fail without touching it.
+func TestApplyDoesNotOverwriteATargetCreatedAfterTheCheck(t *testing.T) {
+	engine := fixture(t, "dl/a.mp3")
+	afterMissingCheck = func(to string) {
+		afterMissingCheck = nil
+		if err := os.WriteFile(to, []byte("new resident"), 0o600); err != nil {
+			t.Errorf("create racing target: %v", err)
+		}
+	}
+	defer func() { afterMissingCheck = nil }()
+	ledger, err := engine.Apply("music", []Move{{From: "dl/a.mp3", To: "dl/01 - A.mp3"}})
+	if err == nil {
+		t.Fatalf("Apply overwrote the racing target: %+v", ledger)
+	}
+	body, readErr := os.ReadFile(filepath.Join(engine.Root, "dl/01 - A.mp3"))
+	if readErr != nil || string(body) != "new resident" {
+		t.Fatalf("racing target was overwritten = %q, %v", body, readErr)
+	}
+	if !exists(engine, "dl/a.mp3") {
+		t.Fatal("failed Apply removed the source")
+	}
+}

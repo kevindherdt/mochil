@@ -309,7 +309,7 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", mediaType)
 	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(filepath.Base(b.Path)))
-	http.ServeContent(w, r, filepath.Base(b.Path), b.Modified, acquisition.Reader)
+	http.ServeContent(newStallGuard(w), r, filepath.Base(b.Path), b.Modified, acquisition.Reader)
 }
 
 func (s *Server) streamPage(w http.ResponseWriter, r *http.Request) {
@@ -343,7 +343,7 @@ func (s *Server) streamPage(w http.ResponseWriter, r *http.Request) {
 	if page.Size >= 0 {
 		w.Header().Set("Content-Length", strconv.FormatInt(page.Size, 10))
 	}
-	_, _ = io.Copy(w, page.Reader)
+	_, _ = io.Copy(newStallGuard(w), page.Reader)
 }
 
 func sortedCountKeys(set map[string]int) []string {

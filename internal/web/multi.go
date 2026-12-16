@@ -203,18 +203,20 @@ type multiServer struct {
 	isbnFound         *filefacts.Store[isbn.Result] // the ISBNs the editor found by reading books
 	matchFound        *filefacts.Store[bulkMatch]   // what the editor's Hardcover lookups found for each book
 	hardcoverLinks    *hardcoverLinkStore
-	hardcoverSkipped  hardcoverSkipped
-	hardcoverMatches  hardcoverMatches
+	hardcoverSkipped  *hardcoverSkipped
+	hardcoverMatches  *hardcoverMatches
 	// When the linked-match sweep last ran: it costs one Hardcover call per unrecorded link, so a page
 	// load must not trigger it every time.
 	linkedRecordMu         sync.Mutex
 	linkedRecordedAt       time.Time
-	hardcoverIgnored       hardcoverIgnored
+	hardcoverIgnored       *hardcoverIgnored
 	editorUndo             editorUndo
-	hardcoverEnqueue       func(hardcoverJob) // set only while the Hardcover module runs
-	hardcoverStop          chan struct{}      // closes when the worker is retired (tests only; production never stops it)
+	hardcoverMu            sync.Mutex
+	hardcoverEnqueue       func(hardcoverJob) bool // set only while the Hardcover module runs; guarded by hardcoverMu
+	hardcoverStop          chan struct{}           // closes when the worker is retired
 	hardcoverStopOnce      sync.Once
 	hardcoverWorkers       sync.WaitGroup // the sync worker and its maintenance tick, so a stop can wait for them
+	hardcoverRef           *hardcoverWorkerRef
 	metadataApplyMu        sync.Mutex
 	ingestPreviewMu        sync.Mutex
 	ingestPreviews         map[string]cachedIngestPreview
@@ -347,6 +349,11 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 		metadataArtwork: enrichment.NewArtworkCache(cfg.VideoMetadataArtworkCache, cfg.VideoMetadataArtworkBytes, nil),
 		managedIngest:   cfg.ManagedIngest,
 	}
+	if shared := stores.existingHardcoverStores(); shared != nil {
+		m.useHardcoverStores(shared)
+	} else {
+		m.useHardcoverStores(newHardcoverStores())
+	}
 	if cfg.VideoMetadataState != "" {
 		m.tmdb.PersistEpisodes(filepath.Join(filepath.Dir(cfg.VideoMetadataState), "tmdb-episodes.json"))
 		m.tmdb.PersistDetails(filepath.Join(filepath.Dir(cfg.VideoMetadataState), "tmdb-details.json"))
@@ -423,6 +430,10 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 }
 
 func (m *multiServer) close() {
+	// The Hardcover worker belongs to this handler generation: retire it so a live
+	// settings save does not leave the old worker retrying against the stores the
+	// replacement now owns.
+	m.stopHardcoverSync()
 	// Reading progress is written in the background, so shutdown has to put the
 	// last window on disk itself. Everything below only stops goroutines; this
 	// is the one store whose data would otherwise be lost silently.

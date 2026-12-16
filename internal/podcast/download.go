@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"mochil/internal/jobs"
+	"mochil/internal/statefile"
 )
 
 type Download struct {
@@ -276,6 +277,9 @@ func (d *Downloader) download(parent context.Context, episode Episode) error {
 	} else if err == nil && written > d.maxBytes {
 		err = errors.New("episode exceeds download cache limit")
 	}
+	if err == nil {
+		err = temporary.Sync()
+	}
 	if closeErr := temporary.Close(); err == nil {
 		err = closeErr
 	}
@@ -291,6 +295,9 @@ func (d *Downloader) download(parent context.Context, episode Episode) error {
 	}
 	if err == nil {
 		err = os.Rename(name, filepath.Join(d.root, episode.ID+".media"))
+	}
+	if err == nil {
+		err = statefile.SyncDirectory(d.root)
 	}
 	if err == nil {
 		d.state[episode.ID] = Download{EpisodeID: episode.ID, Status: "ready", Bytes: written}

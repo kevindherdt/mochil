@@ -1,7 +1,7 @@
 // The theme a browser shows has three sources (localStorage, the server's per-account answer, and the shipped default)
 // and two of the knock-on failures were about *who* an answer belongs to and *in what order* writes land.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { ThemeProvider, useThemeContext } from "../../src/features/theme/ThemeContext";
 
 function Probe() {
@@ -70,6 +70,52 @@ it("keeps the stored pick when it belongs to the same account", async () => {
   // One turn is enough for the fetch to resolve, so a later adoption would show here.
   await waitFor(() => expect(fetch).toHaveBeenCalled());
   expect(getByTestId("theme").textContent).toBe("mocha/dark");
+});
+
+// On a fresh browser GET /api/theme can land after the reader already picked a palette. The delayed answer must not
+// undo the pick or replace what localStorage just recorded.
+it("keeps a deliberate pick made while the theme request is in flight", async () => {
+  let resolveGet!: (response: Response) => void;
+  const pendingGet = new Promise<Response>((resolve) => {
+    resolveGet = resolve;
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((_url: string, init?: { method?: string; body?: string }) => {
+      if (init?.method === "PUT") {
+        puts.push(JSON.parse(init.body ?? "{}") as { palette: string; mode: string });
+        return Promise.resolve({ ok: true, json: async () => ({}) } as Response);
+      }
+      return pendingGet;
+    }),
+  );
+
+  function Picker() {
+    const { setPalette } = useThemeContext();
+    return <button onClick={() => setPalette("latte")}>latte</button>;
+  }
+
+  const { getByTestId, getByText } = render(
+    <ThemeProvider>
+      <Probe />
+      <Picker />
+    </ThemeProvider>,
+  );
+  await waitFor(() => expect(fetch).toHaveBeenCalled());
+
+  getByText("latte").click();
+  await waitFor(() => expect(getByTestId("theme").textContent).toBe("latte/light"));
+
+  await act(async () => {
+    resolveGet({ ok: true, json: async () => ({ palette: "mocha", mode: "dark", account: "bob" }) } as Response);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  });
+
+  expect(getByTestId("theme").textContent).toBe("latte/light");
+  expect(JSON.parse(window.localStorage.getItem("mochil:theme") ?? "null")).toMatchObject({
+    palette: "latte",
+    mode: "light",
+  });
 });
 
 // Rapid picks: each PUT must leave only after the previous response, or a slow earlier write lands last and the

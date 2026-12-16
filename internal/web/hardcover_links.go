@@ -327,7 +327,7 @@ func (m *multiServer) apiHardcover(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		items, total := window(all, page)
-		writeJSON(w, http.StatusOK, map[string]any{"enabled": m.hardcoverEnqueue != nil, "items": items, "total": total, "offset": page.offset, "limit": page.limit})
+		writeJSON(w, http.StatusOK, map[string]any{"enabled": m.hardcoverEnabled(), "items": items, "total": total, "offset": page.offset, "limit": page.limit})
 	case "search":
 		if r.Method != http.MethodGet {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -371,7 +371,7 @@ func (m *multiServer) apiHardcover(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		items, total := window(all, page)
-		writeJSON(w, http.StatusOK, map[string]any{"enabled": m.hardcoverEnqueue != nil, "items": items, "total": total, "offset": page.offset, "limit": page.limit})
+		writeJSON(w, http.StatusOK, map[string]any{"enabled": m.hardcoverEnabled(), "items": items, "total": total, "offset": page.offset, "limit": page.limit})
 	case "match":
 		if r.Method != http.MethodGet {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -383,7 +383,7 @@ func (m *multiServer) apiHardcover(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		m.recordLinkedMatches(r.Context(), libraryID, bookID)
-		out := map[string]any{"enabled": m.hardcoverEnqueue != nil, "match": nil, "skipped": false}
+		out := map[string]any{"enabled": m.hardcoverEnabled(), "match": nil, "skipped": false}
 		if match, ok := m.hardcoverMatches.get(libraryID, bookID); ok {
 			out["match"] = match
 		}
@@ -414,7 +414,7 @@ func (m *multiServer) apiHardcoverLink(w http.ResponseWriter, r *http.Request) {
 		Book       string `json:"book"`
 		ProviderID string `json:"provider_id"`
 	}
-	if err := decodeJSONRequest(w, r, 4<<10, &input, true); err != nil || m.hardcoverLinks == nil || m.hardcoverEnqueue == nil {
+	if err := decodeJSONRequest(w, r, 4<<10, &input, true); err != nil || m.hardcoverLinks == nil || !m.hardcoverEnabled() {
 		http.Error(w, "Invalid Hardcover link", http.StatusBadRequest)
 		return
 	}
@@ -457,7 +457,7 @@ func (m *multiServer) apiHardcoverLink(w http.ResponseWriter, r *http.Request) {
 		if position.Finished {
 			event = reading.Finished
 		}
-		m.hardcoverEnqueue(hardcoverJob{account: account, event: event, library: lib.ID, book: book.ID})
+		m.enqueueHardcover(hardcoverJob{account: account, event: event, library: lib.ID, book: book.ID})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"linked": true, "url": "https://hardcover.app/books/" + url.PathEscape(input.ProviderID), "at": time.Now().Unix()})
 }

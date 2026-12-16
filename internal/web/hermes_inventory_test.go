@@ -21,6 +21,12 @@ func TestHermesInventoryAddressFollowsTheHermesHost(t *testing.T) {
 	}
 }
 
+func TestHermesInventoryAddressUsesHTTPForHTTPSHermes(t *testing.T) {
+	if got, ok := hermesInventoryAddress("", "https://hermes.example:8443/p/companion"); !ok || got != "http://hermes.example:8643/inventory" {
+		t.Fatalf("derived from https Hermes: %q %v", got, ok)
+	}
+}
+
 func TestHermesInventoryRelaysTheHelperAndSurvivesItBeingDown(t *testing.T) {
 	helper := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"plugins":[{"name":"homeassistant"}],"skills":[],"mcp":[]}`))

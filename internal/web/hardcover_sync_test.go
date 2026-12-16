@@ -3,6 +3,8 @@ package web
 import (
 	"encoding/json"
 	"io"
+	"log/slog"
+
 	"mochil/internal/accounts"
 	"mochil/internal/catalog"
 	"net/http"
@@ -423,5 +425,121 @@ func TestPreviewShowsWhatABookWouldMatchWithoutSendingAnything(t *testing.T) {
 	}
 	if response := hardcoverRequest(server, http.MethodGet, "/api/metadata/hardcover/preview?library=books&book=missing", ""); response.Code != http.StatusNotFound {
 		t.Fatalf("unknown book = %d", response.Code)
+	}
+}
+
+// A live settings save builds a replacement handler over the same files. The previous handler's Hardcover
+// worker must be retired before the replacement starts, and both generations must share one set of Hardcover
+// stores, or the old worker keeps running against a stale snapshot and overwrites changes made after the reload.
+func TestReloadRetiresThePreviousHardcoverWorker(t *testing.T) {
+	quickHardcoverTimings(t)
+	dir := t.TempDir()
+	library := Library{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{
+		{ID: "a1", Path: "Dune.epub", Title: "Dune", Authors: []string{"Frank Herbert"}},
+		{ID: "n1", Path: "Neuromancer.epub", Title: "Neuromancer", Authors: []string{"William Gibson"}},
+		{ID: "a2", Path: "Dune Messiah.epub", Title: "Dune Messiah", Authors: []string{"Frank Herbert"}},
+	}}}
+	cfg := MultiConfig{
+		AllowOpen:      true,
+		ReadingState:   filepath.Join(dir, "reading-state.json"),
+		HardcoverToken: "token",
+		Stores:         NewStoreSet(),
+	}
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	handler1, err := NewMulti(cfg, []Library{library}, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer handler1.(interface{ Close() }).Close()
+	m1 := handler1.(*managedHandler).Handler.(*multiServer)
+
+	recorder := &shelfRecorder{}
+	started, release := make(chan struct{}), make(chan struct{})
+	var blocked sync.Once
+	m1.hardcover = enrichment.NewHardcover("token", &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		raw, _ := io.ReadAll(request.Body)
+		body := string(raw)
+		blocked.Do(func() {
+			if strings.Contains(body, "SearchBooks") {
+				close(started)
+				<-release
+			}
+		})
+		response := `{"data":{}}`
+		switch {
+		case strings.Contains(body, "SearchBooks"):
+			response = `{"data":{"search":{"ids":[5]}}}`
+		case strings.Contains(body, "BookDetails"):
+			response = `{"data":{"books":[{"id":5,"title":"Dune","slug":"dune","contributions":[{"author":{"name":"Frank Herbert"}}]}]}}`
+		case strings.Contains(body, "CurrentUser"):
+			response = `{"data":{"me":[{"id":7}]}}`
+		case strings.Contains(body, "ExistingShelfEntry"):
+			response = `{"data":{"user_books":[{"id":11,"status_id":2}]}}`
+		case strings.Contains(body, "AddToShelf"):
+			recorder.add(body)
+			response = `{"data":{"insert_user_book":{"error":null}}}`
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(response))}, nil
+	})})
+	if !m1.enqueueHardcover(hardcoverJob{account: "reader", event: reading.Reading, library: "books", book: "a1"}) {
+		t.Fatal("the old worker was not accepting jobs")
+	}
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the old worker never started its first request")
+	}
+	// This job is waiting in the old worker's queue when the reload starts.
+	if !m1.enqueueHardcover(hardcoverJob{account: "reader", event: reading.Reading, library: "books", book: "n1"}) {
+		t.Fatal("the second job was not queued")
+	}
+	oldStop := m1.hardcoverStop
+
+	cfg.ReadingStore = m1.reading
+	reloaded := make(chan http.Handler, 1)
+	buildErr := make(chan error, 1)
+	go func() {
+		handler2, err := NewMulti(cfg, []Library{library}, logger)
+		if err != nil {
+			buildErr <- err
+			return
+		}
+		reloaded <- handler2
+	}()
+	select {
+	case <-oldStop:
+	case <-time.After(5 * time.Second):
+		close(release)
+		t.Fatal("the old worker's stop channel was not closed by the replacement")
+	}
+	if m1.hardcoverEnabled() {
+		close(release)
+		t.Fatal("the old worker still accepts jobs after the replacement started")
+	}
+	close(release)
+	var handler2 http.Handler
+	select {
+	case err := <-buildErr:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case handler2 = <-reloaded:
+	}
+	if handler2 == nil {
+		t.Fatal("replacement handler was not built")
+	}
+	defer handler2.(interface{ Close() }).Close()
+	m2 := handler2.(*managedHandler).Handler.(*multiServer)
+
+	// A state file changed by the new handler must not be overwritten by the retired worker.
+	if err := m2.hardcoverIgnored.add(ignoredBook{Library: "books", Book: "a2", Title: "Dune Messiah", Reason: ignoredByYou, At: 1}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if items := m2.hardcoverSkipped.list(); len(items) != 0 {
+		t.Fatalf("the retired worker ran a queued job after the reload: skipped=%+v", items)
+	}
+	if !m2.hardcoverIgnored.has("books", "a2") {
+		t.Fatal("the retired worker overwrote the ignored state changed by the new handler")
 	}
 }

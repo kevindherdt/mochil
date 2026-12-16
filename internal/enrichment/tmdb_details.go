@@ -7,10 +7,11 @@ import (
 	"math"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"mochil/internal/statefile"
 )
 
 // detailsCacheLife is how long a title's facts are trusted. Genres, runtime and ratings move slowly.
@@ -206,14 +207,11 @@ func (t *TMDB) saveDetailsLocked() {
 	if t.detailsPath == "" {
 		return
 	}
-	raw, err := json.Marshal(t.details)
-	if err != nil || os.MkdirAll(filepath.Dir(t.detailsPath), 0o755) != nil {
-		return
-	}
-	temporary := t.detailsPath + ".tmp"
-	if os.WriteFile(temporary, raw, 0o600) == nil {
-		_ = os.Rename(temporary, t.detailsPath)
-	}
+	_ = statefile.WriteJSON(t.detailsPath, t.details, statefile.WriteOptions{
+		Prefix:   ".tmdb-details-*",
+		DirPerm:  0o755,
+		FilePerm: 0o600,
+	})
 }
 
 func (t *TMDB) cachedDetails(key string) (TitleDetails, bool) {

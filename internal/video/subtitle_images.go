@@ -37,6 +37,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"mochil/internal/statefile"
 )
 
 // maximumSubtitleCues stops a malformed or pathological track from filling the cache: a two-hour film has roughly
@@ -239,6 +241,17 @@ func readSubtitleImages(directory string) (*SubtitleImages, error) {
 	if err := json.Unmarshal(data, &images); err != nil {
 		return nil, err
 	}
+	// A valid manifest must not point at a cue that was lost or left empty by a crash. Report a
+	// plain error (not os.ErrNotExist) so Manifest discards the damaged cache directory and retries.
+	for _, cue := range images.Cues {
+		if cue.File == "" || strings.ContainsAny(cue.File, `/\`) {
+			return nil, errors.New("subtitle image manifest has an invalid cue file")
+		}
+		info, err := os.Stat(filepath.Join(directory, cue.File))
+		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+			return nil, errors.New("subtitle image manifest references a missing or empty cue")
+		}
+	}
 	return &images, nil
 }
 
@@ -310,11 +323,24 @@ func (s *SubtitleImageStore) extract(ctx context.Context, item Item, open func()
 		// ffprobe absent or unhelpful: the cue PNG carries the track's own size.
 		images.Width, images.Height = pngSize(filepath.Join(working, images.Cues[0].File))
 	}
+	// ffmpeg wrote the cue PNGs, so flush each one and the working directory before publishing the
+	// directory: the manifest is written durably, and a crash must not leave it pointing at empty cues.
+	for _, cue := range images.Cues {
+		if err := statefile.SyncFile(filepath.Join(working, cue.File)); err != nil {
+			return err
+		}
+	}
+	if err := statefile.SyncDirectory(working); err != nil {
+		return err
+	}
 	encoded, err := json.Marshal(images)
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(working, "manifest.json"), encoded, 0o644); err != nil {
+	if err := statefile.WriteBytes(filepath.Join(working, "manifest.json"), encoded, statefile.WriteOptions{
+		Prefix:   ".manifest-*",
+		FilePerm: 0o644,
+	}); err != nil {
 		return err
 	}
 
@@ -325,7 +351,7 @@ func (s *SubtitleImageStore) extract(ctx context.Context, item Item, open func()
 		}
 		return err
 	}
-	return nil
+	return statefile.SyncDirectory(filepath.Dir(final))
 }
 
 // decode runs the single ffmpeg pass: PNG per display set in `directory`, and one metadata block per frame in

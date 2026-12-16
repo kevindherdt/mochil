@@ -6,7 +6,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -222,6 +225,50 @@ func TestNarrationDefaultVoiceIsSavedAndOnlyKnownVoicesAreAccepted(t *testing.T)
 	}
 	if !administratorOnly("/api/narration/default-voice", http.MethodPut) {
 		t.Fatal("choosing the default voice is for administrators")
+	}
+}
+
+func TestNarrationDefaultConcurrentUpdatesNeverCorruptState(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "default-voice.json")
+	m := &multiServer{cfg: MultiConfig{NarrationDefaultVoiceState: path}, narrationVoices: nil}
+	voices := []string{"marius", "alba", "jean"}
+	const workers = 8
+	const rounds = 25
+	for round := 0; round < rounds; round++ {
+		var group sync.WaitGroup
+		problems := make(chan string, workers)
+		for worker := 0; worker < workers; worker++ {
+			group.Add(1)
+			go func(worker int) {
+				defer group.Done()
+				voice := voices[(worker+round)%len(voices)]
+				w := httptest.NewRecorder()
+				m.narrationSetDefault(w, httptest.NewRequest(http.MethodPut, "/api/narration/default-voice", strings.NewReader(`{"voice":"`+voice+`"}`)))
+				if w.Code != http.StatusOK {
+					problems <- fmt.Sprintf("put %s returned %d: %s", voice, w.Code, w.Body.String())
+				}
+			}(worker)
+		}
+		group.Wait()
+		close(problems)
+		for problem := range problems {
+			t.Fatalf("round %d: %s", round, problem)
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("round %d: read state: %v", round, err)
+		}
+		var saved narrationDefault
+		if err := json.Unmarshal(raw, &saved); err != nil {
+			t.Fatalf("round %d: state is not valid JSON: %v (%q)", round, err, raw)
+		}
+		known := false
+		for _, voice := range voices {
+			known = known || saved.Voice == voice
+		}
+		if !known {
+			t.Fatalf("round %d: saved unknown voice %q", round, saved.Voice)
+		}
 	}
 }
 

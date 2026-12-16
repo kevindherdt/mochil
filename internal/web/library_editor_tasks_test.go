@@ -183,6 +183,71 @@ func TestDismissingEverythingTakesOnlyWhatTheToolFound(t *testing.T) {
 	}
 }
 
+// The panel needs the actual ids, not only the count: localStorage can be empty on another browser or after a clear,
+// and staging by ids is how a dismissed book stays out of the next Review everywhere.
+func TestTasksReturnTheDismissedBookIDsAndKeepThemOnDisk(t *testing.T) {
+	for _, tool := range []string{editorToolISBN, editorToolMatch} {
+		t.Run(tool, func(t *testing.T) {
+			server := taskServer(t)
+			seedTaskResults(t, server)
+			want := server.taskFoundBooks(tool, server.libraries[0])
+			if len(want) == 0 {
+				t.Fatal("the fixture found nothing to dismiss")
+			}
+			response := editorCall(server, http.MethodPost, "/api/metadata/editor/tasks/"+tool+"/dismiss", `{"library":"books","books":[]}`)
+			if response.Code != http.StatusNoContent {
+				t.Fatalf("dismiss all = %d %s", response.Code, response.Body.String())
+			}
+			got := tasksByTool(t, server, "books")[tool].DismissedBooks
+			if len(got) != len(want) {
+				t.Fatalf("dismissed_books = %v, want %v", got, want)
+			}
+			for index := range want {
+				if got[index] != want[index] {
+					t.Fatalf("dismissed_books = %v, want %v", got, want)
+				}
+			}
+			raw := editorCall(server, http.MethodGet, "/api/metadata/editor/tasks?library=books", "").Body.String()
+			if !strings.Contains(raw, `"dismissed_books":["`) {
+				t.Fatalf("the payload does not carry the dismissed ids: %s", raw)
+			}
+			// Reopen the store from disk: the ids are the dismissal, so they must survive the same way the count does.
+			reopened, err := openTaskDismissals(server.taskDismissals.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			reloaded := reopened.ids("books", tool)
+			if len(reloaded) != len(want) {
+				t.Fatalf("after reopening, dismissed books = %v, want %v", reloaded, want)
+			}
+		})
+	}
+}
+
+// Re-running a tool must not silently clear the books the person already dismissed for it: they are answers about the
+// same books, not a property of the previous run.
+func TestReRunningAToolKeepsItsDismissedBooks(t *testing.T) {
+	server := taskServer(t)
+	seedTaskResults(t, server)
+	if response := editorCall(server, http.MethodPost, "/api/metadata/editor/tasks/isbn/dismiss", `{"library":"books","books":[]}`); response.Code != http.StatusNoContent {
+		t.Fatalf("dismiss all = %d %s", response.Code, response.Body.String())
+	}
+	before := tasksByTool(t, server, "books")[editorToolISBN]
+	if before.Dismissed == 0 {
+		t.Fatal("nothing was dismissed before the re-run")
+	}
+	if response := editorCall(server, http.MethodPost, "/api/metadata/editor/isbn", `{"library":"books"}`); response.Code != http.StatusAccepted {
+		t.Fatalf("re-run = %d %s", response.Code, response.Body.String())
+	}
+	if status := waitForISBN(t, server); status["status"] != "ready" {
+		t.Fatalf("re-run status = %v", status)
+	}
+	after := tasksByTool(t, server, "books")[editorToolISBN]
+	if after.Dismissed != before.Dismissed || len(after.DismissedBooks) != len(before.DismissedBooks) {
+		t.Fatalf("after re-run dismissed = %d %v, want %d %v", after.Dismissed, after.DismissedBooks, before.Dismissed, before.DismissedBooks)
+	}
+}
+
 // A discard that could not be undone would be a trap, so clearing the set is part of the contract.
 func TestClearingADiscardBringsTheResultsBack(t *testing.T) {
 	for _, tool := range editorTaskOrder {

@@ -212,7 +212,7 @@ class JellyfinVideoSourceTest {
 
     @Test
     fun `a full reply that is only a notice falls back to the plain one`() {
-        val notice = """{"PlaySessionId":"ps-1","MediaSources":[{"Id":"n","Name":"AIOStreams","Type":"Placeholder","aiostreams":{"notice":"nothing"}}]}"""
+        val notice = """{"PlaySessionId":"ps-1","MediaSources":[{"Id":"n","Name":"Media server","Type":"Placeholder","aiostreams":{"notice":"nothing"}}]}"""
         val (ids, _) = versionsFrom(JellyfinResponse(200, notice), JellyfinResponse(200, copies("a", "b")))
         assertEquals(listOf("a", "b"), ids)
     }

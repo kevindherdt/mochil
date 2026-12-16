@@ -11,6 +11,7 @@ import (
 const (
 	StatusOnHold  = "on_hold"
 	StatusDropped = "dropped"
+	StatusUnread  = "unread"
 )
 
 var ErrUnknownStatus = errors.New("unknown reading status")
@@ -38,14 +39,14 @@ func (s *Store) SetStatus(account, libraryID, bookID, status string) (Position, 
 			p.Status, p.Dismissed = status, true
 			p.Finished, p.FinishedAt = false, 0
 		})
-	case "unread":
+	case StatusUnread:
 		// Unread describes the book, not the reader's place in it: keep the CFI, the fraction and the
 		// restorable history, drop the finished mark and keep it out of the continue rails.
 		if _, err := s.SetFinished(account, libraryID, bookID, false); err != nil {
 			return Position{}, err
 		}
 		return s.update(account, libraryID, bookID, func(p *Position) {
-			p.Status, p.Dismissed = "unread", true
+			p.Status, p.Dismissed = StatusUnread, true
 			p.Finished, p.FinishedAt = false, 0
 		})
 	}

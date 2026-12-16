@@ -3,7 +3,7 @@
 // endpoints (contracts/api/authors.json), /api/series is not, so its shape was read from a real signed-in call
 // (`[{library_id, library_name, name, authors[], bucket, count, cover_url}]`) before this schema was written.
 import * as z from "zod/mini";
-import { request } from "../../../lib/http";
+import { requestEnvelope } from "../../../lib/http";
 
 const groupSchema = z.object({
   library_id: z.string(),
@@ -24,14 +24,26 @@ export const GROUP_PAGE_SIZE = 120;
 
 export interface GroupPage {
   items: GroupInfo[];
-  /** True when the server returned a full page — i.e. there is probably another one. The real list size is in
-      X-Total-Count, which `lib/http` deliberately doesn't expose, so a full page is the honest signal here. */
-  hasMore: boolean;
+  /** The server's cursor for the next window of this exact view, or null at the end of the list. */
+  nextCursor: string | null;
 }
 
-export async function fetchGroups(kind: GroupKind, libraryId: string, offset = 0, limit = GROUP_PAGE_SIZE): Promise<GroupPage> {
-  const params = new URLSearchParams({ library: libraryId, limit: String(limit), offset: String(offset) });
-  const raw = await request<unknown>(`/api/${kind}?${params}`);
-  const items = z.array(groupSchema).parse(raw);
-  return { items, hasMore: items.length === limit };
+export interface GroupFetchOptions {
+  q?: string | undefined;
+  cursor?: string | null | undefined;
+  limit?: number | undefined;
+}
+
+export async function fetchGroups(
+  kind: GroupKind,
+  libraryId: string,
+  options: GroupFetchOptions = {},
+): Promise<GroupPage> {
+  const { q = "", cursor, limit = GROUP_PAGE_SIZE } = options;
+  const params = new URLSearchParams({ library: libraryId, limit: String(limit) });
+  if (q !== "") params.set("q", q);
+  if (cursor !== null && cursor !== undefined && cursor !== "") params.set("cursor", cursor);
+  const envelope = await requestEnvelope<unknown>(`/api/${kind}?${params}`);
+  const items = z.array(groupSchema).parse(envelope.data);
+  return { items, nextCursor: envelope.nextCursor };
 }

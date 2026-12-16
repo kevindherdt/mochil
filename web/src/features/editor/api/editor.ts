@@ -503,13 +503,31 @@ export async function fetchAllEditorBooks(
   };
 }
 
-/** Per-field validation, the same rules the server enforces (ported from the legacy editor-model.js). */
-export function validateField(field: EditorField, value: string): string | undefined {
+/** Per-field validation, the same rules the server enforces (internal/web/library_editor_sort.go's editorFieldProblem,
+ *  plus the title/series checks from library_editor.go). Rating is accepted here even though the bulk picker does not
+ *  offer it yet; the server already validates it and a future field must not skip the check. */
+export function validateField(field: EditorField | "rating", value: string): string | undefined {
   const text = value.trim();
   if (field === "title" && text === "") return "A title cannot be empty.";
   if (field === "series_index" && text !== "") {
     const number = Number(text);
     if (!Number.isFinite(number) || number <= 0) return "A volume number must be a positive number.";
+  }
+  if (field === "rating" && text !== "") {
+    const stars = Number(text);
+    if (!Number.isFinite(stars) || stars < 0 || stars > 5) return "A rating is between 0 and 5 stars.";
+  }
+  if (field === "identifiers" && text !== "") {
+    for (const part of text.split(",")) {
+      const trimmed = part.trim();
+      const colon = trimmed.indexOf(":");
+      if (colon === -1) return "Identifiers look like isbn:978…, hardcover:dune (separate several with commas).";
+      const scheme = trimmed.slice(0, colon);
+      const id = trimmed.slice(colon + 1);
+      if (scheme.trim() === "" || id.trim() === "" || /[ <>&"'/]/.test(scheme)) {
+        return "Identifiers look like isbn:978…, hardcover:dune (separate several with commas).";
+      }
+    }
   }
   return undefined;
 }
@@ -989,9 +1007,8 @@ export async function stopJob(libraryId: string, tool: EditorTool): Promise<void
 // ---- tasks (one row per tool run, see docs/editor-tasks-plan.md) ----
 //
 // Each tool owns its results and its own dismissal set, so what one tool's run found can be put aside without hiding
-// the same books from another tool. The server is the count: `found` and `dismissed` come from it and are what the row
-// reports. Which books are dismissed is not in this answer — the panel keeps the ids it dismissed itself (see
-// taskDismissals.ts) and the count is what says whether anything is left.
+// the same books from another tool. The server is the truth: `found` and `dismissed` are what the row reports, and
+// `dismissedBooks` is the exclusion list every browser uses when staging that task.
 export interface EditorTask {
   /** The server's id for the tool: "isbn", "match", "tidy", …. Used verbatim in the dismiss path. */
   tool: string;
@@ -1000,6 +1017,8 @@ export interface EditorTask {
   state: "idle" | "running" | "finished";
   found: number;
   dismissed: number;
+  /** Book ids the server holds as dismissed for this tool. The panel unions these with any optimistic local ids. */
+  dismissedBooks: string[];
   /** When it last ran, ISO; "" for a tool that never has. */
   ranAt: string;
 }
@@ -1014,6 +1033,7 @@ const taskSchema = z.looseObject({
   state: z.optional(z.string()),
   found: z.optional(z.nullable(z.number())),
   dismissed: z.optional(z.nullable(z.number())),
+  dismissed_books: z.optional(z.nullable(z.array(z.string()))),
   ran_at: z.optional(z.nullable(z.string())),
 });
 
@@ -1034,6 +1054,7 @@ export async function fetchEditorTasks(libraryId: string, signal?: AbortSignal):
         state: (["idle", "running", "finished"].includes(state) ? state : "idle") as EditorTask["state"],
         found: task.found ?? 0,
         dismissed: task.dismissed ?? 0,
+        dismissedBooks: task.dismissed_books ?? [],
         ranAt: task.ran_at ?? "",
       };
     });

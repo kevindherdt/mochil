@@ -15,12 +15,15 @@ internal enum class ReadingStatus(val wire: String, val label: String) {
     Unread("unread", "Unread"),
 }
 
-internal fun BookSummary.readingStatus(): ReadingStatus = when {
-    status == "on_hold" -> ReadingStatus.OnHold
-    status == "dropped" -> ReadingStatus.Dropped
-    finished -> ReadingStatus.Read
-    (readingFraction ?: 0.0) > 0.0 -> ReadingStatus.Reading
-    else -> ReadingStatus.Unread
+internal fun BookSummary.readingStatus(): ReadingStatus = when (status) {
+    "on_hold" -> ReadingStatus.OnHold
+    "dropped" -> ReadingStatus.Dropped
+    "unread" -> ReadingStatus.Unread
+    else -> when {
+        finished -> ReadingStatus.Read
+        (readingFraction ?: 0.0) > 0.0 -> ReadingStatus.Reading
+        else -> ReadingStatus.Unread
+    }
 }
 
 /** The book as the list will show it once the server has accepted [status]. */

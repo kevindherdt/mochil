@@ -76,7 +76,22 @@ type sessionAuth struct {
 	createFirstAccount func(username, password string) error
 	// themes answers the (palette, mode) the sign-in and first-run pages should wear. Nil until a
 	// handler sets it, and a nil source is fine: the pages then fall back to the compiled default.
-	themes func() (palette, mode string)
+	// themesMu guards it because a live reload replaces the source while pages may be rendering.
+	themesMu sync.RWMutex
+	themes   func() (palette, mode string)
+}
+
+func (a *sessionAuth) setThemeSource(source func() (palette, mode string)) {
+	a.themesMu.Lock()
+	a.themes = source
+	a.themesMu.Unlock()
+}
+
+func (a *sessionAuth) themeSource() func() (palette, mode string) {
+	a.themesMu.RLock()
+	source := a.themes
+	a.themesMu.RUnlock()
+	return source
 }
 
 // SessionContinuity owns browser sessions across live handler replacements.
@@ -102,7 +117,11 @@ func NewSessionContinuity() *SessionContinuity { return &SessionContinuity{} }
 func (s *SessionContinuity) SetThemeSource(source func() (palette, mode string)) {
 	s.mu.Lock()
 	s.themes = source
+	auth := s.auth
 	s.mu.Unlock()
+	if auth != nil {
+		auth.setThemeSource(source)
+	}
 }
 
 // SetStorePath makes "Remember me" sessions survive restarts, kept in a private file at path.
@@ -151,9 +170,9 @@ func (s *SessionContinuity) wrap(username, password string, authenticate func(st
 			s.auth = newSessionAuthWith(username, password, authenticate, resolveIdentity)
 		}
 	}
-	if s.auth.themes == nil {
-		s.auth.themes = s.themes
-	}
+	// Always replace the source: a handler reuse keeps the auth (same credentials) but the theme closure
+	// belongs to the newest multiServer, whose store sees writes made after the reload.
+	s.auth.setThemeSource(s.themes)
 	if s.auth.store == nil && s.storePath != "" {
 		s.auth.store = newSessionStore(s.storePath, s.username, s.password)
 		s.auth.sessions = s.auth.store.load(time.Now())

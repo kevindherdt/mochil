@@ -9,7 +9,7 @@ import (
 )
 
 func (m *multiServer) recordLinkedMatches(ctx context.Context, onlyLibrary, onlyBook string) {
-	if m.hardcoverLinks == nil || m.hardcoverEnqueue == nil {
+	if m.hardcoverLinks == nil || !m.hardcoverEnabled() {
 		return
 	}
 	// This runs on the request path that opens the shelf, and each unrecorded link costs one Hardcover call.

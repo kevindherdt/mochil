@@ -43,3 +43,48 @@ func TestTheSuggestedTargetIsAlsoTruncated(t *testing.T) {
 		}
 	}
 }
+
+// Suffixes added after truncation (a year, a track prefix, an episode label plus the series
+// name) used to push the final filename component over NAME_MAX, so discovery offered a target
+// that ValidManagedPath and Plan then refused and the whole batch failed.
+func TestSuggestedTargetTruncatesTheFinalComponentWithItsSuffixes(t *testing.T) {
+	cases := map[string]struct {
+		source   string
+		proposal Proposal
+	}{
+		"movie with year": {
+			source:   "x.mkv",
+			proposal: Proposal{Kind: Video, Title: strings.Repeat("m", 247), Year: 2024},
+		},
+		"episode with long series and title": {
+			source:   "x.mkv",
+			proposal: Proposal{Kind: Video, Series: strings.Repeat("s", 300), Season: 1, Episode: 1, Title: strings.Repeat("t", 300)},
+		},
+		"music track with number": {
+			source:   "x.flac",
+			proposal: Proposal{Kind: Music, AlbumArtist: "Artist", Album: "Album", Title: strings.Repeat("u", 247), Track: 1},
+		},
+		"book volume with long series and title": {
+			source:   "x.epub",
+			proposal: Proposal{Kind: Publication, Authors: []string{"Author"}, Series: strings.Repeat("r", 300), SeriesIndex: ptrFloat(3), Title: strings.Repeat("w", 300)},
+		},
+	}
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			target := suggestedTarget(test.source, test.proposal)
+			if target == "" {
+				t.Fatal("no target suggested")
+			}
+			for _, component := range strings.Split(target, "/") {
+				if len(component) > maximumPathComponentBytes {
+					t.Fatalf("component %q is %d bytes, want at most %d", component, len(component), maximumPathComponentBytes)
+				}
+			}
+			if !ValidManagedPath(target) {
+				t.Fatalf("suggested target %q is not a valid managed path", target)
+			}
+		})
+	}
+}
+
+func ptrFloat(value float64) *float64 { return &value }

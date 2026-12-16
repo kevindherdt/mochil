@@ -1,7 +1,9 @@
 package net.kdhmedia.mochil.offline
 
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.URL
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,6 +21,38 @@ class ResumableHttpDownloadTest {
     @Test(expected = IOException::class)
     fun `mismatched partial range is rejected instead of corrupting the file`() {
         downloadResponseMode(HttpURLConnection.HTTP_PARTIAL, 4096, "bytes 0-8191/12000")
+    }
+
+    @Test fun `a failed restart never pairs old partial bytes with the new validator`() {
+        val root = kotlin.io.path.createTempDirectory("mochil-resume-restart").toFile()
+        try {
+            val partial = root.resolve("book.epub.part").apply { writeText("old-bytes") }
+            ResumableHttpDownload.metadataFile(partial).writeText("{\"validator\":\"etag-old\"}")
+            val connection = object : HttpURLConnection(URL("http://example.test/book.epub")) {
+                override fun getResponseCode(): Int = HTTP_OK
+                override fun getHeaderField(name: String?): String? = when (name) {
+                    "ETag" -> "\"etag-new\""
+                    else -> null
+                }
+                override fun getHeaderFieldKey(index: Int): String? = null
+                override fun getHeaderField(index: Int): String? = null
+                override fun getInputStream(): InputStream = throw IOException("body unavailable")
+                override fun disconnect() {}
+                override fun usingProxy(): Boolean = false
+                override fun connect() {}
+            }
+            try {
+                ResumableHttpDownload.copyResponse(
+                    connection, partial, root, maximumBytes = 1024 * 1024,
+                    request = DownloadResumeRequest(offset = 9, validator = "\"etag-old\""),
+                )
+                org.junit.Assert.fail("the failed response should throw")
+            } catch (_: IOException) {
+                // expected
+            }
+            assertFalse("old bytes must not remain resumable under the new validator", ResumableHttpDownload.isRecoverable(partial))
+            if (partial.exists()) assertFalse(partial.readText().startsWith("old-bytes"))
+        } finally { root.deleteRecursively() }
     }
 
     @Test fun `only partials with validator state survive startup cleanup`() {

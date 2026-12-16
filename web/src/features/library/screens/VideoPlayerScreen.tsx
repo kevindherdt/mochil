@@ -57,6 +57,7 @@ export function VideoPlayerScreen() {
       streamUrl={item.stream_url}
       hlsUrl={item.hls_url}
       positionSeconds={restart ? 0 : (item.progress?.position_seconds ?? 0)}
+      serverPositionSeconds={item.progress?.position_seconds ?? 0}
       durationSeconds={item.progress?.duration_seconds ?? item.duration_seconds ?? 0}
       audioTracks={item.audio_streams}
       subtitleTracks={item.subtitle_streams}

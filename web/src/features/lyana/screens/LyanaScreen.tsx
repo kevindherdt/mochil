@@ -25,6 +25,7 @@ import { Settings } from "lucide-react";
 import { IconButton, type PendingAttachment } from "../../../ui";
 import { useAiModuleState } from "../../../lib/useModules";
 import { usePlayerActions } from "../../player/PlayerContext";
+import { readAttachments } from "../attachments";
 
 function MessageBubble({
   message,
@@ -135,6 +136,7 @@ export function LyanaScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [chatsOpen, setChatsOpen] = useState(false);
   const [pending, setPending] = useState<ChatAttachment[]>([]);
+  const [attachProblem, setAttachProblem] = useState<string | null>(null);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [callActive, setCallActive] = useState(false);
   const speakerRef = useRef<Speaker | null>(null);
@@ -318,26 +320,27 @@ export function LyanaScreen() {
           )}
         </div>
         <div style={{ flex: "0 0 auto" }}>
+        <Stack gap={4}>
+        {attachProblem !== null && (
+          <Text size="12" tone="error">
+            {attachProblem}
+          </Text>
+        )}
         <Composer
           value={draft}
           attachments={pending as PendingAttachment[]}
           onAttach={(files) => {
-            // Read here rather than in the composer so the screen owns what is about to be sent. Size and count are
-            // checked server-side too; this is the courtesy check that keeps a 40 MB video out of the request.
-            void Promise.all(
-              files.slice(0, 4).map(
-                (file) =>
-                  new Promise<ChatAttachment>((resolve, reject) => {
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                      const result = String(reader.result ?? "");
-                      resolve({ name: file.name, media_type: file.type || "application/octet-stream", data: result.slice(result.indexOf(",") + 1) });
-                    };
-                    reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
-                    reader.readAsDataURL(file);
-                  }),
-              ),
-            ).then((read) => setPending((current) => [...current, ...read].slice(0, 4)));
+            // Read here rather than in the composer so the screen owns what is about to be sent. Validation runs before
+            // FileReader so an oversized or unsupported file never allocates a base64 string in the tab.
+            setAttachProblem(null);
+            void readAttachments(files, pending)
+              .then(({ attachments, problems }) => {
+                if (problems.length > 0) setAttachProblem(problems.join(" "));
+                if (attachments.length > 0) setPending((current) => [...current, ...attachments].slice(0, 4));
+              })
+              .catch((error: unknown) => {
+                setAttachProblem(error instanceof Error ? error.message : "Could not read that file.");
+              });
           }}
           onRemoveAttachment={(index) => setPending((current) => current.filter((_, position) => position !== index))}
           onChange={setDraft}
@@ -369,9 +372,11 @@ export function LyanaScreen() {
             const files = pending;
             setDraft("");
             setPending([]);
+            setAttachProblem(null);
             void chat.send(text, files);
           }}
         />
+        </Stack>
         </div>
       </div>
     </Page>

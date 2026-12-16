@@ -18,7 +18,7 @@ class PerformanceDiagnosticsStore(context: Context) {
     fun pendingCount(): Int = synchronized(lock) { events().length() }
 
     fun record(kind: String, name: String, durationMs: Long, outcome: String, detail: String? = null) {
-        if (!enabled() || kind !in allowedKinds || !(name in allowedNames || playbackDetailName.matches(name)) || outcome !in allowedOutcomes) return
+        if (!enabled() || kind !in allowedKinds || !allowedEventName(name) || outcome !in allowedOutcomes) return
         synchronized(lock) {
             val values = events()
             values.put(JSONObject().apply {
@@ -75,8 +75,10 @@ class PerformanceDiagnosticsStore(context: Context) {
         preferences.edit().putString(EVENTS, values.toString()).apply()
     }
 
+    private fun allowedEventName(name: String): Boolean = name in allowedNames || playbackDetailName.matches(name)
+
     private fun validEvent(value: JSONObject): Boolean =
-        value.optLong("at") > 0 && value.optString("kind") in allowedKinds && value.optString("name") in allowedNames &&
+        value.optLong("at") > 0 && value.optString("kind") in allowedKinds && allowedEventName(value.optString("name")) &&
             value.optString("outcome") in allowedOutcomes && value.optLong("duration_ms") in 0..MAX_DURATION_MS &&
             value.optString("detail").isEmpty()
 

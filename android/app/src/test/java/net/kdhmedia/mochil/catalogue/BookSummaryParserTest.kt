@@ -31,6 +31,15 @@ class BookSummaryParserTest {
     }
 
     @Test
+    fun `unread status wins over a retained reading fraction`() {
+        val nested = JSONObject("""{"id":"one","library_id":"books","title":"One","reading_progress":{"fraction":0.42,"finished":false,"status":"unread"}}""").toBookSummary()
+        assertEquals("unread", nested.status)
+        assertEquals(ReadingStatus.Unread, nested.readingStatus())
+        val topLevel = JSONObject("""{"id":"one","library_id":"books","title":"One","fraction":0.42,"finished":false,"status":"unread"}""").toBookSummary()
+        assertEquals(ReadingStatus.Unread, topLevel.readingStatus())
+    }
+
+    @Test
     fun theHomeListReadsTheStatusFromTheTopLevelOfAReadingEntry() {
         val held = JSONObject("""{"id":"one","library_id":"books","title":"One","fraction":0.2,"status":"dropped"}""").toBookSummary()
         assertEquals(ReadingStatus.Dropped, held.readingStatus())

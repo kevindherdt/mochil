@@ -10,7 +10,7 @@ import net.kdhmedia.mochil.video.VideoSection
  * A `boxsets` catalog is not among them: opening one would list nothing, because a collection is a `BoxSet` folder
  * and this app's grid asks for movies (see [jellyfinSectionKey]). It is counted as unsupported instead.
  *
- * Inside a group the server's order is kept untouched — it is the order AIOStreams exposed its catalogs in, and
+ * Inside a group the server's order is kept untouched — it is the order the server exposed its catalogs in, and
  * re-sorting it here would make the same server list differently on two screens. An empty group is not drawn at all.
  */
 internal fun jellyfinVideoSections(connectionId: String, views: List<JellyfinView>): List<VideoSection> {
@@ -52,7 +52,7 @@ internal fun jellyfinBrowseHasTab(sections: List<VideoSection>, series: Boolean)
 /**
  * Whether a catalog is a way of narrowing the library rather than a collection of titles to look at.
  *
- * AIOStreams publishes `By Year` and `Language` next to `Popular` and `Netflix`; as shelves they read as a form
+ * Servers publish `By Year` and `Language` next to `Popular` and `Netflix`; as shelves they read as a form
  * ("Language" opening a list of languages), so the browse screen keeps them behind one Filters control instead.
  * The server gives no type for them, so the name is all there is to go by.
  */

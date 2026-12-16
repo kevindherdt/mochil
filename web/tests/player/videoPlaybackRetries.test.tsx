@@ -33,6 +33,7 @@ vi.mock("../../src/lib/hls", () => ({
 }));
 
 vi.mock("../../src/features/library/api/videoProgress", () => ({
+  fetchVideoProgress: () => Promise.resolve({ position_seconds: 0, duration_seconds: 6000, revision: 0 }),
   saveVideoProgress: () => Promise.resolve(),
   saveVideoSeek: () => Promise.resolve(),
 }));

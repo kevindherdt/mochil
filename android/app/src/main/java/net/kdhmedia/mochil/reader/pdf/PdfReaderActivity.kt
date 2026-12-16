@@ -98,7 +98,11 @@ class PdfReaderActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        latestPage?.let { localProgress.saveNow(progressKey, it) }
+        latestPage?.let { page ->
+            if (!localProgress.saveNow(progressKey, page) && !localProgress.saveNow(progressKey, page)) {
+                android.util.Log.w("PdfReaderActivity", "Could not save the local reading position.")
+            }
+        }
         super.onPause()
     }
 

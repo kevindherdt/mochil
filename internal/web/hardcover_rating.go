@@ -40,12 +40,12 @@ func ratedBooks(apply map[string]map[string]string, resets map[string][]string, 
 // sendRatingsToHardcover queues each book's rating as it stands now. Nothing is sent unless the Hardcover shelf sync
 // is running and the ratings module is on, and the worker only touches books it already knows on the shelf.
 func (m *multiServer) sendRatingsToHardcover(account string, lib Library, ids []string) {
-	if len(ids) == 0 || m.hardcoverEnqueue == nil || !m.moduleOn("hardcover_ratings") {
+	if len(ids) == 0 || !m.hardcoverEnabled() || !m.moduleOn("hardcover_ratings") {
 		return
 	}
 	for _, id := range ids {
 		if book, found := lib.Store.Book(id); found {
-			m.hardcoverEnqueue(hardcoverJob{account: account, library: lib.ID, book: id, isRating: true, stars: float64(book.Rating) / 2})
+			m.enqueueHardcover(hardcoverJob{account: account, library: lib.ID, book: id, isRating: true, stars: float64(book.Rating) / 2})
 		}
 	}
 }

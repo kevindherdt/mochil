@@ -14,7 +14,7 @@
 //   video / podcasts                 → no browse modes, layout only       (nothing to group by yet)
 import { useEffect, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Page, Stack, Inline, Text, Heading, Button, MediaGrid, MediaList, BookCard, GroupCard, Menu, IconButton, SearchField, FilterChips, Async } from "../../../ui";
+import { Page, Stack, Inline, Text, Heading, Button, MediaGrid, MediaList, BookCard, GroupCard, Menu, IconButton, SearchField, FilterChips, Async, ErrorState } from "../../../ui";
 import { ScreenHeader } from "../../../shell/ScreenHeader";
 import { Layers, ListMusic, UserRound } from "lucide-react";
 import { useLibraries, browsableShelves, activeShelfId } from "../useLibraries";
@@ -229,11 +229,12 @@ export function LibraryScreen() {
     ? search.view
     : defaultView;
 
+  const showsList = isPodcasts && view === "shows" && search.group === undefined;
   // One tab row per shelf, in the server's own words: books filter by reading state, podcasts by listening state.
-  // It is drawn only where it is true of what is on screen — a status filter over "Series" is a promise the endpoint
-  // cannot answer. The value is validated against the ids this row actually offers, so `?status=played` on a books
-  // shelf reads as "all" instead of filtering by a value no tab shows.
-  const showStatusRow = (catalogueShelf && view === "books" && search.group === undefined) || isPodcasts;
+  // It is drawn only where it is true of what is on screen — a status filter over "Series" or the unfiltered podcast
+  // show list is a promise the endpoint cannot answer. The value is validated against the ids this row actually
+  // offers, so `?status=played` on a books shelf reads as "all" instead of filtering by a value no tab shows.
+  const showStatusRow = (catalogueShelf && view === "books" && search.group === undefined) || (isPodcasts && !showsList);
   const statusChips = catalogueShelf ? STATUS_CHIPS : isPodcasts ? PODCAST_STATUS_CHIPS : undefined;
   const statusId: string =
     showStatusRow && search.status !== undefined && statusChips !== undefined && statusChips.some((chip) => chip.id === search.status)
@@ -265,6 +266,9 @@ export function LibraryScreen() {
         : view === "authors"
           ? "authors"
           : undefined;
+  // Only views whose request actually takes `q` get the search box: collections and the podcast show list have no
+  // server-side query, and a tracklist inside one audio group is fetched whole rather than searched.
+  const canSearch = !collectionsView && !showsList && !(audioGroupType !== undefined && search.group !== undefined);
 
   /** What this shelf calls its items. A music shelf with "No books in this shelf yet." was telling a visible lie
       about what the reader was looking at — the card family is already known here, so the sentence uses it. */
@@ -372,8 +376,8 @@ export function LibraryScreen() {
       `${item.series ?? "\uffff"}\u0000${String(item.series_index ?? 9999).padStart(6, "0")}\u0000${item.title}`;
     return [...items].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
   }
-  const seriesQuery = useGroups("series", grouped && view === "series" ? shelfId : undefined);
-  const authorsQuery = useGroups("authors", grouped && view === "authors" ? shelfId : undefined);
+  const seriesQuery = useGroups("series", grouped && view === "series" ? shelfId : undefined, searchQuery);
+  const authorsQuery = useGroups("authors", grouped && view === "authors" ? shelfId : undefined, searchQuery);
   const groups = view === "authors" ? authorsQuery : seriesQuery;
 
   const browseMenuItems = !activeIsShelvable || !(catalogueShelf || audioGroupable || isPodcasts)
@@ -469,9 +473,11 @@ export function LibraryScreen() {
               <div style={{ flex: "1 1 auto", minWidth: 0 }}>
                 {showStatusRow && <FilterChips items={countedChips} activeId={statusId} onSelect={selectStatus} />}
               </div>
-              <div style={{ flex: "1 1 180px", minWidth: 0, maxWidth: 420 }}>
-                <SearchField value={searchText} onChange={setSearchText} placeholder="Search this shelf" />
-              </div>
+              {canSearch && (
+                <div style={{ flex: "1 1 180px", minWidth: 0, maxWidth: 420 }}>
+                  <SearchField value={searchText} onChange={setSearchText} placeholder="Search this shelf" />
+                </div>
+              )}
               <Menu label="Browse and layout" icon={Layers} items={viewMenuItems} activeIds={activeMenuIds} onSelect={selectBrowseOrLayout} />
               {/* Playlists are account-wide, but the music shelf is where they are made from. Kept as one icon on that
                   shelf only; the AI place moved to the sidebar, where every screen can reach it. */}
@@ -495,7 +501,9 @@ export function LibraryScreen() {
 
       <Page wide>
         <Stack gap={16}>
-          {activeLibrary && !activeIsShelvable ? (
+          {librariesQuery.data === undefined && librariesQuery.isError ? (
+            <ErrorState onRetry={librariesQuery.refetch} />
+          ) : activeLibrary && !activeIsShelvable ? (
             <Text muted>
               {activeLibrary.name} isn't built yet — {unbuiltReason(activeLibrary.kind)}.
             </Text>

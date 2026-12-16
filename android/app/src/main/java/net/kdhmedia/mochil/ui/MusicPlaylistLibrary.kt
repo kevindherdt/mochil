@@ -61,7 +61,7 @@ internal fun MusicPlaylistLibrary(bindings: MusicPlaylistBindings, artworkUrl: (
             }
             state.playlists.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) { Text("No playlists yet. Add a track from its menu to create one.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
-                items(state.playlists, key = { it.name.lowercase() }) { playlist ->
+                items(state.playlists, key = { musicPlaylistItemKey(it) }) { playlist ->
                     Row(
                         Modifier.fillMaxWidth().clickable(onClickLabel = "Open ${playlist.name}", role = Role.Button) { bindings.select(playlist.name) }.padding(horizontal = 20.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,

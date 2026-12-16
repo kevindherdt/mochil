@@ -13,6 +13,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicInteger
 import net.kdhmedia.mochil.auth.DeviceCredential
 
 /**
@@ -33,13 +34,25 @@ class HermesSpeaker(
         val pieces = Channel<ByteArray>(Channel.UNLIMITED)
     }
 
-    private class Reply(val scope: CoroutineScope, val sentences: Channel<Sentence>, var buffer: String = "")
+    private class Reply(
+        val scope: CoroutineScope,
+        val sentences: Channel<String>,
+        val playable: Channel<Sentence> = Channel(Channel.UNLIMITED),
+        /** One token per sentence that may be fetching or waiting to play: current plus one ahead. */
+        val window: Channel<Unit> = Channel<Unit>(capacity = 2).apply { trySend(Unit); trySend(Unit) },
+        var buffer: String = "",
+    )
 
     @Volatile private var reply: Reply? = null
     @Volatile private var track: AudioTrack? = null
     @Volatile private var active = false
+    private val buffered = AtomicInteger(0)
+    private val peakBuffered = AtomicInteger(0)
 
     val speaking: Boolean get() = active
+
+    /** Bytes received from the speech server that playback has not yet taken; exposed for bounds tests. */
+    internal fun peakBufferedPcmBytes(): Int = peakBuffered.get()
 
     // Loudness of the audio written to the track, one value per 20 ms, so the avatar's mouth can follow what is
     // playing right now (the track's play position) rather than what has merely arrived.
@@ -72,10 +85,13 @@ class HermesSpeaker(
     /** Starts a new reply, silencing any earlier one. Feed it with [push] and finish with [end]. */
     fun begin() {
         stop()
+        buffered.set(0)
+        peakBuffered.set(0)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val current = Reply(scope, Channel(Channel.UNLIMITED))
         reply = current
         setActive(true)
+        scope.launch { prefetch(current) }
         scope.launch { play(current) }
     }
 
@@ -102,19 +118,41 @@ class HermesSpeaker(
         reply = null
         old.scope.cancel()
         old.sentences.close()
+        buffered.set(0)
         release()
         resetLoudness(24000)
         setActive(false)
     }
 
     private fun enqueue(current: Reply, text: String) {
-        val sentence = Sentence(text)
-        current.sentences.trySend(sentence)
+        current.sentences.trySend(text)
+    }
+
+    /** Starts the current sentence and one ahead; the next starts only after one has played. */
+    private suspend fun prefetch(current: Reply) {
+        try {
+            for (text in current.sentences) {
+                current.window.receive()
+                val sentence = Sentence(text)
+                startFetch(current, sentence)
+                current.playable.trySend(sentence)
+            }
+        } finally {
+            current.playable.close()
+        }
+    }
+
+    private fun startFetch(current: Reply, sentence: Sentence) {
         current.scope.launch {
             val credential = credential()
             try {
                 if (credential == null) throw HermesException("This device is not signed in")
-                client.speak(credential, text, voice(), { sentence.rate.complete(it) }, { sentence.pieces.trySend(it) })
+                client.speak(credential, sentence.text, voice(), { sentence.rate.complete(it) }, { bytes ->
+                    if (sentence.pieces.trySend(bytes).isSuccess) {
+                        val now = buffered.addAndGet(bytes.size)
+                        peakBuffered.accumulateAndGet(now, ::maxOf)
+                    }
+                })
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -130,22 +168,27 @@ class HermesSpeaker(
         var framesWritten = 0L
         try {
             try {
-                for (sentence in current.sentences) {
-                    val rate = sentence.rate.await()
-                    val audio = track?.takeIf { it.sampleRate == rate } ?: newTrack(rate).also { release(); track = it; framesWritten = 0; resetLoudness(rate); it.play() }
-                    var first = true
-                    var waiting = ByteArray(0)
-                    for (piece in sentence.pieces) {
-                        if (first) {
-                            // Wait until a little is buffered so the start does not stutter.
-                            waiting += piece
-                            if (waiting.size / 2.0 / rate < prebufferSeconds) continue
-                            first = false
-                            framesWritten += write(audio, waiting)
-                            waiting = ByteArray(0)
-                        } else framesWritten += write(audio, piece)
+                for (sentence in current.playable) {
+                    try {
+                        val rate = sentence.rate.await()
+                        val audio = track?.takeIf { it.sampleRate == rate } ?: newTrack(rate).also { release(); track = it; framesWritten = 0; resetLoudness(rate); it.play() }
+                        var first = true
+                        var waiting = ByteArray(0)
+                        for (piece in sentence.pieces) {
+                            buffered.addAndGet(-piece.size)
+                            if (first) {
+                                // Wait until a little is buffered so the start does not stutter.
+                                waiting += piece
+                                if (waiting.size / 2.0 / rate < prebufferSeconds) continue
+                                first = false
+                                framesWritten += write(audio, waiting)
+                                waiting = ByteArray(0)
+                            } else framesWritten += write(audio, piece)
+                        }
+                        if (waiting.isNotEmpty()) framesWritten += write(audio, waiting)
+                    } finally {
+                        current.window.trySend(Unit)
                     }
-                    if (waiting.isNotEmpty()) framesWritten += write(audio, waiting)
                 }
                 // Everything is queued: wait for the sound to finish, but never forever.
                 val audio = track

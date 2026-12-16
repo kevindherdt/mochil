@@ -3,11 +3,14 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"sync"
 	"time"
+
+	"mochil/internal/statefile"
 )
 
 // A play request is answered by the server without Hermes, so Hermes never sees it and would not list it when the chat
@@ -40,38 +43,67 @@ func newHermesPlayStore(path string) *hermesPlayStore {
 	return s
 }
 
-func (s *hermesPlayStore) saveLocked() {
+func (s *hermesPlayStore) saveLocked() error {
 	if s.path == "" {
-		return
+		return nil
 	}
-	data, err := json.Marshal(s.chats)
-	if err != nil {
-		return
-	}
-	temporary := s.path + ".tmp"
-	if os.WriteFile(temporary, data, 0o600) == nil {
-		_ = os.Rename(temporary, s.path)
-	}
+	return statefile.WriteJSON(s.path, s.chats, statefile.WriteOptions{
+		Prefix:   ".hermes-plays-*",
+		FilePerm: 0o600,
+	})
 }
 
-func (s *hermesPlayStore) add(chat string, play hermesPlay) {
+func (s *hermesPlayStore) add(chat string, play hermesPlay) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	list := append(s.chats[chat], play)
+	previous, existed := s.chats[chat]
+	list := append(append([]hermesPlay(nil), previous...), play)
 	if len(list) > maximumPlaysPerChat {
 		list = list[len(list)-maximumPlaysPerChat:]
 	}
 	s.chats[chat] = list
-	s.saveLocked()
+	if err := s.saveLocked(); err != nil {
+		if existed {
+			s.chats[chat] = previous
+		} else {
+			delete(s.chats, chat)
+		}
+		return err
+	}
+	return nil
 }
 
-func (s *hermesPlayStore) forget(chat string) {
+func (s *hermesPlayStore) forget(chat string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.chats[chat]; ok {
-		delete(s.chats, chat)
-		s.saveLocked()
+	previous, ok := s.chats[chat]
+	if !ok {
+		return nil
 	}
+	delete(s.chats, chat)
+	if err := s.saveLocked(); err != nil {
+		s.chats[chat] = previous
+		return err
+	}
+	return nil
+}
+
+// plays returns a copy of the exchanges saved for one chat.
+func (s *hermesPlayStore) plays(chat string) []hermesPlay {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]hermesPlay(nil), s.chats[chat]...)
+}
+
+// restore puts back exchanges removed by forget when the upstream call that followed failed.
+func (s *hermesPlayStore) restore(chat string, plays []hermesPlay) {
+	if len(plays) == 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.chats[chat] = plays
+	_ = s.saveLocked()
 }
 
 // merge puts the saved play exchanges back among Hermes's own messages.
@@ -123,7 +155,7 @@ func (m *multiServer) hermesMessageCount(ctx context.Context, path string) int {
 			Content any    `json:"content"`
 		} `json:"data"`
 	}
-	if response.StatusCode != 200 || json.NewDecoder(response.Body).Decode(&body) != nil {
+	if response.StatusCode != 200 || json.NewDecoder(io.LimitReader(response.Body, 16<<20)).Decode(&body) != nil {
 		return 0
 	}
 	count := 0

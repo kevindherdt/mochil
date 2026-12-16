@@ -201,28 +201,18 @@ func saveConfig(path string, data []byte) error {
 	if _, err := appconfig.Decode(bytes.NewReader(data), filepath.Dir(path)); err != nil {
 		return err
 	}
-	temporary := path + ".tmp"
-	// The config is the only copy of the libraries, tokens and sync credentials: an
-	// unflushed rename could leave it empty after a crash.
-	if err := writeFileDurable(temporary, append(data, '\n'), 0o600); err != nil {
-		return err
-	}
 	current, readErr := os.ReadFile(path)
 	if readErr == nil {
-		backupTemporary := path + ".previous.tmp"
-		if err := writeFileDurable(backupTemporary, current, 0o600); err != nil {
-			_ = os.Remove(temporary)
+		if err := writeFileDurable(path+".previous", current, 0o600); err != nil {
 			return fmt.Errorf("back up current configuration: %w", err)
 		}
-		if err := os.Rename(backupTemporary, path+".previous"); err != nil {
-			_ = os.Remove(temporary)
-			return fmt.Errorf("publish configuration backup: %w", err)
-		}
 	} else if !os.IsNotExist(readErr) {
-		_ = os.Remove(temporary)
 		return fmt.Errorf("read current configuration: %w", readErr)
 	}
-	return os.Rename(temporary, path)
+	// The config is the only copy of the libraries, tokens and sync credentials: an
+	// unflushed rename could leave it empty after a crash. writeFileDurable reserves a
+	// unique temp, fsyncs it and syncs the directory after the rename.
+	return writeFileDurable(path, append(data, '\n'), 0o600)
 }
 
 func configure(configPath string, legacy web.Config, legacyScanEvery time.Duration) (runtimeConfig, error) {

@@ -121,6 +121,13 @@ func TestWriteBytesWritesAnyPayloadIncludingNulBytes(t *testing.T) {
 //     writer or rewrite an MP4 in place, so the payload is never a []byte in hand
 //   - vaultwriter re-reads and re-checks the temp file between writing and renaming, which is exactly
 //     the window inside Write(); folding it in would drop the check
+//   - podcast/download.go streams an HTTP body into the temp file for up to six hours and checks
+//     cancellation and deletion under its own lock immediately before publishing, which cannot be
+//     done across a statefile.Write callback
+//   - artwork/generator.go lets ffmpeg write the image file itself, so the payload is never a
+//     []byte in hand; it reserves a unique temp and syncs the file and directory itself
+//   - video/subtitle_images.go swaps a whole directory of ffmpeg-written PNG cues plus a manifest,
+//     flushing every cue and the working directory before the rename; statefile has no directory form
 var filesStillDoingTheDanceByHand = []string{
 	"internal/metadata/epub_apply.go",
 	"internal/metadata/calibre_apply.go",
@@ -129,16 +136,15 @@ var filesStillDoingTheDanceByHand = []string{
 	"internal/enrichment/artwork.go",
 	"internal/ingest/embed.go",
 	"internal/vaultwriter/writer.go",
+	"internal/podcast/download.go",
+	"internal/artwork/generator.go",
+	"internal/video/subtitle_images.go",
 }
 
-// TestNoNewHandCopiedStateWrites fails when a file starts doing the temp → Sync → Rename dance itself,
-// and also when a file on the list has stopped (so the list cannot quietly rot into fiction).
-func TestNoNewHandCopiedStateWrites(t *testing.T) {
-	root := filepath.Join("..", "..")
-	known := make(map[string]bool, len(filesStillDoingTheDanceByHand))
-	for _, path := range filesStillDoingTheDanceByHand {
-		known[path] = true
-	}
+// scanHandCopiedStateWrites finds Go files outside statefile that build a temporary file and rename it
+// into place by hand. It walks only this module: other checkouts under .worktrees and any nested module
+// are separate trees and would fail this module's ratchet for someone else's code.
+func scanHandCopiedStateWrites(root string) (map[string]bool, error) {
 	found := map[string]bool{}
 	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
@@ -146,8 +152,13 @@ func TestNoNewHandCopiedStateWrites(t *testing.T) {
 		}
 		if entry.IsDir() {
 			switch entry.Name() {
-			case ".git", "node_modules", "build", "graphify-out", "statefile", "artifacts", "otherapps":
+			case ".git", ".worktrees", "node_modules", "vendor", "build", "graphify-out", "statefile", "artifacts", "otherapps":
 				return filepath.SkipDir
+			}
+			if path != root {
+				if _, statErr := os.Stat(filepath.Join(path, "go.mod")); statErr == nil {
+					return filepath.SkipDir
+				}
 			}
 			return nil
 		}
@@ -159,29 +170,95 @@ func TestNoNewHandCopiedStateWrites(t *testing.T) {
 			return err
 		}
 		source := string(raw)
-		dances := strings.Contains(source, "os.CreateTemp") &&
-			strings.Contains(source, "os.Rename") &&
-			strings.Contains(source, ".Sync()")
-		if !dances {
+		// The temp name may be built by an external process (ffmpeg writes its own output), so a
+		// ".tmp" path plus a rename is the dance whether or not Go's WriteFile/Create appears.
+		tempWrite := strings.Contains(source, "os.CreateTemp") || strings.Contains(source, ".tmp")
+		if !tempWrite || !strings.Contains(source, "os.Rename") {
 			return nil
 		}
 		relative, err := filepath.Rel(root, path)
 		if err != nil {
 			return err
 		}
-		relative = filepath.ToSlash(relative)
-		found[relative] = true
-		if !known[relative] {
-			t.Errorf("%s writes state by hand; use statefile.WriteJSON (or extend the helper with a byte form)", relative)
-		}
+		found[filepath.ToSlash(relative)] = true
 		return nil
 	})
+	return found, err
+}
+
+// TestNoNewHandCopiedStateWrites fails when a file starts writing temp → Rename itself (with or without
+// Sync), and also when a file on the list has stopped (so the list cannot quietly rot into fiction).
+func TestNoNewHandCopiedStateWrites(t *testing.T) {
+	root := filepath.Join("..", "..")
+	known := make(map[string]bool, len(filesStillDoingTheDanceByHand))
+	for _, path := range filesStillDoingTheDanceByHand {
+		known[path] = true
+	}
+	found, err := scanHandCopiedStateWrites(root)
 	if err != nil {
 		t.Fatalf("walk: %v", err)
+	}
+	for path := range found {
+		if !known[path] {
+			t.Errorf("%s writes state by hand; use statefile.WriteJSON (or extend the helper with a byte form)", path)
+		}
 	}
 	for path := range known {
 		if !found[path] {
 			t.Errorf("%s no longer does the dance — remove it from filesStillDoingTheDanceByHand", path)
+		}
+	}
+}
+
+func TestNoNewHandCopiedStateWritesCatchesExternalTempWriter(t *testing.T) {
+	root := t.TempDir()
+	source := "package x\nfunc f() { temporary := target + \".tmp\"; _ = exec.Command(\"ffmpeg\", temporary).Run(); _ = os.Rename(temporary, target) }\n"
+	if err := os.WriteFile(filepath.Join(root, "external.go"), []byte(source), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	found, err := scanHandCopiedStateWrites(root)
+	if err != nil {
+		t.Fatalf("walk: %v", err)
+	}
+	if !found["external.go"] {
+		t.Fatalf("scanner missed a temp written by an external process: %v", found)
+	}
+}
+
+func TestNoNewHandCopiedStateWritesSkipsOtherCheckoutsAndNestedModules(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	offending := []byte("package x\nfunc f() { _ = os.WriteFile(p+\".tmp\", b, 0o600); _ = os.Rename(p+\".tmp\", p) }\n")
+	write := func(relative string) {
+		t.Helper()
+		full := filepath.Join(root, filepath.FromSlash(relative))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, offending, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("internal/real.go")
+	write(".worktrees/t_other/internal/copied.go")
+	write("nested/internal/copied.go")
+	for _, module := range []string{".worktrees/t_other/go.mod", "nested/go.mod"} {
+		if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(module)), []byte("module other\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	found, err := scanHandCopiedStateWrites(root)
+	if err != nil {
+		t.Fatalf("walk: %v", err)
+	}
+	if !found["internal/real.go"] {
+		t.Fatalf("scanner missed this module's file: %v", found)
+	}
+	for path := range found {
+		if path != "internal/real.go" {
+			t.Fatalf("scanner walked another checkout or nested module: %s", path)
 		}
 	}
 }

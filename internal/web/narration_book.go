@@ -222,10 +222,11 @@ func (m *multiServer) narrationSentenceAudio(w http.ResponseWriter, r *http.Requ
 		}
 		return
 	}
-	w.Header().Set("Content-Type", "audio/wav")
-	w.Header().Set("Content-Length", strconv.Itoa(len(wav)))
-	w.Header().Set("Cache-Control", "private, max-age=3600")
-	_, _ = w.Write(wav)
+	guarded := newStallGuard(w)
+	guarded.Header().Set("Content-Type", "audio/wav")
+	guarded.Header().Set("Content-Length", strconv.Itoa(len(wav)))
+	guarded.Header().Set("Cache-Control", "private, max-age=3600")
+	_, _ = writeAllChunked(guarded, wav)
 }
 
 // narrationMakeAhead has the next few sentences ready before they are asked for. A request

@@ -91,3 +91,26 @@ func TestBoxAfterFallsBackToItsOwnFrame(t *testing.T) {
 		t.Fatalf("box = %+v, want the frame's own box", box)
 	}
 }
+
+func TestReadSubtitleImagesRejectsMissingOrEmptyCue(t *testing.T) {
+	directory := t.TempDir()
+	manifest := `{"width":1920,"height":1080,"cues":[{"start":0,"end":1,"file":"c00001.png","x":0,"y":0,"w":10,"h":10}]}`
+	if err := os.WriteFile(filepath.Join(directory, "manifest.json"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readSubtitleImages(directory); err == nil {
+		t.Fatal("read a manifest whose cue file does not exist")
+	}
+	if err := os.WriteFile(filepath.Join(directory, "c00001.png"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readSubtitleImages(directory); err == nil {
+		t.Fatal("read a manifest whose cue file is empty")
+	}
+	if err := os.WriteFile(filepath.Join(directory, "c00001.png"), []byte("png"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readSubtitleImages(directory); err != nil {
+		t.Fatalf("rejected a complete directory: %v", err)
+	}
+}

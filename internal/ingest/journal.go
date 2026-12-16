@@ -88,6 +88,10 @@ func (s *JournalStore) Load() (Journal, error) {
 func (s *JournalStore) Save(journal Journal) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.saveLocked(journal)
+}
+
+func (s *JournalStore) saveLocked(journal Journal) error {
 	if err := validateJournal(journal); err != nil {
 		return err
 	}
@@ -99,6 +103,21 @@ func (s *JournalStore) Save(journal Journal) error {
 		FilePerm: 0o600,
 		Indent:   "  ",
 	})
+}
+
+// Update reads, changes and persists the journal under one lock. Load then Save in separate calls let two
+// executors over the same live-reloaded path both read the same journal and overwrite each other's changes.
+func (s *JournalStore) Update(mutate func(*Journal) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	journal, err := loadJournal(s.path)
+	if err != nil {
+		return err
+	}
+	if err := mutate(&journal); err != nil {
+		return err
+	}
+	return s.saveLocked(journal)
 }
 
 func loadJournal(path string) (Journal, error) {

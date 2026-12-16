@@ -259,3 +259,61 @@ func TestRefreshOfARemovedFeedDoesNotTouchOthersAndKeepsNewPolicy(t *testing.T) 
 		t.Fatalf("a removed feed must stay removed: %v", err)
 	}
 }
+
+// A manual refresh can overlap the scheduled refresh for the same feed. The older fetch finishing last must not
+// replace the newer snapshot with stale episodes and an older ETag.
+func TestConcurrentRefreshesKeepNewestResponse(t *testing.T) {
+	startedFirst := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch requests.Add(1) {
+		case 1: // initial subscription
+			_, _ = w.Write([]byte(`<?xml version="1.0"?><rss><channel><title>Initial</title><item><guid>initial</guid><title>Initial</title><enclosure url="https://media.example/initial.mp3" type="audio/mpeg"/></item></channel></rss>`))
+		case 2: // the first refresh, which finishes last with stale content
+			close(startedFirst)
+			<-releaseFirst
+			w.Header().Set("ETag", `"old"`)
+			_, _ = w.Write([]byte(`<?xml version="1.0"?><rss><channel><title>Old Feed</title><item><guid>old</guid><title>Old Episode</title><enclosure url="https://media.example/old.mp3" type="audio/mpeg"/></item></channel></rss>`))
+		default: // the newer refresh
+			w.Header().Set("ETag", `"new"`)
+			_, _ = w.Write([]byte(`<?xml version="1.0"?><rss><channel><title>New Feed</title><item><guid>new</guid><title>New Episode</title><enclosure url="https://media.example/new.mp3" type="audio/mpeg"/></item></channel></rss>`))
+		}
+	}))
+	defer server.Close()
+	store, err := Open(filepath.Join(t.TempDir(), "feeds.json"), server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	feed, err := store.Subscribe(context.Background(), server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstDone := make(chan error, 1)
+	go func() {
+		_, err := store.Refresh(context.Background(), feed.ID)
+		firstDone <- err
+	}()
+	<-startedFirst
+	secondDone := make(chan error, 1)
+	go func() {
+		_, err := store.Refresh(context.Background(), feed.ID)
+		secondDone <- err
+	}()
+	select {
+	case err := <-secondDone:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the second refresh did not finish while the first was blocked")
+	}
+	close(releaseFirst)
+	if err := <-firstDone; err != nil {
+		t.Fatal(err)
+	}
+	stored, ok := store.Feed(feed.ID)
+	if !ok || len(stored.Episodes) != 1 || stored.Episodes[0].Title != "New Episode" || stored.ETag != `"new"` {
+		t.Fatalf("stored feed = %+v, want the newer response to survive the older one finishing last", stored)
+	}
+}

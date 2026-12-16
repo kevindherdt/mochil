@@ -79,18 +79,22 @@ internal class PodcastDownloadCoordinator(
         else downloadedSnapshot(libraryId, show, sort)
     }
 
-    fun applyAutomaticPolicy(libraryId: String, show: PodcastShow, newest: List<AudioTrack>): Result<Unit>? {
+    fun applyAutomaticPolicy(libraryId: String, show: PodcastShow, newest: List<AudioTrack>? = null): Result<Unit>? {
         val policy = policies.get(show.id)
         val saved = credential ?: return null
-        if (!policy.autoDownload || newest.isEmpty()) return null
+        if (!policy.autoDownload) return null
         if (policy.unmeteredOnly && !hasUnmeteredNetwork()) return null
         if (!synchronized(activeAutomaticFeeds) { activeAutomaticFeeds.add(show.id) }) return null
         return runCatching {
+            // Retention always counts from the show's newest-first, unfiltered page, never from
+            // whatever sorted/filtered page happens to be on screen.
+            val episodes = newest ?: client.episodes(saved, libraryId, show, PodcastPlayedFilter.All, PodcastEpisodeSort.Newest, null).items
+            if (episodes.isEmpty()) return@runCatching
             val local = store.tracks().filter { it.libraryKind == "podcasts" && it.feedId == show.id }
                 .map { it.copy(libraryId = libraryId) }
             val localByKey = local.associateBy(AudioTrack::podcastDownloadKey)
-            val newestByKey = newest.associateBy(AudioTrack::podcastDownloadKey)
-            val plan = podcastDeviceDownloadPlan(newest.map(AudioTrack::podcastDownloadKey), localByKey.keys, policy.retainDownloads)
+            val newestByKey = episodes.associateBy(AudioTrack::podcastDownloadKey)
+            val plan = podcastDeviceDownloadPlan(episodes.map(AudioTrack::podcastDownloadKey), localByKey.keys, policy.retainDownloads)
             plan.remove.mapNotNull(localByKey::get).forEach { if (!store.remove(it)) error("Could not apply local podcast retention.") }
             plan.download.mapNotNull(newestByKey::get).forEach { store.download(saved, it, client.streamUrl(saved, it)) }
         }.also { synchronized(activeAutomaticFeeds) { activeAutomaticFeeds.remove(show.id) } }

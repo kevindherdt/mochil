@@ -4,7 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestReadRedactsAndUpdatePreservesPassword(t *testing.T) {
@@ -154,5 +157,83 @@ func TestUpdateRefusesWhenAnotherSaveMovedTheFile(t *testing.T) {
 	}
 	if _, err := racing.Update(body); !errors.Is(err, ErrStale) {
 		t.Fatalf("Update = %v, want ErrStale", err)
+	}
+}
+
+// Two saves that both read the same file before either writes must not both pass the fingerprint check. The first
+// write holds the compare-and-write lock while it runs; the second save has to see the moved file and answer ErrStale.
+func TestConcurrentUpdatesCannotBothPassTheStalenessCheck(t *testing.T) {
+	original := []byte(`{"kosync":{"username":"reader","password":"secret"},"libraries":[],"scan_every":"1m"}`)
+	firstBody := []byte(`{"kosync":{"username":"reader","password":""},"libraries":[],"scan_every":"5m"}`)
+	secondBody := []byte(`{"kosync":{"username":"reader","password":""},"libraries":[],"scan_every":"10m"}`)
+
+	var storedMu sync.Mutex
+	stored := append([]byte(nil), original...)
+	firstWriting := make(chan struct{})
+	secondAtSave := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	var saves atomic.Int32
+	s := Service{
+		ReadSource: func() ([]byte, error) {
+			storedMu.Lock()
+			defer storedMu.Unlock()
+			return append([]byte(nil), stored...), nil
+		},
+		SaveSource: func(data []byte) error {
+			switch saves.Add(1) {
+			case 1:
+				close(firstWriting)
+				<-releaseFirst
+			case 2:
+				close(secondAtSave)
+			}
+			storedMu.Lock()
+			stored = append([]byte(nil), data...)
+			storedMu.Unlock()
+			return nil
+		},
+	}
+
+	firstResult := make(chan error, 1)
+	go func() {
+		_, err := s.Update(firstBody)
+		firstResult <- err
+	}()
+	<-firstWriting
+
+	secondResult := make(chan error, 1)
+	go func() {
+		_, err := s.Update(secondBody)
+		secondResult <- err
+	}()
+
+	// In the unfixed code the second save passes its check and reaches SaveSource while the first is still blocked.
+	// With the lock it waits there instead, so stop waiting once the first path has had time to be reached.
+	select {
+	case <-secondAtSave:
+	case <-time.After(250 * time.Millisecond):
+	}
+	close(releaseFirst)
+
+	firstErr := <-firstResult
+	secondErr := <-secondResult
+	stale := 0
+	for _, err := range []error{firstErr, secondErr} {
+		if errors.Is(err, ErrStale) {
+			stale++
+		} else if err != nil {
+			t.Fatalf("unexpected update error: %v", err)
+		}
+	}
+	if stale != 1 {
+		t.Fatalf("ErrStale count = %d (first=%v second=%v), want exactly one stale save", stale, firstErr, secondErr)
+	}
+	if saves.Load() != 1 {
+		t.Fatalf("SaveSource called %d times, want 1", saves.Load())
+	}
+	storedMu.Lock()
+	defer storedMu.Unlock()
+	if !strings.Contains(string(stored), `"scan_every": "5m"`) {
+		t.Fatalf("the successful save was not kept: %s", stored)
 	}
 }

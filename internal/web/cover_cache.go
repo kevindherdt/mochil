@@ -19,6 +19,8 @@ import (
 
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
+
+	"mochil/internal/statefile"
 )
 
 const maxCoverPixels = 80_000_000
@@ -144,14 +146,11 @@ func (c *coverCache) invalidate(libraryID, bookID string) {
 }
 
 func (c *coverCache) writeLocked(path string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		return err
-	}
-	temporary := path + ".tmp"
-	if err := os.WriteFile(temporary, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(temporary, path)
+	return statefile.WriteBytes(path, data, statefile.WriteOptions{
+		Prefix:   ".cover-*.tmp",
+		DirPerm:  0o750,
+		FilePerm: 0o600,
+	})
 }
 
 func (c *coverCache) optimize(data []byte) ([]byte, bool) {

@@ -62,7 +62,7 @@ export function AssistantScreen() {
 
   const test = async () => {
     setResult(null);
-    const answer = await testAssistant();
+    const answer = await testAssistant({ url, key });
     setResult({ ok: answer.ok, message: answer.message });
   };
 

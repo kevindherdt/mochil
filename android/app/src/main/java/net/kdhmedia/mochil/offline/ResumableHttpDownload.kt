@@ -52,12 +52,15 @@ object ResumableHttpDownload {
         DownloadSpacePolicy.requireCapacity(directory, responseBytes, (maximumBytes - offset).coerceAtLeast(0))
 
         val validator = responseValidator(connection).ifBlank { request.validator.takeIf { mode == DownloadResponseMode.Append }.orEmpty() }
-        if (validator.isNotBlank()) writeMetadata(partial, validator)
-        else metadataFile(partial).delete()
+        // In Restart mode the old bytes belong to the replaced response. Drop them and their validator before
+        // adopting the new response so a failure while opening the body can never pair them with the new validator.
+        if (mode == DownloadResponseMode.Restart) discard(partial)
 
         try {
             connection.inputStream.use { input ->
                 FileOutputStream(partial, mode == DownloadResponseMode.Append).buffered().use { output ->
+                    if (validator.isNotBlank()) writeMetadata(partial, validator)
+                    else metadataFile(partial).delete()
                     DownloadSpacePolicy.copyBounded(input, output, directory, maximumBytes - offset) { onProgress(offset + it) }
                 }
             }

@@ -43,7 +43,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -69,7 +68,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.flow.distinctUntilChanged
 import net.kdhmedia.mochil.video.VideoItem
 import net.kdhmedia.mochil.video.VideoShow
 import net.kdhmedia.mochil.video.VideoState
@@ -178,8 +176,11 @@ internal fun TvShowDetail(
     onDetails: (VideoShow?, VideoItem?) -> Unit = { _, _ -> },
     onVersions: (VideoItem) -> Unit = {},
     modifier: Modifier = Modifier,
+    seasonFocus: FocusRequester? = null,
+    takePageFocus: Boolean = true,
 ) {
     LaunchedEffect(show.sourceName) { onDetails(show, null) }
+    if (takePageFocus) TakePageFocus(show.sourceName)
     val details = state.details["show:${show.sourceName}"]
     var focusedEpisodeId by remember(show.sourceName, state.selectedSeason) { mutableStateOf<String?>(null) }
     val focusedEpisode = state.items.firstOrNull { it.id == focusedEpisodeId }
@@ -206,12 +207,7 @@ internal fun TvShowDetail(
     val story = focusedEpisode?.overview?.takeIf(String::isNotBlank) ?: show.overview
     val facts = details?.let { tvFactsLine(show.year, it) }.orEmpty().ifBlank { tvShowMeta(show) }
     TvBackdropEffect(show.backdropPath.takeIf(String::isNotBlank)?.let(artwork) ?: artwork(show.artworkPath), fallback = artwork(show.artworkPath))
-    LaunchedEffect(railState, state.nextOffset, state.loadingMore) {
-        if (state.nextOffset == null || state.loadingMore) return@LaunchedEffect
-        snapshotFlow { railState.layoutInfo.let { it.totalItemsCount to (it.visibleItemsInfo.lastOrNull()?.index ?: -1) } }
-            .distinctUntilChanged()
-            .collect { (total, last) -> if (last >= total - 3) onMore() }
-    }
+    TvShowRailPaging(railState, state, onMore)
     Box(modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = 20.dp, end = 44.dp, top = 64.dp, bottom = 20.dp)) {
             val titleStyle = heroTitle
@@ -304,7 +300,8 @@ internal fun TvShowDetail(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     items(show.seasons, key = { "season-$it" }) { season ->
-                                        TvPill(tvSeasonLabel(season), selected = state.selectedSeason == season, onClick = { onSeason(season) }, compact = true)
+                                        TvPill(tvSeasonLabel(season), selected = state.selectedSeason == season, onClick = { onSeason(season) }, compact = true,
+                                            modifier = if (season == state.selectedSeason && seasonFocus != null) Modifier.focusRequester(seasonFocus) else Modifier)
                                     }
                                 }
                             }
@@ -483,6 +480,7 @@ internal fun TvMovieDetail(
     onVersions: (() -> Unit)? = null,
 ) {
     LaunchedEffect(item.id) { onDetails() }
+    TakePageFocus(item.id)
     TvBackdropEffect(backdrop.ifBlank { art }, fallback = art)
     val pageScroll = rememberScrollState()
     var controlsFocused by remember { mutableStateOf(false) }

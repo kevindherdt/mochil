@@ -27,7 +27,7 @@ data class BookSummary(
     val finished: Boolean = false,
     /** An EPUB that carries its own recorded narration. */
     val readAlong: Boolean = false,
-    /** "on_hold" or "dropped" when the reader shelved the book; empty otherwise. */
+    /** "on_hold", "dropped" or "unread" when the reader shelved or dismissed the book; empty otherwise. "unread" keeps fraction/CFI while setting Dismissed. */
     val status: String = "",
     /** A `{pageNumber}` URL template for OPDS-PSE page streaming; null when the server cannot stream this book. */
     val pageStreamURL: String? = null,

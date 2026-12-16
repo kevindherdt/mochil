@@ -308,8 +308,15 @@ preload("ui/uimanager", {
 preload("ltn12", {
     sink = {
         table = function(target) return function(chunk) if chunk then target[#target + 1] = chunk end return 1 end end,
-        -- Like LuaSocket's: writes every chunk and closes the file when the data ends.
-        file = function(handle) return function(chunk) if chunk then handle:write(chunk) else handle:close() end return 1 end end,
+        -- Like LuaSocket's: writes every chunk and closes the file when the data ends, propagating failures.
+        file = function(handle)
+            return function(chunk)
+                local ok, err
+                if chunk then ok, err = handle:write(chunk) else ok, err = handle:close() end
+                if not ok then return nil, err end
+                return 1
+            end
+        end,
     },
     source = {string = function(text) local sent; return function() if sent then return nil end sent = true return text end end},
 })
@@ -329,11 +336,17 @@ preload("util", {
 preload("ffi/sha2", {md5 = function(text) return "h" .. #text end, sha256 = function(text) return H.sum(text) end})
 preload("socket.http", {request = function(req)
     H.requests[#H.requests + 1] = {url = req.url, method = req.method, at = os.time(), body = req.source and req.source() or nil, headers = req.headers}
-    local code, body = H.respond(req)
+    local code, body, response_headers = H.respond(req)
     if code == nil then return nil, body end -- LuaSocket's way of saying it could not connect: nil and the reason
-    if body then H.sink_result, H.sink_error = req.sink(body) end
-    req.sink(nil)
-    return 1, code
+    if body then
+        local ok, err = req.sink(body)
+        H.sink_result, H.sink_error = ok, err
+        if not ok then return nil, err end
+    end
+    local ok, err = req.sink(nil)
+    H.close_result, H.close_error = ok, err
+    if not ok then return nil, err end
+    return 1, code, response_headers or {}
 end})
 -- KOReader's two menus: each builds its list of top-bar tabs in setUpdateItemTable.
 H.menus = {}

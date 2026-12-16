@@ -23,9 +23,15 @@
       // /api/theme once the app mounts.
       (function () {
         var palette, mode;
+        var root = document.documentElement;
+        // The pick only belongs to the account that made it. The server names the current account on <html>;
+        // a pick from a different account on a shared browser must not repaint this one before React mounts.
+        var currentAccount = root.dataset.account || "";
         try {
           var stored = JSON.parse(window.localStorage.getItem("mochil:theme") || "null");
           if (stored && typeof stored.palette === "string") {
+            var storedAccount = typeof stored.account === "string" ? stored.account : "";
+            if (storedAccount !== currentAccount) return;
             palette = stored.palette;
             mode = stored.mode;
           }
@@ -37,7 +43,6 @@
         // src/lib/tokenMeta.ts by tests/theme/prepaint-aliases.test.ts); an unresolved one paints no colours.
         var aliases = {"twilight":"kiln","tide":"kiln","manjaro":"kiln","material":"kiln","nocturne":"kiln","paper":"eink","ember":"mochil","rosewood":"mochil","ubuntu":"mochil","catppuccin-mocha":"mocha","catppuccin-latte":"latte","catppuccin-macchiato":"mocha","catppuccin-frappe":"mocha"};
         if (Object.prototype.hasOwnProperty.call(aliases, palette)) palette = aliases[palette];
-        var root = document.documentElement;
         root.dataset.palette = palette;
         if (mode === "light" || mode === "dark") root.dataset.theme = mode;
       })();

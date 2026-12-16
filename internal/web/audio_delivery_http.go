@@ -93,7 +93,7 @@ func (m *multiServer) audioHLSHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", mediaType)
 	w.Header().Set("Cache-Control", "private, max-age=3600")
-	http.ServeContent(w, r, resource, info.ModTime(), file)
+	http.ServeContent(newStallGuard(w), r, resource, info.ModTime(), file)
 }
 
 func (m *multiServer) audioArtworkHTTP(w http.ResponseWriter, r *http.Request) {

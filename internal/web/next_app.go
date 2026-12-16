@@ -96,7 +96,13 @@ func (m *multiServer) serveNextFile(w http.ResponseWriter, r *http.Request, name
 // app painting in the served palette right up until React replaced it.
 func (m *multiServer) writeNextShell(w http.ResponseWriter, r *http.Request, shell []byte) {
 	palette, mode := m.themeAttributes()
-	document := themedShell(string(shell), palette, mode)
+	account := ""
+	if identity, ok := identityFromRequest(r); ok {
+		choice := m.themes.effective(identity.ID)
+		palette, mode = choice.Palette, choice.Mode
+		account = identity.ID
+	}
+	document := themedShellForAccount(string(shell), palette, mode, account)
 	w.Header().Set("Content-Security-Policy", documentPolicy(inlineScriptHashes(document), policyOptions{}))
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write([]byte(document))

@@ -176,7 +176,9 @@ func streamAudioArchive(w http.ResponseWriter, r *http.Request, name string, ite
 			break
 		}
 	}
-	_ = writer.Close()
+	if closeErr := writer.Close(); err == nil {
+		err = closeErr
+	}
 	if err != nil {
 		// The response has already begun as a 200 ZIP, so the only honest signal left
 		// is to abort the transfer rather than hand back a truncated archive.

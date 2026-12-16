@@ -29,6 +29,11 @@ internal data class VideoPlaybackEntry(
      * play session that created it, and asking again in the player would resolve a second link for the same title.
      */
     val versions: String = "",
+    /**
+     * Headers scoped to [fallbackUrl]'s origin, when the retry link is not on [url]'s origin — for example a debrid
+     * direct link falling back to the Jellyfin server's own transcode. They go to nothing else.
+     */
+    val fallbackAuthorization: Map<String, String> = emptyMap(),
 )
 
 internal data class VideoPlaybackQueue(val entries: List<VideoPlaybackEntry>, val currentIndex: Int, val startOverrideMs: Long? = null)
@@ -76,6 +81,7 @@ internal fun videoPlaybackQueue(
             // A Jellyfin entry plays with the headers its own URL's host expects; the player scopes them to that origin.
             authorization = prepared.headers,
             versions = encodeVideoPlaybackVersions(prepared.versions),
+            fallbackAuthorization = prepared.fallbackHeaders,
         )
     }
     val index = entries.indexOfFirst { videoPlaybackIdentityKey(it.libraryId, it.itemId) == currentKey }
@@ -115,6 +121,9 @@ internal fun encodeVideoPlaybackVersions(versions: List<VideoPlaybackVersion>): 
                     if (version.headers.isNotEmpty()) {
                         put("auth", JSONObject().apply { version.headers.forEach { (name, value) -> put(name, value) } })
                     }
+                    if (version.fallbackHeaders.isNotEmpty()) {
+                        put("fallback_auth", JSONObject().apply { version.fallbackHeaders.forEach { (name, value) -> put(name, value) } })
+                    }
                 })
         }
     }.toString()
@@ -139,6 +148,7 @@ internal fun decodeVideoPlaybackVersions(encoded: String): List<VideoPlaybackVer
                 url = value.optString("url").take(4 * 1024),
                 fallbackUrl = value.optString("fallback").take(4 * 1024),
                 headers = readVideoPlaybackAuthorization(value.optJSONObject("auth")),
+                fallbackHeaders = readVideoPlaybackAuthorization(value.optJSONObject("fallback_auth")),
                 cached = if (value.has("cached")) value.optBoolean("cached") else null,
             )
         }
@@ -171,7 +181,8 @@ internal fun encodeVideoPlaybackQueue(queue: VideoPlaybackQueue): String = JSONO
             .put("url", entry.url).put("fallback", entry.fallbackUrl).put("position_ms", entry.positionMs)
             .put("duration_seconds", entry.durationSeconds).put("subtitles", entry.subtitles)
             .put("versions", entry.versions)
-            .put("auth", JSONObject().apply { entry.authorization.forEach { (name, value) -> put(name, value) } })) }
+            .put("auth", JSONObject().apply { entry.authorization.forEach { (name, value) -> put(name, value) } })
+            .put("fallback_auth", JSONObject().apply { entry.fallbackAuthorization.forEach { (name, value) -> put(name, value) } })) }
     }).toString()
 
 internal fun decodeVideoPlaybackQueue(encoded: String, maximumBytes: Int = 256 * 1024, maximumEntries: Int = 50): VideoPlaybackQueue? {
@@ -191,6 +202,7 @@ internal fun decodeVideoPlaybackQueue(encoded: String, maximumBytes: Int = 256 *
                 finished = value.optBoolean("finished"),
                 authorization = readVideoPlaybackAuthorization(value.optJSONObject("auth")),
                 versions = value.optString("versions").take(64 * 1024),
+                fallbackAuthorization = readVideoPlaybackAuthorization(value.optJSONObject("fallback_auth")),
             ).also { require(it.libraryId.isNotBlank() && it.itemId.isNotBlank() && it.url.isNotBlank()) }
         } }
         VideoPlaybackQueue(entries, root.optInt("current").coerceIn(entries.indices))
@@ -224,14 +236,20 @@ internal fun videoPlaybackOrigin(url: String): String? = runCatching {
  * Every entry's headers, keyed by the origin they belong to.
  *
  * One player instance plays a whole queue, and a queue never mixes origins inside one entry: this is what keeps a
- * Jellyfin token off a Mochil request and vice versa. An entry whose URL cannot be parsed contributes nothing.
+ * Jellyfin token off a Mochil request and vice versa. An entry's own headers go to [VideoPlaybackEntry.url]'s origin
+ * and its fallback headers to [VideoPlaybackEntry.fallbackUrl]'s origin, so a server-origin transcode retry still
+ * authenticates. An entry whose URL cannot be parsed contributes nothing for that link.
  */
 internal fun videoPlaybackHeadersByOrigin(entries: List<VideoPlaybackEntry>): Map<String, Map<String, String>> {
     val scoped = LinkedHashMap<String, MutableMap<String, String>>()
+    fun add(url: String, headers: Map<String, String>) {
+        if (headers.isEmpty()) return
+        val origin = videoPlaybackOrigin(url) ?: return
+        scoped.getOrPut(origin) { LinkedHashMap() }.putAll(headers)
+    }
     for (entry in entries) {
-        if (entry.authorization.isEmpty()) continue
-        val origin = videoPlaybackOrigin(entry.url) ?: continue
-        scoped.getOrPut(origin) { LinkedHashMap() }.putAll(entry.authorization)
+        add(entry.fallbackUrl, entry.fallbackAuthorization)
+        add(entry.url, entry.authorization)
     }
     return scoped
 }

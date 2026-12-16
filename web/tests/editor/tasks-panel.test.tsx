@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TasksPanel } from "../../src/features/editor/TasksPanel";
+import { dismissBooks, dismissedFor } from "../../src/features/editor/taskDismissals";
 
 /** The server's answer to GET /api/metadata/editor/tasks, in the shape the contract sends. */
 interface FakeTask {
@@ -10,6 +11,7 @@ interface FakeTask {
   state: "idle" | "running" | "finished";
   found: number;
   dismissed: number;
+  dismissed_books?: string[];
   ran_at: string;
 }
 
@@ -23,17 +25,22 @@ function server(initial: Record<string, FakeTask[]>): { calls: { url: string; in
     "fetch",
     vi.fn(async (url: string, init: RequestInit = {}) => {
       calls.push({ url, init });
-      const library = new URL(url, "http://mochil.test").searchParams.get("library") ?? "";
+      const queryLibrary = new URL(url, "http://mochil.test").searchParams.get("library") ?? "";
+      const body = init.body === undefined ? undefined : (JSON.parse(String(init.body)) as { library?: string; books?: string[] });
+      const library = body?.library ?? queryLibrary;
       const tasks = initial[library] ?? [];
       const tool = /\/tasks\/([^/]+)\/dismiss/.exec(url)?.[1] ?? "";
       const task = tasks.find((entry) => entry.tool === decodeURIComponent(tool));
       if (init.method === "POST" && task !== undefined) {
-        const body = JSON.parse(String(init.body)) as { books: string[] };
-        task.dismissed = body.books.length === 0 ? task.found : task.dismissed + body.books.length;
+        const books = body?.books ?? [];
+        const added = books.length === 0 ? Array.from({ length: task.found }, (_, index) => `${task.tool}-${index + 1}`) : books;
+        task.dismissed_books = [...new Set([...(task.dismissed_books ?? []), ...added])];
+        task.dismissed = task.dismissed_books.length;
         return new Response(null, { status: 204 });
       }
       if (init.method === "DELETE" && task !== undefined) {
         task.dismissed = 0;
+        task.dismissed_books = [];
         return new Response(null, { status: 204 });
       }
       return new Response(JSON.stringify({ tasks }), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -77,6 +84,7 @@ function posts(calls: { url: string; init: RequestInit }[]) {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -201,5 +209,80 @@ describe("TasksPanel", () => {
     view.rerender(panel("lib-a"));
     expect(await screen.findByText("41 found · 41 dismissed")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Review Find ISBNs" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("drops stale local dismissals when a fresh server answer says none are dismissed", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+    await dismissBooks("lib-stale-local", "isbn", ["isbn-1"]);
+    expect(dismissedFor("lib-stale-local", "isbn")).toEqual(["isbn-1"]);
+
+    // Another browser restored the task on the server.
+    server({
+      "lib-stale-local": [
+        {
+          tool: "isbn",
+          title: "Find ISBNs",
+          state: "finished",
+          found: 2,
+          dismissed: 0,
+          dismissed_books: [],
+          ran_at: "2026-11-25T10:41:00Z",
+        },
+      ],
+    });
+    mount("lib-stale-local");
+
+    expect(await screen.findByText("2 found · 0 dismissed")).toBeTruthy();
+    await waitFor(() => expect(dismissedFor("lib-stale-local", "isbn")).toEqual([]));
+    expect(screen.queryByRole("button", { name: "Bring back Find ISBNs" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Review Find ISBNs" }).textContent).toBe("Review 2");
+  });
+
+  it("keeps a dismissal made after a stale tasks fetch started but before it resolved", async () => {
+    let resolveTasks!: (response: Response) => void;
+    const pendingTasks = new Promise<Response>((resolve) => {
+      resolveTasks = resolve;
+    });
+    const calls: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit = {}) => {
+        calls.push({ url, init });
+        if (url.startsWith("/api/metadata/editor/tasks")) {
+          if ((init.method ?? "GET") === "POST") return new Response(null, { status: 204 });
+          return pendingTasks;
+        }
+        return new Response(JSON.stringify({ status: "idle" }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }),
+    );
+    mount("lib-stale-fetch");
+    await waitFor(() => expect(calls.some((call) => (call.init.method ?? "GET") === "GET")).toBe(true));
+
+    // The dismissal finishes while the tasks fetch is still in flight. Its POST completes, so nothing is in flight
+    // any more by the time the older GET comes back with an empty dismissed_books list.
+    await dismissBooks("lib-stale-fetch", "isbn", ["isbn-1"]);
+    expect(dismissedFor("lib-stale-fetch", "isbn")).toEqual(["isbn-1"]);
+
+    resolveTasks(
+      new Response(
+        JSON.stringify({
+          tasks: [
+            {
+              tool: "isbn",
+              title: "Find ISBNs",
+              state: "finished",
+              found: 2,
+              dismissed: 0,
+              dismissed_books: [],
+              ran_at: "2026-11-25T10:41:00Z",
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    expect(await screen.findByText("2 found · 1 dismissed")).toBeTruthy();
+    expect(dismissedFor("lib-stale-fetch", "isbn")).toEqual(["isbn-1"]);
   });
 });

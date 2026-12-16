@@ -27,31 +27,30 @@ internal fun PlaybackQualitySettings(television: Boolean = false) {
     var policy by remember { mutableStateOf(preferences.load()) }
     Column(Modifier.fillMaxWidth().padding(horizontal = if (television) 0.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Streaming quality", style = MaterialTheme.typography.titleMedium)
-        QualityChoice(if (television) "Unmetered (usually Wi-Fi or Ethernet)" else "Wi-Fi", policy.wifi, television) { value ->
-            policy = policy.copy(wifi = value).also(preferences::save)
-        }
-        QualityChoice(if (television) "Metered (including cellular)" else "Mobile data", policy.mobile, television) { value ->
-            policy = policy.copy(mobile = value).also(preferences::save)
-        }
         if (television) {
-            Text("Android selects the profile by whether the network is metered, not its connection type. If network information is unavailable, the unmetered profile is used.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // A television is on Ethernet or Wi-Fi, so the platform's metered flag never selects the cellular profile:
+            // offering both read as two settings for one situation. One rail, writing the profile a TV actually uses.
+            TvSettingsChoiceRail(
+                choices = PlaybackQuality.entries,
+                selected = { policy.wifi == it },
+                label = PlaybackQuality::label,
+                key = PlaybackQuality::name,
+                onSelect = { value -> policy = policy.copy(wifi = value).also(preferences::save) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            QualityChoice("Wi-Fi", policy.wifi) { value -> policy = policy.copy(wifi = value).also(preferences::save) }
+            QualityChoice("Mobile data", policy.mobile) { value -> policy = policy.copy(mobile = value).also(preferences::save) }
         }
         Text("Maximum keeps the original stream when supported. Lower profiles allow Mochil to reduce network use.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun QualityChoice(label: String, selected: PlaybackQuality, television: Boolean, onSelected: (PlaybackQuality) -> Unit) {
+private fun QualityChoice(label: String, selected: PlaybackQuality, onSelected: (PlaybackQuality) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (television) TvSettingsChoiceRail(
-            choices = PlaybackQuality.entries,
-            selected = { selected == it },
-            label = PlaybackQuality::label,
-            key = PlaybackQuality::name,
-            onSelect = onSelected,
-            modifier = Modifier.fillMaxWidth(),
-        ) else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PlaybackQuality.entries.forEach { quality ->
                 FilterChip(selected = selected == quality, onClick = { onSelected(quality) }, label = { Text(quality.label) })
             }

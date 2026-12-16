@@ -88,7 +88,7 @@ class PerformanceDiagnosticsViewModel(application: Application) : AndroidViewMod
     }
 
     private fun upload(serverUrl: String, token: String, report: String) {
-        val connection = URI(serverUrl).resolve("/api/android/v1/diagnostics").toURL().openConnection() as HttpURLConnection
+        val connection = diagnosticsUploadUrl(serverUrl).toURL().openConnection() as HttpURLConnection
         connection.requestMethod = "POST"
         connection.doOutput = true
         connection.connectTimeout = 10_000
@@ -106,6 +106,8 @@ class PerformanceDiagnosticsViewModel(application: Application) : AndroidViewMod
 
     private companion object { const val AUTO_SEND_INTERVAL_MS = 10 * 60 * 1_000L }
 }
+
+internal fun diagnosticsUploadUrl(serverUrl: String): URI = URI(serverUrl.trimEnd('/') + "/api/android/v1/diagnostics")
 
 internal class DiagnosticUploadException(val status: Int) : java.io.IOException("Diagnostics upload returned HTTP $status")
 

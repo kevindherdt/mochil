@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"mochil/internal/jobs"
+	"mochil/internal/statefile"
 )
 
 // Generator owns bounded FFmpeg image jobs and a disposable LRU cache. Media
@@ -20,6 +21,9 @@ type Generator struct {
 	root, command string
 	maxBytes      int64
 	pool          *jobs.Pool
+	// syncFile and syncDirectory are seams for the durability tests; production uses statefile's.
+	syncFile      func(string) error
+	syncDirectory func(string) error
 
 	// total is what the .jpg files in root occupy, maintained as files land and are evicted. Without it
 	// every finished image job walked the whole cache directory — a 512 MB cache of ~320 px previews
@@ -45,10 +49,28 @@ func NewGenerator(root, command string, maxBytes int64, workers int) (*Generator
 	if err = os.MkdirAll(root, 0o750); err != nil {
 		return nil, err
 	}
-	generator := &Generator{root: root, command: resolved, maxBytes: maxBytes, pool: jobs.New(workers, 64)}
+	generator := &Generator{
+		root: root, command: resolved, maxBytes: maxBytes, pool: jobs.New(workers, 64),
+		syncFile: statefile.SyncFile, syncDirectory: statefile.SyncDirectory,
+	}
 	generator.total, generator.seeded = generator.measure()
 	return generator, nil
 }
+
+func (g *Generator) flushFile(path string) error {
+	if g.syncFile != nil {
+		return g.syncFile(path)
+	}
+	return statefile.SyncFile(path)
+}
+
+func (g *Generator) flushDirectory(dir string) error {
+	if g.syncDirectory != nil {
+		return g.syncDirectory(dir)
+	}
+	return statefile.SyncDirectory(dir)
+}
+
 func (g *Generator) Image(file *os.File, key string, args ...string) (string, error) {
 	if file == nil || key == "" {
 		return "", errors.New("artwork input is unavailable")
@@ -64,7 +86,17 @@ func (g *Generator) Image(file *os.File, key string, args ...string) (string, er
 			_ = os.Chtimes(target, time.Now(), time.Now())
 			return nil
 		}
-		temporary := target + ".tmp"
+		// ffmpeg writes the image itself, so reserve a unique name here and let it overwrite that empty file.
+		reserved, createErr := os.CreateTemp(g.root, "."+key+"-*.tmp")
+		if createErr != nil {
+			return createErr
+		}
+		temporary := reserved.Name()
+		if closeErr := reserved.Close(); closeErr != nil {
+			_ = os.Remove(temporary)
+			return closeErr
+		}
+		defer os.Remove(temporary)
 		ctx, cancel := context.WithTimeout(parent, 30*time.Second)
 		defer cancel()
 		arguments := append([]string{"-v", "error", "-nostdin", "-y"}, args...)
@@ -79,9 +111,17 @@ func (g *Generator) Image(file *os.File, key string, args ...string) (string, er
 			}
 			return errors.New(message)
 		}
+		// Flush ffmpeg's bytes before the rename, then make the rename itself durable.
+		if syncErr := g.flushFile(temporary); syncErr != nil {
+			_ = os.Remove(temporary)
+			return syncErr
+		}
 		if renameErr := os.Rename(temporary, target); renameErr != nil {
 			_ = os.Remove(temporary)
 			return renameErr
+		}
+		if syncErr := g.flushDirectory(g.root); syncErr != nil {
+			return syncErr
 		}
 		if got, statErr := os.Stat(target); statErr == nil {
 			g.evict(target, got.Size())

@@ -266,7 +266,11 @@ export function EditorTools({
    */
   async function changesFor(tool: string, excluded: string[]): Promise<EditorChanges> {
     const skip = new Set(excluded);
-    const scoped = skip.size === 0 ? scopeBooks : scopeBooks.filter((book) => !skip.has(book.id));
+    // A whole-run sentinel must never be read as an empty exclusion list that stages everything again.
+    if (skip.has("*")) return {};
+    const scoped = scopeBooks.filter((book) => !skip.has(book.id));
+    // An empty list must not reach tidyBooks: the server reads `ids: []` as the whole library, not as no books.
+    if (scoped.length === 0) return {};
     if (tool === "tidy") return (await tidyBooks(libraryId, scoped.map((book) => book.id))).changes;
     if (tool === "isbn") return isbnFills(scoped, editable);
     if (tool === "match") return matchMode === "replace" ? matchReplaces(scoped, matchEditable) : matchFills(scoped, matchEditable);

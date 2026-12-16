@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -87,21 +88,28 @@ internal fun TvJellyfinBrowse(
     onOpenShow: (VideoCatalog, VideoShow) -> Unit,
     onCloseShow: () -> Unit,
     rows: TvBrowseRows = TvBrowseRows(),
+    connectionId: String = title,
 ) {
-    var openMovie by remember { mutableStateOf<VideoItem?>(null) }
-    var filtersOpen by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
-    var searching by remember { mutableStateOf(false) }
+    var openMovie by remember(connectionId) { mutableStateOf<VideoItem?>(null) }
+    var filtersOpen by remember(connectionId) { mutableStateOf(false) }
+    var editing by remember(connectionId) { mutableStateOf(false) }
+    var searching by remember(connectionId) { mutableStateOf(false) }
     val openShow = video.selectedShow
     // Which card opened the page that is now on screen. Back has to put focus back on it, and the card it was on is
     // gone from the composition while the detail page is up, so the requester is remembered here and attached by key.
-    var returnTo by remember { mutableStateOf<String?>(null) }
-    val returnFocus = remember { FocusRequester() }
-    val contentFocus = LocalTvContentFocus.current
-    var wasOpen by remember { mutableStateOf(false) }
+    var returnTo by remember(connectionId) { mutableStateOf<String?>(null) }
+    val returnFocus = remember(connectionId) { FocusRequester() }
+    // TvLibraryScreen provides LocalTvContentFocus for the library grid and the page it opens. This route is not under
+    // it, so the local is null here and the opened title had nothing to ask for focus: the ring fell through to the
+    // navigation rail, which widens for its labels and reflowed the title the viewer had just opened. Own the
+    // requester when nobody above provides one, and hand it to the page.
+    val inheritedContentFocus = LocalTvContentFocus.current
+    val ownContentFocus = remember(connectionId) { FocusRequester() }
+    val contentFocus = inheritedContentFocus ?: ownContentFocus
+    var wasOpen by remember(connectionId) { mutableStateOf(false) }
 
     LaunchedEffect(openMovie?.id, openShow?.sourceName) {
-        if (openMovie != null || openShow != null || wasOpen) runCatching { contentFocus?.requestFocus() }
+        if (openMovie != null || openShow != null || wasOpen) contentFocus.requestFocusSoon()
         wasOpen = openMovie != null || openShow != null
     }
     // The rows are back: put the ring on the card that was opened, not on the first card of the page. The card left the
@@ -120,7 +128,12 @@ internal fun TvJellyfinBrowse(
     // posters cannot show through it, and the title's backdrop gets the whole frame instead of the page's flat fill.
     // The list state stays here so coming back lands on the same place, and the loader drops only rows still in flight.
     val detailOpen = openMovie != null || openShow != null
-    val listState = rememberLazyListState()
+    val listState = remember(connectionId) { LazyListState() }
+    // One scroll position per shelf survives the detail page leaving composition, so the poster that opened it is
+    // composed again on return and can take focus back.
+    val shelfStates = remember(connectionId) { mutableMapOf<String, LazyListState>() }
+    fun shelfState(catalog: VideoCatalog): LazyListState =
+        shelfStates.getOrPut(catalog.libraryId) { LazyListState() }
 
     Box(
         Modifier.fillMaxSize().background(
@@ -172,7 +185,7 @@ internal fun TvJellyfinBrowse(
             }
             val found = searching && rows.search.query.trim().length >= 2
             if (found) {
-                tvBrowseSearchItems(rows.search) { shelf -> TvBrowseShelf(shelf, auth, artwork, returnTo, returnFocus, { onOpenCatalog(shelf.catalog) }, { item -> returnTo = item.id; openMovie = item }, { show -> returnTo = show.sourceName; onOpenShow(shelf.catalog, show) }) }
+                tvBrowseSearchItems(rows.search) { shelf -> TvBrowseShelf(shelf, auth, artwork, returnTo, returnFocus, { onOpenCatalog(shelf.catalog) }, { item -> returnTo = item.id; openMovie = item }, { show -> returnTo = show.sourceName; onOpenShow(shelf.catalog, show) }, state = shelfState(shelf.catalog)) }
             } else {
                 if (resume.isNotEmpty()) {
                     item(key = "continue") { TvContinueShelf(resume, auth, artwork, onPlay = actions.play) }
@@ -188,6 +201,7 @@ internal fun TvJellyfinBrowse(
                             onSeeAll = { onOpenCatalog(shelf.catalog) },
                             onOpenItem = { item -> returnTo = item.id; openMovie = item },
                             onOpenShow = { show -> returnTo = show.sourceName; onOpenShow(shelf.catalog, show) },
+                            state = shelfState(shelf.catalog),
                         )
                     }
                 }
@@ -214,6 +228,9 @@ internal fun TvJellyfinBrowse(
         }
 
         val movie = openMovie
+        // The page reads LocalTvContentFocus to know which control takes the ring when it opens; provide it so both the
+        // movie page and the show page here get the same requester the request above uses.
+        androidx.compose.runtime.CompositionLocalProvider(LocalTvContentFocus provides contentFocus) {
         when {
             movie != null -> {
                 BackHandler { openMovie = null }
@@ -223,7 +240,12 @@ internal fun TvJellyfinBrowse(
                     artwork(movie.artworkPath),
                     movie.backdropPath.takeIf(String::isNotBlank)?.let(artwork).orEmpty(),
                     { actions.play(movie) },
-                    { watched -> actions.setWatched(movie, watched) },
+                    { watched ->
+                        actions.setWatched(movie, watched)
+                        // The shelf rows are not reloaded by setWatched, so keep the open detail's snapshot in step:
+                        // otherwise its label and progress bar stay on the old watched state and the next press repeats it.
+                        openMovie = movie.copy(finished = watched, resumeSeconds = if (watched) 0.0 else movie.resumeSeconds)
+                    },
                     details = video.details["item:${movie.id}"],
                     onDetails = { actions.loadDetails(null, movie) },
                     artwork = artwork,
@@ -247,14 +269,17 @@ internal fun TvJellyfinBrowse(
                 )
             }
         }
+        }
     }
 }
 
 /**
  * One catalog as a titled shelf: the catalog's name, a "See all" at the row's right end and its first page of posters.
  *
- * "See all" is on the title line rather than at the end of the posters because a row of twenty posters has no end on
- * screen, and a control a person has to scroll to find is a control they will not find.
+ * "See all" sits at the far end of the heading line, not beside the name: the rows of a page then share one right-hand
+ * column, so going up and down between "Popular" and "Trending" keeps the ring in the same two places — the name above,
+ * and at the end of the line the way through to the whole catalog. Beside the name it moved with every title's length,
+ * and a row of twenty posters has no end on screen to hang it off instead.
  */
 @Composable
 internal fun TvBrowseShelf(
@@ -266,10 +291,13 @@ internal fun TvBrowseShelf(
     onSeeAll: () -> Unit,
     onOpenItem: (VideoItem) -> Unit,
     onOpenShow: (VideoShow) -> Unit,
+    state: LazyListState = rememberLazyListState(),
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
-            modifier = Modifier.padding(start = 8.dp, end = 8.dp),
+            // Full width, so the pill ends against the same right edge every row uses (the poster row's 24dp inset)
+            // instead of trailing each catalog name by a different amount.
+            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -279,11 +307,13 @@ internal fun TvBrowseShelf(
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                // Fills the line, so "See all" lands against the page's right edge whatever the catalog is called.
+                modifier = Modifier.weight(1f),
             )
             TvPill(label = TV_BROWSE_SEE_ALL, selected = false, onClick = onSeeAll)
         }
         LazyRow(
+            state = state,
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(start = 8.dp, end = 24.dp, top = 4.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

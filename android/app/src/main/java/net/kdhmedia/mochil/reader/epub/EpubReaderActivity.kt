@@ -471,7 +471,9 @@ class EpubReaderActivity : FragmentActivity() {
     override fun onPause() {
         if (::locatorStore.isInitialized) navigator?.currentLocator?.value?.let { latest ->
             currentLocator = latest
-            locatorStore.saveNow(publicationKey, latest)
+            if (!locatorStore.saveNow(publicationKey, latest) && !locatorStore.saveNow(publicationKey, latest)) {
+                android.util.Log.w("EpubReaderActivity", "Could not save the local reading position.")
+            }
             locatorObserver?.let { observer ->
                 flushScope.launch { kotlinx.coroutines.withTimeoutOrNull(FLUSH_TIMEOUT_MILLIS) { runCatching { observer.flush(latest) } } }
             }

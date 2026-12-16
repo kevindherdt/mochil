@@ -12,6 +12,8 @@ import (
 	"sync"
 
 	xdraw "golang.org/x/image/draw"
+
+	"mochil/internal/statefile"
 )
 
 // A phone's graphics chip cannot hold the textures some Live2D models come with (one 8192x8192 picture is 256 MB once
@@ -74,22 +76,10 @@ func shrinkTexture(original, target string, config image.Config) error {
 	}
 	smaller := image.NewRGBA(image.Rect(0, 0, max(width, 1), max(height, 1)))
 	xdraw.CatmullRom.Scale(smaller, smaller.Bounds(), source, source.Bounds(), xdraw.Src, nil)
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return err
-	}
-	temporary := target + ".tmp"
-	out, err := os.Create(temporary)
-	if err != nil {
-		return err
-	}
-	if err := png.Encode(out, smaller); err != nil {
-		out.Close()
-		os.Remove(temporary)
-		return err
-	}
-	if err := out.Close(); err != nil {
-		os.Remove(temporary)
-		return err
-	}
-	return os.Rename(temporary, target)
+	return statefile.Write(target, statefile.WriteOptions{
+		Prefix:   ".avatar-texture-*",
+		FilePerm: 0o644,
+	}, func(out *os.File) error {
+		return png.Encode(out, smaller)
+	})
 }

@@ -4,13 +4,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 
 	"mochil/internal/accounts"
+	"mochil/internal/statefile"
 )
 
 // sessionStore keeps "Remember me" sessions across restarts and redeploys. Only
@@ -82,26 +81,11 @@ func (s *sessionStore) save(sessions map[[32]byte]webSession) error {
 		file.Sessions = append(file.Sessions, persistedSession{Key: hex.EncodeToString(key[:]), Created: session.created, Seen: session.seen,
 			ID: session.identity.ID, Username: session.identity.Username, Role: session.identity.Role})
 	}
-	data, err := json.Marshal(file)
-	if err != nil {
-		return err
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".sessions-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	_, writeErr := temporary.Write(data)
-	closeErr := temporary.Close()
-	if err := errors.Join(writeErr, closeErr, os.Chmod(name, 0o600)); err != nil {
-		_ = os.Remove(name)
-		return err
-	}
-	if err := os.Rename(name, s.path); err != nil {
-		_ = os.Remove(name)
-		return err
-	}
-	return nil
+	return statefile.WriteJSON(s.path, file, statefile.WriteOptions{
+		Prefix:   ".sessions-*",
+		DirPerm:  0o750,
+		FilePerm: 0o600,
+	})
 }

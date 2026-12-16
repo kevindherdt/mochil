@@ -25,7 +25,8 @@ func hermesInventoryAddress(configured, hermesAddress string) (string, bool) {
 		if err != nil || base.Hostname() == "" {
 			return "", false
 		}
-		raw = base.Scheme + "://" + net.JoinHostPort(base.Hostname(), hermesInventoryPort) + "/inventory"
+		// The bundled helper is a plain HTTP server on its own port, even when Hermes itself is reached over HTTPS.
+		raw = "http://" + net.JoinHostPort(base.Hostname(), hermesInventoryPort) + "/inventory"
 	}
 	parsed, err := url.Parse(raw)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {

@@ -141,7 +141,8 @@ func (m *multiServer) narrationSpeak(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Length", strconv.Itoa(len(wav)))
 	w.Header().Set("X-Audio-Seconds", strconv.FormatFloat(audio.Seconds(), 'f', 2, 64))
 	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write(wav)
+	guarded := newStallGuard(w)
+	_, _ = writeAllChunked(guarded, wav)
 }
 
 // narrationStream speaks one sentence as a stream of raw 16-bit little-endian mono audio, written as the model makes it
@@ -170,22 +171,20 @@ func (m *multiServer) narrationStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer m.narrationRelease()
-	flusher, _ := w.(http.Flusher)
+	guarded := newStallGuard(w)
 	started := false
 	err := m.narration.SpeakStream(r.Context(), request.Text, key, language, func(piece narration.Audio) error {
 		if !started {
 			started = true
-			w.Header().Set("Content-Type", "application/octet-stream")
-			w.Header().Set("X-Sample-Rate", strconv.Itoa(piece.SampleRate))
-			w.Header().Set("Cache-Control", "no-store")
-			w.Header().Set("X-Accel-Buffering", "no")
+			guarded.Header().Set("Content-Type", "application/octet-stream")
+			guarded.Header().Set("X-Sample-Rate", strconv.Itoa(piece.SampleRate))
+			guarded.Header().Set("Cache-Control", "no-store")
+			guarded.Header().Set("X-Accel-Buffering", "no")
 		}
-		if _, err := w.Write(piece.PCM); err != nil {
+		if _, err := guarded.Write(piece.PCM); err != nil {
 			return err
 		}
-		if flusher != nil {
-			flusher.Flush()
-		}
+		guarded.Flush()
 		return nil
 	})
 	if err != nil && !started {
@@ -300,7 +299,7 @@ func (m *multiServer) narrationVoice(w http.ResponseWriter, r *http.Request, res
 		}
 		w.Header().Set("Content-Type", "audio/wav")
 		w.Header().Set("Cache-Control", "private, max-age=3600")
-		http.ServeFile(w, r, path)
+		http.ServeFile(newStallGuard(w), r, path)
 	case action == "" && r.Method == http.MethodPatch:
 		var request struct {
 			Name string `json:"name"`

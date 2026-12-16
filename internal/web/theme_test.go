@@ -96,6 +96,36 @@ func TestThemeStoreKeepsAChoiceAcrossReopening(t *testing.T) {
 	}
 }
 
+func TestThemeStoreRollsBackWhenSaveFails(t *testing.T) {
+	store := openThemeStore("", func() string { return "" })
+	if err := store.set("admin", themeChoice{Palette: "latte", Mode: "light"}, true); err != nil {
+		t.Fatal(err)
+	}
+	// A regular file where the state directory should be makes the write fail even when running as root.
+	blocker := filepath.Join(t.TempDir(), "not-a-directory")
+	if err := os.WriteFile(blocker, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store.path = filepath.Join(blocker, "theme.json")
+
+	if err := store.set("admin", themeChoice{Palette: "mocha", Mode: "dark"}, true); err == nil {
+		t.Fatal("set succeeded against an unwritable theme path")
+	}
+	if got := store.effective("admin"); got.Palette != "latte" || got.Mode != "light" {
+		t.Fatalf("failed set left the account theme as %+v, want latte/light", got)
+	}
+	if got := store.effective(""); got.Palette != "latte" || got.Mode != "light" {
+		t.Fatalf("failed set left the household theme as %+v, want latte/light", got)
+	}
+
+	if err := store.set("admin", themeChoice{}, false); err == nil {
+		t.Fatal("clearing the theme succeeded against an unwritable theme path")
+	}
+	if got := store.effective("admin"); got.Palette != "latte" {
+		t.Fatalf("failed clear lost the account theme: %+v", got)
+	}
+}
+
 func TestThemeStoreIgnoresAPaletteItNoLongerShips(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "theme.json")
 	if err := os.WriteFile(path, []byte(`{"version":1,"choices":{"":{"palette":"retired","mode":"dark"}}}`), 0o600); err != nil {
@@ -124,6 +154,37 @@ func TestThemeShellWritesThePaletteIntoTheDocument(t *testing.T) {
 	// An empty answer must not take the pattern with it: the document is served either way.
 	if got := themedShell(`<html lang="en"></html>`, "", ""); got != `<html lang="en"></html>` {
 		t.Fatalf("themedShell with no palette changed the document: %s", got)
+	}
+}
+
+// A signed-in member's app shell must arrive already wearing their own palette, not the household default that
+// React only corrects after /api/theme answers.
+func TestAppShellWearsTheMembersTheme(t *testing.T) {
+	store := openThemeStore(filepath.Join(t.TempDir(), "theme.json"), func() string { return "" })
+	if err := store.set("admin", themeChoice{Palette: "mocha", Mode: "dark"}, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.set("member", themeChoice{Palette: "latte", Mode: "light"}, false); err != nil {
+		t.Fatal(err)
+	}
+	m := &multiServer{themes: store, cfg: MultiConfig{DefaultTheme: "mocha"}}
+	shell := []byte(`<html lang="en"><head><meta name="theme-color" content="#2b1e3a" /></head></html>`)
+
+	memberRequest := httptest.NewRequest(http.MethodGet, "/", nil)
+	memberRequest = memberRequest.WithContext(contextWithIdentity(memberRequest.Context(), accounts.Identity{ID: "member", Username: "member"}))
+	recorder := httptest.NewRecorder()
+	m.writeNextShell(recorder, memberRequest, shell)
+	body := recorder.Body.String()
+	for _, want := range []string{`data-palette="latte"`, `data-theme="light"`, `data-account="member"`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("member app shell missing %s: %s", want, body)
+		}
+	}
+
+	anonymous := httptest.NewRecorder()
+	m.writeNextShell(anonymous, httptest.NewRequest(http.MethodGet, "/", nil), shell)
+	if got := anonymous.Body.String(); !strings.Contains(got, `data-palette="mocha"`) || strings.Contains(got, `data-account=`) {
+		t.Fatalf("anonymous app shell = %s, want the household theme with no account marker", got)
 	}
 }
 
@@ -245,6 +306,34 @@ func firstLine(body string) string {
 }
 
 // A device and the browser of the same account must see one theme, and one account's pick must not leak into another's.
+// A live reload reuses the session auth because the credentials did not change. The sign-in and setup pages
+// must wear the new handler's theme source rather than the closure captured by the first handler.
+func TestLoginPageUsesTheLatestThemeSourceAfterReload(t *testing.T) {
+	sessions := NewSessionContinuity()
+	open := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	bypass := func(*http.Request) bool { return false }
+
+	sessions.SetThemeSource(func() (string, string) { return "latte", "light" })
+	first := sessions.wrap("owner", "owner password", nil, nil, open, bypass)
+	login := func(handler http.Handler) string {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/login", nil))
+		if response.Code != http.StatusOK {
+			t.Fatalf("GET /login = %d, want 200", response.Code)
+		}
+		return response.Body.String()
+	}
+	if body := login(first); !strings.Contains(body, `data-palette="latte"`) {
+		t.Fatalf("first handler did not use its theme source: %s", firstLine(body))
+	}
+
+	sessions.SetThemeSource(func() (string, string) { return "mocha", "dark" })
+	second := sessions.wrap("owner", "owner password", nil, nil, open, bypass)
+	if body := login(second); !strings.Contains(body, `data-palette="mocha"`) {
+		t.Fatalf("login page kept the first handler's theme source after reload: %s", firstLine(body))
+	}
+}
+
 func TestAndroidThemeIsTheSameStoreAsTheBrowsers(t *testing.T) {
 	directory := t.TempDir()
 	store, err := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "owner password")

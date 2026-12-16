@@ -111,6 +111,14 @@ func (m *multiServer) applyAccountAction(w http.ResponseWriter, r *http.Request,
 			return
 		}
 		err = m.accountStore().SetDisabled(id, true)
+		if err == nil {
+			m.forgetBasicCredentials()
+			if revokeErr := m.revokeCredentials(id); revokeErr != nil {
+				// The account is already disabled; retrying the disable ends any sign-ins that remain.
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "The account was disabled, but some old sign-ins could not be ended. Disable it again to retry"})
+				return
+			}
+		}
 	case "enable":
 		err = m.accountStore().SetDisabled(id, false)
 	case "reset_password":
@@ -148,7 +156,8 @@ func (m *multiServer) applyAccountAction(w http.ResponseWriter, r *http.Request,
 }
 
 // revokeCredentials ends every sign-in an account holds, so a reset password
-// leaves nobody signed in with the old one.
+// or disabling the account leaves nobody signed in with an old credential after
+// it is enabled again.
 func (m *multiServer) revokeCredentials(account string) error {
 	var first error
 	if m.dropSessions != nil {

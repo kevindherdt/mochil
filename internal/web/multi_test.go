@@ -1631,3 +1631,53 @@ func TestOPDSRootOmitsContinueNavigationWhenNothingIsBeingRead(t *testing.T) {
 		t.Fatalf("root feed offers Continue Reading with nothing in progress: %s", root.Body.String())
 	}
 }
+
+func TestKoSyncCandidateDoesNotFallBackToOwnerForOtherAccount(t *testing.T) {
+	directory := t.TempDir()
+	accountsPath := filepath.Join(directory, "accounts.json")
+	accountStore, err := accounts.Open(accountsPath, "owner", "owner password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := accountStore.Create("reader", "reader password", accounts.RoleUser); err != nil {
+		t.Fatal(err)
+	}
+	book := catalog.Book{ID: "one", Path: "One.epub", Title: "One", Authors: []string{"Author"}, MediaType: "application/epub+zip", Modified: time.Unix(10, 0)}
+	handler, err := NewMulti(MultiConfig{
+		Username:       "owner",
+		Password:       "owner password",
+		AccountsState:  accountsPath,
+		ReadingState:   filepath.Join(directory, "reading.json"),
+		KoSyncEnabled:  true,
+		KoSyncDatabase: filepath.Join(directory, "kosync.json"),
+		KoSyncUsername: "owner",
+		KoSyncPassword: "owner password",
+	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer handler.(interface{ Close() }).Close()
+	document := koSyncFilenameMD5("One.epub")
+	body := fmt.Sprintf(`{"document":%q,"progress":"/body/DocFragment[2]","percentage":0.42,"device":"OwnerDevice","device_id":"owner-device"}`, document)
+	key := md5.Sum([]byte("owner password"))
+	update := httptest.NewRecorder()
+	handler.ServeHTTP(update, koSyncRequest(http.MethodPut, "/syncs/progress", "owner", hex.EncodeToString(key[:]), body))
+	if update.Code != http.StatusOK {
+		t.Fatalf("owner KoSync update returned %d: %s", update.Code, update.Body.String())
+	}
+	login := httptest.NewRecorder()
+	handler.ServeHTTP(login, loginPOST(t, handler, url.Values{"username": {"reader"}, "password": {"reader password"}}))
+	if login.Code != http.StatusSeeOther {
+		t.Fatalf("reader login = %d", login.Code)
+	}
+	request := httptest.NewRequest(http.MethodGet, "/api/books/books/one/sync", nil)
+	request.AddCookie(login.Result().Cookies()[0])
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("sync status = %d %s", response.Code, response.Body.String())
+	}
+	if strings.Contains(response.Body.String(), `"candidate"`) || strings.Contains(response.Body.String(), "OwnerDevice") || strings.Contains(response.Body.String(), "owner-device") || strings.Contains(response.Body.String(), `"percentage"`) {
+		t.Fatalf("reader received the owner's KoSync candidate: %s", response.Body.String())
+	}
+}

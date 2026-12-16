@@ -1,6 +1,6 @@
 // features/library/useShelfMedia.ts — one hook for the shelves that are not /api/books: video and audio. It picks
-// the endpoint from the library kind, pages with `offset` (these endpoints answer limit/offset + X-Total-Count, not
-// the catalogue's cursor), and normalises to ShelfItem so the screen has one shape to render.
+// the endpoint from the library kind, pages audio with its server cursor (X-Next-Cursor) and video/shows with
+// limit/offset + X-Total-Count (they have no cursor), and normalises to ShelfItem so the screen has one shape.
 //
 // The dispatch lives here rather than in the screen because it is server knowledge: which store a kind lives in is
 // a fact about this server, not about the phone grid that draws it.
@@ -39,15 +39,20 @@ export function useShelfMedia(
   const query = useInfiniteQuery({
     queryKey: ["library", "media", libraryId, source, q, sort, played ?? "", feed ?? ""],
     queryFn: ({ pageParam }) => {
-      const options = { q, offset: pageParam, limit: MEDIA_PAGE_SIZE, sort, played, feed };
-      if (source === "audio") return fetchAudioItems(libraryId!, options);
+      if (source === "audio") {
+        const cursor = typeof pageParam === "string" ? pageParam : undefined;
+        return fetchAudioItems(libraryId!, { q, cursor, limit: MEDIA_PAGE_SIZE, sort, played, feed });
+      }
+      const offset = typeof pageParam === "number" ? pageParam : 0;
+      const options = { q, offset, limit: MEDIA_PAGE_SIZE };
       return source === "shows" ? fetchShows(libraryId!, options) : fetchVideoItems(libraryId!, options);
     },
-    initialPageParam: 0,
-    // Offset paging ends when the next window would start past the reported total. Using the total instead of
-    // "page shorter than the page size" keeps the last window reachable when a shelf is an exact multiple of 120
-    // (1388 tracks = 11 full windows + 68, but 1200 episodes would otherwise look finished).
+    initialPageParam: (source === "audio" ? null : 0) as string | number | null,
+    // Audio pages follow the server's cursor, so a track added or removed between pages cannot duplicate/skip
+    // rows. The video/show endpoints have no cursor: their offset paging ends when the next window would start
+    // past the reported total (keeps the last window reachable when a shelf is an exact multiple of 120).
     getNextPageParam: (lastPage, allPages) => {
+      if (source === "audio") return lastPage.nextCursor ?? undefined;
       const loaded = allPages.reduce((count, page) => count + page.items.length, 0);
       if (lastPage.total !== null) return loaded < lastPage.total ? loaded : undefined;
       return lastPage.items.length === MEDIA_PAGE_SIZE ? loaded : undefined;

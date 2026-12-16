@@ -61,7 +61,7 @@ const videoDetailSchema = z.looseObject({
   metadata_override: z.optional(
     z.looseObject({ title: z.optional(z.string()), overview: z.optional(z.string()), artwork_url: z.optional(z.string()), year: z.optional(z.number()) }),
   ),
-  progress: z.optional(z.looseObject({ position_seconds: z.number(), duration_seconds: z.number() })),
+  progress: z.optional(z.looseObject({ position_seconds: z.number(), duration_seconds: z.number(), finished: z.optional(z.boolean()) })),
   // Playback needs these two: `duration_seconds` for the fallback when there is no stored progress yet, and
   // `revision` so a saved position is pinned to this exact version of the file.
   duration_seconds: z.optional(z.number()),

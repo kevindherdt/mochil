@@ -4,6 +4,30 @@ Written for someone upgrading, not for someone reading the diff. The detailed en
 lives in `internal/changelog/changelog.json`; this file is what a user needs to know.
 
 
+## 2026-12-16 — 0.2.24
+
+### Server
+- Disabling an account now revokes its browser sessions, device tokens and KOReader pairing; re-enabling it no longer revives old credentials. Sign-in throttling can no longer be reset by signing in to another account, and book-sync suggestions no longer leak the owner's reading position to other local accounts.
+- Library transfer undo only touches the publications it transferred; ingest and transfer state updates are atomic, and symlinked folders outside the library are no longer followed.
+- Persisted state (settings, artwork caches, collections, podcast downloads, narration, play history, sessions) is now written atomically.
+- Sync workers keep Hardcover, KoSync, podcast and KOReader updates ordered; retries no longer drop due updates, stale KoSync updates cannot overwrite newer ones, and the plugin device cap behaves as documented.
+- Streaming replies (podcasts, Hermes, publications, subtitles, exports, narration) carry write deadlines, seeked HLS segments wait for the timeline shift, and the transcode watcher no longer rescans the segment directory continuously.
+- Concurrent settings saves can no longer overwrite each other, and the app shell renders the signed-in account's theme.
+
+### Web app
+- Video resume and progress: a failed checkpoint no longer overwrites newer progress from another device, DirectPlay videos resume from the saved position, and retried HLS loads no longer stack script tags.
+- Library: search works in Series and Authors views, failed library loads offer an error and retry, paging follows the server cursor, podcast status tabs filter the list, and replaying a track resets its displayed position.
+- Imports, editor and notes: mixed previews copy every ready item, dismissed review results stay dismissed until Restore, a save finishing after switching notes no longer touches the new note, unsafe links are rejected, and malformed image paths no longer crash a note.
+- Theme and settings: a theme picked while a request is in flight is no longer overwritten, and the assistant settings screen saves the values currently shown.
+
+### Android phone + TV
+- Jellyfin and debrid playback keep credentials on their own server: the Mochil device token is never sent to third-party stream hosts, fallback transcode requests carry the Jellyfin authorization, and relative stream paths resolve against the server.
+- TV: Search from an open detail page no longer crashes the app, duplicate series names no longer crash the library grid, returning from a title keeps shelf scroll and focus, season switching keeps focus on the season pill, a shelves-only Home focuses its first tile, and the Jellyfin search field keeps every keystroke.
+- Offline downloads, readers and diagnostics: interrupted downloads no longer resume old bytes, local publication identities no longer collide, custom font import is atomic, and diagnostics uploads keep the server's base path.
+- Podcasts, narration and WebDAV: retention keeps the newest episodes, recoverable narration errors no longer clear the active book, read-along highlighting clears in recording gaps, and WebDAV connections close properly.
+- Jellyfin connections and theme sync no longer lose or resurrect connections under concurrent refresh/sign-in, and no longer apply a stale theme over your pick.
+- KOReader plugin: a passive open cannot push 0% over real progress, stale pushes are prevented, and failed progress, highlight or note writes are reported instead of truncating files.
+
 ## 2026-12-11 — 0.2.23
 
 ### Android phone + TV

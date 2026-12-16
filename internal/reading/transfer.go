@@ -24,6 +24,13 @@ func (s *Store) Transfer(fromLibrary, toLibrary string, ids map[string]string) (
 		hasHistory bool
 	}
 	var displaced []displacedPlace
+	type movedPosition struct {
+		account string
+		oldID   string
+		oldKey  string
+		newKey  string
+	}
+	var movedPositions []movedPosition
 	for account := range previous.Accounts {
 		places := s.data.Accounts[account]
 		for oldID, newID := range ids {
@@ -49,6 +56,7 @@ func (s *Store) Transfer(fromLibrary, toLibrary string, ids map[string]string) (
 			position.LibraryID, position.BookID = toLibrary, newID
 			places[newKey] = position
 			delete(places, oldKey)
+			movedPositions = append(movedPositions, movedPosition{account: account, oldID: oldID, oldKey: oldKey, newKey: newKey})
 			changed = true
 			if entries, ok := previous.History[account][oldKey]; ok {
 				moved := append([]Position(nil), entries...)
@@ -72,10 +80,39 @@ func (s *Store) Transfer(fromLibrary, toLibrary string, ids map[string]string) (
 		s.markDirtyLocked()
 		return nil, err
 	}
-	undoDisplaced := func() error {
+	// Undoing moves only the positions this transfer carried back rather than restoring a snapshot, so
+	// progress saved since is kept and a resident position at a target key that was never carried stays
+	// where it belongs. It also puts back anything the transfer displaced.
+	return func() error {
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		before := s.snapshotLocked()
 		restored := false
+		for _, move := range movedPositions {
+			places := s.data.Accounts[move.account]
+			if places == nil {
+				continue
+			}
+			position, ok := places[move.newKey]
+			if !ok {
+				continue
+			}
+			delete(places, move.newKey)
+			position.LibraryID, position.BookID = fromLibrary, move.oldID
+			places[move.oldKey] = position
+			if entries, ok := s.data.History[move.account][move.newKey]; ok {
+				history := append([]Position(nil), entries...)
+				for i := range history {
+					history[i].LibraryID, history[i].BookID = fromLibrary, move.oldID
+				}
+				if s.data.History[move.account] == nil {
+					s.data.History[move.account] = map[string][]Position{}
+				}
+				s.data.History[move.account][move.oldKey] = history
+				delete(s.data.History[move.account], move.newKey)
+			}
+			restored = true
+		}
 		for _, entry := range displaced {
 			places := s.data.Accounts[entry.account]
 			if places == nil {
@@ -102,17 +139,11 @@ func (s *Store) Transfer(fromLibrary, toLibrary string, ids map[string]string) (
 			return nil
 		}
 		s.markDirtyLocked()
-		return s.saveLocked()
-	}
-	// Undoing moves the same books back rather than restoring a snapshot, so progress saved since is kept.
-	return func() error {
-		inverse := make(map[string]string, len(ids))
-		for oldID, newID := range ids {
-			inverse[newID] = oldID
-		}
-		if _, err := s.Transfer(toLibrary, fromLibrary, inverse); err != nil {
+		if err := s.saveLocked(); err != nil {
+			s.data = before
+			s.markDirtyLocked()
 			return err
 		}
-		return undoDisplaced()
+		return nil
 	}, nil
 }

@@ -77,6 +77,39 @@ internal enum class TvArtworkRatio(val aspect: Float) {
 
 /** Lets the library screen hand focus to the first card once content has loaded. */
 internal val LocalTvContentFocus = androidx.compose.runtime.staticCompositionLocalOf<FocusRequester?> { null }
+
+/**
+ * Focus a control that may not be in the tree yet. Opening a title replaces the grid with the page, so the page's
+ * Play control enters the composition a frame or two after the effect that asks for it; one requestFocus() throws
+ * there and focus falls through to the navigation rail, which widens for its labels and reflows the page behind the
+ * opened title. Retrying for a few frames keeps the ring on the page the viewer just opened.
+ */
+internal suspend fun androidx.compose.ui.focus.FocusRequester?.requestFocusSoon(frames: Int = 10): Boolean {
+    val target = this ?: return false
+    repeat(frames) {
+        if (runCatching { target.requestFocus() }.isSuccess) return true
+        androidx.compose.runtime.withFrameNanos { }
+    }
+    return false
+}
+/**
+ * Asks for the ring once this page's own controls exist.
+ *
+ * Two things make the host's own request insufficient on the route that owns its requester (the browse page): the ask
+ * has to come after the page's Play control is composed, and a mouse tap on the emulator switches Compose into touch
+ * input, where `focusable()` nodes take no focus at all. The ring then stayed on the navigation rail, which widens for
+ * its labels and reflows the page just opened. This is a D-pad app, so ask for keyboard input before asking for focus.
+ */
+@Composable
+internal fun TakePageFocus(key: Any?) {
+    val focus = LocalTvContentFocus.current
+    val input = androidx.compose.ui.platform.LocalInputModeManager.current
+    androidx.compose.runtime.LaunchedEffect(key) {
+        input.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
+        focus?.requestFocusSoon(frames = 30)
+    }
+}
+
 private val LocalTvRememberedCardFocus = androidx.compose.runtime.staticCompositionLocalOf<FocusRequester?> { null }
 private val LocalTvRestoringKey = androidx.compose.runtime.staticCompositionLocalOf<String?> { null }
 private val LocalTvCardFocusChanged = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }

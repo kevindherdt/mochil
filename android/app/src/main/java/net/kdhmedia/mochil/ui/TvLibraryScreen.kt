@@ -81,6 +81,14 @@ internal fun TvLibraryScreen(
     val searchFocus = remember { FocusRequester() }
     val searchButtonFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
+    val seasonFocus = remember { FocusRequester() }
+    var pendingSeasonFocus by remember(library.selected?.id, video.selectedShow?.sourceName) { mutableStateOf<Int?>(null) }
+    var seasonSwitchInProgress by remember(library.selected?.id, video.selectedShow?.sourceName) { mutableStateOf(false) }
+    fun selectSeason(season: Int) {
+        seasonSwitchInProgress = true
+        pendingSeasonFocus = season
+        actions.video.selectSeason(season)
+    }
     var restoreSearchButtonFocus by remember(library.selected?.id) { mutableStateOf(false) }
     val atBrowseRoot = library.selectedCollection == null && library.selectedSeries == null && library.selectedAuthor == null && music.selectedGroup == null && music.selectedArtist == null && video.selectedShow == null && podcasts.selectedShow == null
     val browseModes = tvBrowseModes(library.selected?.kind.orEmpty(), library.grouping, music.grouping, atBrowseRoot)
@@ -106,7 +114,18 @@ internal fun TvLibraryScreen(
         video.selectedSeason?.toString(),
         podcasts.selectedShow?.id,
     )
-    val contentRouteKey = tvContentRouteKey(library.selected?.id, hierarchyKey)
+    // A season change is not a new detail page: it keeps the same title open and the viewer is already on the season
+    // pill they just pressed. Only a change of library/hierarchy should pull focus into the newly opened page.
+    val contentRouteKey = tvContentRouteKey(library.selected?.id, tvHierarchyKey(
+            library.selectedCollection?.id,
+            library.selectedSeries?.name,
+            library.selectedAuthor?.name,
+            music.selectedArtist?.stableKey(),
+            music.selectedGroup?.stableKey(),
+            video.selectedShow?.name,
+            podcasts.selectedShow?.id,
+        ),
+    )
     val positionKey = TvGridRouteKey(
         libraryId = library.selected?.id.orEmpty(),
         browseMode = "${library.grouping.name}:${music.grouping.name}",
@@ -144,10 +163,14 @@ internal fun TvLibraryScreen(
             else -> library.books.isEmpty()
         }
     }
-    LaunchedEffect(searchOpen, restoreSearchButtonFocus) {
+    // A film's detail is opened inside the video grid, so its state is hoisted here to be visible to the band and to
+    // the search effect below.
+    var openMovie by remember(positionKey) { mutableStateOf<VideoItem?>(null) }
+    val detailOpen = video.selectedShow != null || openMovie != null || music.selectedGroup != null || podcasts.selectedShow != null
+    LaunchedEffect(searchOpen, restoreSearchButtonFocus, detailOpen) {
         when {
-            searchOpen -> searchFocus.requestFocus()
-            restoreSearchButtonFocus -> {
+            searchOpen -> if (!detailOpen) searchFocus.requestFocus()
+            restoreSearchButtonFocus && !detailOpen -> {
                 searchButtonFocus.requestFocus()
                 restoreSearchButtonFocus = false
             }
@@ -169,6 +192,14 @@ internal fun TvLibraryScreen(
         }
         autoFocused = true
     }
+    // A season chosen from the show hero keeps the ring on that season pill once its episode page has loaded: the
+    // loading indicator takes the detail page out and back, so the requester has to be aimed after it returns.
+    LaunchedEffect(pendingSeasonFocus, contentReady, video.selectedShow?.sourceName, video.selectedSeason) {
+        val pending = pendingSeasonFocus ?: return@LaunchedEffect
+        if (!contentReady || video.selectedShow == null || video.selectedSeason != pending) return@LaunchedEffect
+        seasonFocus.requestFocusSoon(frames = 10)
+        pendingSeasonFocus = null
+    }
     fun submitSearch() {
         searchOpen = false
         restoreSearchButtonFocus = true
@@ -176,7 +207,7 @@ internal fun TvLibraryScreen(
     }
     fun selectMode(mode: TvBrowseMode) {
         when {
-            mode.id.startsWith("season:") -> mode.id.substringAfter(':').toIntOrNull()?.let(actions.video.selectSeason)
+            mode.id.startsWith("season:") -> mode.id.substringAfter(':').toIntOrNull()?.let(::selectSeason)
             mode.id.startsWith("layout:") -> runCatching { MusicLayout.valueOf(mode.id.substringAfter(':')) }.getOrNull()?.let(actions.audio.setLayout)
             mode.id.startsWith("podcast-sort:") -> runCatching { PodcastEpisodeSort.valueOf(mode.id.substringAfter(':')) }.getOrNull()?.let(actions.podcasts.setSort)
             mode.id.startsWith("podcast-filter:") -> runCatching { PodcastPlayedFilter.valueOf(mode.id.substringAfter(':')) }.getOrNull()?.let(actions.podcasts.setFilter)
@@ -189,11 +220,6 @@ internal fun TvLibraryScreen(
     // on a set with no backdrop art left the top 250dp of the screen empty -- measured 48% of the height before the
     // first poster. The band is the same height for every kind now, so content starts at the same place everywhere.
     val orderedLibraries = library.libraries.inTvOrder()
-    // A detail page (an open show, film, album or podcast) names its own item in its own hero; repeating that name in
-    // the library band above it matched the same title twice on screen and cost the page 62dp of a 540dp window.
-    // A film's detail is opened inside the video grid, so its state is hoisted here to be visible to the band.
-    var openMovie by remember(positionKey) { mutableStateOf<VideoItem?>(null) }
-    val detailOpen = video.selectedShow != null || openMovie != null || music.selectedGroup != null || podcasts.selectedShow != null
     Column(Modifier.fillMaxSize().padding(top = 12.dp).onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown || event.nativeKeyEvent.repeatCount != 0) return@onPreviewKeyEvent false
         val direction = tvLibraryDirection(event.nativeKeyEvent.keyCode) ?: return@onPreviewKeyEvent false
@@ -210,25 +236,27 @@ internal fun TvLibraryScreen(
             if (contextualModes.isNotEmpty() && !searchOpen && !tvModesFitAsTabs(contextualModes)) {
                 add(TvCornerControl("browse-mode") { TvBrowseModePicker(contextualModes, ::selectMode, compact = true) })
             }
-            if (searchOpen) {
-                add(TvCornerControl("close-search") {
-                    TvIconButton(Icons.Default.Close, "Close search", {
-                        searchOpen = false
-                        restoreSearchButtonFocus = true
-                        searchDraft = ""
-                        actions.navigation.search("")
+            if (!detailOpen) {
+                if (searchOpen) {
+                    add(TvCornerControl("close-search") {
+                        TvIconButton(Icons.Default.Close, "Close search", {
+                            searchOpen = false
+                            restoreSearchButtonFocus = true
+                            searchDraft = ""
+                            actions.navigation.search("")
+                        })
                     })
-                })
-            } else {
-                add(TvCornerControl("search") {
-                    TvIconButton(
-                        Icons.Default.Search,
-                        tvSearchButtonLabel(query),
-                        { searchOpen = true },
-                        Modifier.focusRequester(searchButtonFocus),
-                        active = query.isNotBlank(),
-                    )
-                })
+                } else {
+                    add(TvCornerControl("search") {
+                        TvIconButton(
+                            Icons.Default.Search,
+                            tvSearchButtonLabel(query),
+                            { searchOpen = true },
+                            Modifier.focusRequester(searchButtonFocus),
+                            active = query.isNotBlank(),
+                        )
+                    })
+                }
             }
         }
         // A host that composes this screen without the frame's cluster (the screen-level tests) still gets its chrome;
@@ -274,7 +302,7 @@ internal fun TvLibraryScreen(
             activeError != null -> TvLibraryError(activeError, actions.navigation.retry)
             activeItemsEmpty -> TvEmptyLibrary(if (query.isBlank()) "Nothing is available in this view yet." else "No results for this search.")
             library.selected.isPublicationLibraryForTv() -> TvPublicationGrid(library, authorizationHeader, artwork.book, artwork.series, artwork.author, actions.publications.openSeries, actions.publications.openAuthor, actions.publications.read, actions.publications.loadMore, focusedDetail::show, positionKey, gridPositions)
-            library.selected.kind in setOf("movies", "tv", "anime") -> TvVideoGrid(video, authorizationHeader, artwork.video, actions.video.openShow, actions.video.play, actions.video.setWatched, actions.video.loadMore, focusedDetail::show, positionKey, gridPositions, actions.video.selectSeason, actions.video.loadDetails, actions.video.versions, openMovie = openMovie, onOpenMovie = { openMovie = it })
+            library.selected.kind in setOf("movies", "tv", "anime") -> TvVideoGrid(video, authorizationHeader, artwork.video, actions.video.openShow, actions.video.play, actions.video.setWatched, actions.video.loadMore, focusedDetail::show, positionKey, gridPositions, ::selectSeason, actions.video.loadDetails, actions.video.versions, openMovie = openMovie, onOpenMovie = { openMovie = it }, seasonFocus = seasonFocus, takePageFocus = !seasonSwitchInProgress)
             library.selected.kind in setOf("music", "audiobooks") -> TvAudioGrid(music, visibleMusicTracks, authorizationHeader, artwork.audioGroup, artwork.track, actions.audio.openGroup, actions.audio.play, actions.audio.playNext, actions.audio.addToQueue, actions.audio.toggleFavorite, actions.audio.loadMore, focusedDetail::show, positionKey, gridPositions)
             library.selected.kind == "podcasts" -> TvPodcastGrid(podcasts, authorizationHeader, artwork.podcast, artwork.episode, actions.podcasts.openShow, actions.podcasts.play, actions.podcasts.setPlayed, actions.podcasts.loadMore, focusedDetail::show, positionKey, gridPositions)
             else -> TvEmptyLibrary("This library type is not ready for TV browsing yet.")

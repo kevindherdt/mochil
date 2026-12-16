@@ -379,16 +379,13 @@ func (m *multiServer) apiBookSync(w http.ResponseWriter, r *http.Request) {
 	} else if m.kosync != nil {
 		// The offer belongs to the signed-in reader, and only a position in THIS
 		// book's own documents may be offered: linking another book's document
-		// would bind the wrong hash to this one.
-		username := m.koSyncUserFor(m.readingAccount(r))
-		if username == "" {
-			username = m.cfg.KoSyncUsername
-		}
-		if username == "" {
-			username = m.cfg.Username
-		}
-		if candidate, ok := m.kosync.latestProgressAmong(username, documents); ok && reading.ShouldOfferCandidate(readingPosition, readingProgress(candidate), time.Now(), 15*time.Minute) {
-			response["candidate"] = candidate
+		// would bind the wrong hash to this one. A reader without a KoSync user
+		// of their own has no offer; falling back to the configured owner's name
+		// handed every local account the owner's position and device.
+		if username := m.koSyncUserFor(m.readingAccount(r)); username != "" {
+			if candidate, ok := m.kosync.latestProgressAmong(username, documents); ok && reading.ShouldOfferCandidate(readingPosition, readingProgress(candidate), time.Now(), 15*time.Minute) {
+				response["candidate"] = candidate
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, response)

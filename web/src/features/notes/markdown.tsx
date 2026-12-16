@@ -39,6 +39,24 @@ function assetUrl(entry: VaultEntry): string | null {
   return typeof url === "string" ? url : null;
 }
 
+/** Decodes a relative path without letting a malformed percent escape take down the whole note view. */
+function decodePath(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+/** Only explicit safe schemes or scheme-less relative links reach an href. Browsers trim leading C0 control
+ *  characters and spaces before resolving a URL, so a leading one is refused rather than misread as scheme-less. */
+function safeHref(href: string): string | null {
+  if (href !== "" && href.charCodeAt(0) <= 0x20) return null;
+  const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(href)?.[1]?.toLowerCase();
+  if (scheme !== undefined && scheme !== "http" && scheme !== "https" && scheme !== "mailto") return null;
+  return href;
+}
+
 function basename(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
@@ -47,7 +65,7 @@ function basename(path: string): string {
 function resolveImage(src: string, context: MarkdownContext): string | null {
   const cleaned = src.replace(/^<|>$/g, "").trim();
   if (/^(https?:)?\/\//i.test(cleaned) || cleaned.startsWith("data:")) return cleaned;
-  const decoded = decodeURIComponent(cleaned.replace(/^\.\//, ""));
+  const decoded = decodePath(cleaned.replace(/^\.\//, ""));
 
   // A path that already points at the vault's own document route needs no lookup.
   if (decoded.startsWith("/documents/")) return decoded;
@@ -153,18 +171,22 @@ function renderInline(source: string, context: MarkdownContext, keyPrefix: strin
     } else if (groups.link !== undefined) {
       const link = /^\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)$/.exec(groups.link);
       const label = link?.[1] ?? "";
-      const href = link?.[2] ?? "";
-      const external = /^(https?:)?\/\//i.test(href);
-      nodes.push(
-        <a
-          key={key}
-          href={href}
-          {...(external ? { target: "_blank", rel: "noreferrer noopener" } : {})}
-          style={{ color: "var(--color-accent)", textDecoration: "underline" }}
-        >
-          {label}
-        </a>,
-      );
+      const href = safeHref(link?.[2] ?? "");
+      if (href === null) {
+        nodes.push(<span key={key}>{label}</span>);
+      } else {
+        const external = /^(https?:)?\/\//i.test(href);
+        nodes.push(
+          <a
+            key={key}
+            href={href}
+            {...(external ? { target: "_blank", rel: "noreferrer noopener" } : {})}
+            style={{ color: "var(--color-accent)", textDecoration: "underline" }}
+          >
+            {label}
+          </a>,
+        );
+      }
     } else if (groups.wikilink !== undefined) {
       const wikilink = /^\[\[([^\]|]+)(?:\|([^\]]*))?\]\]$/.exec(groups.wikilink);
       const target = wikilink?.[1]?.trim() ?? "";

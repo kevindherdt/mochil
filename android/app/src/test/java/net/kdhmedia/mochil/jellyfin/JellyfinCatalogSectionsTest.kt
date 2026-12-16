@@ -6,14 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A server's screen is its catalogs grouped by the server's own `CollectionType`, the way AIOStreams' `collectionTypeFor()`
+ * A server's screen is its catalogs grouped by the server's own `CollectionType`, the way Media server' `collectionTypeFor()`
  * computes it: `movies`, `tvshows`, or nothing at all for a mixed catalog.
  *
  * Two things here are load-bearing. The order inside a group is the server's order, because the same list must read the
  * same on every screen. And a group with no catalogs is not drawn, because a heading over nothing reads as a broken
  * server rather than a server without that kind of catalog.
  *
- * `boxsets` is the exception that proves it: its entries are `BoxSet` folders the movie grid cannot list (AIOStreams
+ * `boxsets` is the exception that proves it: its entries are `BoxSet` folders the movie grid cannot list (Media server
  * answers `IncludeItemTypes=Movie` there with an empty page), so such a catalog is counted as unsupported rather than
  * drawn as a heading that opens nothing.
  */

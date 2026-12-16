@@ -142,6 +142,7 @@ internal fun TvLibraryRoute(
                     onPauseOrDispose {}
                 }
                 TvJellyfinBrowse(
+                    connectionId = connectionId.orEmpty(),
                     title = library.selected?.name.orEmpty(),
                     movies = hasMovies,
                     seriesAvailable = hasSeries,

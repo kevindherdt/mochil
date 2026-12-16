@@ -58,6 +58,30 @@ class FixedLayoutLocalProgressStoreTest {
         assertFalse("no stray .part temp file should remain after a successful save", temporary.isFile)
     }
 
+    @Test fun `save also persists and leaves no temp file behind`() {
+        val context = RuntimeEnvironment.getApplication()
+        val store = FixedLayoutLocalProgressStore(context, FixedLayoutReaderKind.Pdf)
+
+        store.save("library:book", 12)
+
+        assertEquals(12, store.load("library:book", maximumPage = 100))
+        val leftovers = context.noBackupFilesDir.listFiles().orEmpty().filter { it.name.startsWith(".${FixedLayoutReaderKind.Pdf.fileName}") }
+        assertTrue("no temp file should remain after a successful save: $leftovers", leftovers.isEmpty())
+    }
+
+    @Test fun `progress writes are atomic durable and callers check saveNow`() {
+        val store = source("net/kdhmedia/mochil/reader/FixedLayoutLocalProgressStore.kt")
+        assertFalse("the write must not fall back to a non-atomic copy", store.contains("copyTo(file, overwrite = true)"))
+        assertFalse("every progress write must be durable", store.contains("durable = false"))
+        assertTrue("the write must use a unique temporary file", store.contains("createTempFile"))
+        val pdf = source("net/kdhmedia/mochil/reader/pdf/PdfReaderActivity.kt")
+        val comic = source("net/kdhmedia/mochil/reader/comic/ComicReaderActivity.kt")
+        val epub = source("net/kdhmedia/mochil/reader/epub/EpubReaderActivity.kt")
+        assertFalse(pdf.contains("latestPage?.let { localProgress.saveNow(progressKey, it) }"))
+        assertFalse(comic.contains("latestPage?.let { localProgress.saveNow(progressKey, it) }"))
+        assertTrue(epub.contains("!locatorStore.saveNow(publicationKey, latest)"))
+    }
+
     @Test fun `a truncated or corrupt state file degrades to page 0 instead of crashing`() {
         val context = RuntimeEnvironment.getApplication()
         val stateFile = File(context.noBackupFilesDir, FixedLayoutReaderKind.Pdf.fileName)
@@ -98,6 +122,12 @@ class FixedLayoutLocalProgressStoreTest {
         store.migrateLegacyKey("old-key", "new-key")
         assertEquals(17, store.load("new-key", maximumPage = 100))
     }
+
+    private fun source(relative: String) = sequenceOf(
+        java.io.File("src/main/java/$relative"),
+        java.io.File("app/src/main/java/$relative"),
+        java.io.File("android/app/src/main/java/$relative"),
+    ).first(java.io.File::isFile).readText()
 
     @Test fun `migrateLegacyKey does nothing when there is no legacy data`() {
         val context = RuntimeEnvironment.getApplication()

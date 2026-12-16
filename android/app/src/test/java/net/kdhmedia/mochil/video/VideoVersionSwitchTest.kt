@@ -72,6 +72,19 @@ class VideoVersionSwitchTest {
         assertEquals(listOf("ms-dub", "ms-subs"), videoPlayableVersions(queue.entries[0]).map { it.id })
     }
 
+    @Test fun `switching carries the chosen copy's fallback headers`() {
+        val emby = mapOf("X-Emby-Authorization" to "MediaBrowser Token=\"token-1\"")
+        val withFallback = subs.copy(
+            fallbackUrl = "https://jelly.example/Videos/m1/stream",
+            fallbackHeaders = emby,
+        )
+        val versions = encodeVideoPlaybackVersions(listOf(withFallback))
+        val queue = videoVersionSwitch(listOf(entry.copy(versions = versions)), 0, "ms-subs", 0)!!
+
+        assertEquals("https://jelly.example/Videos/m1/stream", queue.entries[0].fallbackUrl)
+        assertEquals(emby, queue.entries[0].fallbackAuthorization)
+    }
+
     @Test fun `a copy the server no longer lists is not switchable`() {
         assertNull(videoVersionSwitch(listOf(entry), 0, "ms-gone", 0))
         assertNull(videoVersionSwitch(listOf(entry), 0, "", 0))

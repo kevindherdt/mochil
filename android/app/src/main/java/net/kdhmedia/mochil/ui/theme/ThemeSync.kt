@@ -72,8 +72,11 @@ class ThemeSync(
         }
         val fetched = remote.fetch() ?: return null
         if (state.pendingPalette != null) return null
-        state.everSynced = true
         val now = current()
+        // A pick can be made and flushed while the fetch is in flight; its PUT clears pendingPalette. Treat any
+        // local palette change since before the fetch as newer than the answer coming back.
+        if (now.palette.id != before.palette.id) return null
+        state.everSynced = true
         if (eInkDevice && now.palette.isEInk) return null
         val target = AppPalette.entries.firstOrNull { it.id == fetched.palette } ?: return null
         return target.takeIf { it.id != now.palette.id }

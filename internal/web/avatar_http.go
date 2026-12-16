@@ -243,5 +243,5 @@ func (m *multiServer) serveAvatarFile(w http.ResponseWriter, r *http.Request, ro
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "private, no-cache")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+	http.ServeContent(newStallGuard(w), r, info.Name(), info.ModTime(), file)
 }

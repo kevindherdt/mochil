@@ -14,11 +14,13 @@ internal enum class FixedLayoutReaderKind(val preferencesName: String, val fileN
  * Shared exact-page persistence; remote revision reconciliation remains in
  * PdfProgressViewModel.
  *
- * Backed by a single JSON file written with the codebase's standard
- * temp-file + atomic rename pattern (see LocalMediaIndexStore, the Go
- * reading-state store, and the KOReader plugin's staged writes): an
- * interruption mid-write (backgrounded, crashed, killed, power loss) can
- * leave at most the previous complete file in place, never a partial one.
+ * Backed by a single JSON file written with the codebase's staged-file
+ * pattern (see LocalMediaIndexStore, the Go reading-state store, and the
+ * KOReader plugin's staged writes): every write goes to a unique temporary
+ * file, fsyncs its bytes, atomically renames it over the live file, and
+ * fsyncs the parent directory. An interruption mid-write (backgrounded,
+ * crashed, killed, power loss) can leave at most the previous complete file
+ * in place, never a partial one.
  * A missing/corrupt/truncated file degrades to "page 0" (read at the start
  * of the book) rather than poisoning the store the way a zero-length
  * SharedPreferences XML file does (NotCommitWrittenException on every
@@ -31,11 +33,11 @@ internal class FixedLayoutLocalProgressStore(private val context: Context, priva
         read().optInt(fixedLayoutPageKey(progressKey), 0).coerceIn(0, maximumPage.coerceAtLeast(0))
 
     fun save(progressKey: String, page: Int) {
-        write(read().put(fixedLayoutPageKey(progressKey), page.coerceAtLeast(0)), durable = false)
+        write(read().put(fixedLayoutPageKey(progressKey), page.coerceAtLeast(0)))
     }
 
     fun saveNow(progressKey: String, page: Int): Boolean =
-        write(read().put(fixedLayoutPageKey(progressKey), page.coerceAtLeast(0)), durable = true)
+        write(read().put(fixedLayoutPageKey(progressKey), page.coerceAtLeast(0)))
 
     /** One-time lift of a page (and the old, now-unused "finished" flag) out of the legacy SharedPreferences file. */
     fun migrateLegacyKey(legacyKey: String, progressKey: String) {
@@ -50,8 +52,9 @@ internal class FixedLayoutLocalProgressStore(private val context: Context, priva
         if (legacyPage == null && legacyFinished == null) return
 
         if (legacyPage != null) current.put(fixedLayoutPageKey(progressKey), legacyPage)
-        write(current, durable = false)
-        legacyPreferences.edit().remove("page:$legacyKey").remove("finished:$legacyKey").apply()
+        if (write(current)) {
+            legacyPreferences.edit().remove("page:$legacyKey").remove("finished:$legacyKey").apply()
+        }
     }
 
     private fun read(): JSONObject = runCatching {
@@ -60,29 +63,40 @@ internal class FixedLayoutLocalProgressStore(private val context: Context, priva
     }.getOrDefault(JSONObject())
 
     /**
-     * Writes [values] to a sibling temp file and atomically renames it over
-     * [file]. When [durable] is true (the explicit pre-backgrounding save
-     * path), the temp file's bytes are fsync'd before the rename, so "saved"
-     * means "on storage", not just "in the kernel page cache" -- matching
-     * the Go reading-state store's temporary.Sync() before os.Rename().
+     * Writes [values] to a unique sibling temp file, fsyncs it, atomically
+     * renames it over [file], and fsyncs the parent directory. "Saved" means
+     * "on storage", not just "in the kernel page cache" -- matching the Go
+     * reading-state store's temporary.Sync() before os.Rename().
      */
-    private fun write(values: JSONObject, durable: Boolean): Boolean {
+    private fun write(values: JSONObject): Boolean {
         val parent = file.parentFile ?: return false
         if (!parent.isDirectory) parent.mkdirs()
-        val temporary = File(parent, ".${file.name}.part")
-        return runCatching {
+        val temporary = runCatching { File.createTempFile(".${file.name}.", ".part", parent) }.getOrElse { return false }
+        return try {
             FileOutputStream(temporary).use { stream ->
                 stream.write(values.toString().toByteArray())
-                if (durable) {
-                    stream.flush()
-                    stream.fd.sync()
+                stream.flush()
+                stream.fd.sync()
+            }
+            if (!temporary.renameTo(file)) {
+                try {
+                    java.nio.file.Files.move(temporary.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                    java.nio.file.Files.move(temporary.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
                 }
             }
-            if (!temporary.renameTo(file)) temporary.copyTo(file, overwrite = true)
+            syncDirectory(parent)
             true
-        }.getOrElse {
-            temporary.delete()
+        } catch (_: Throwable) {
             false
+        } finally {
+            temporary.delete()
+        }
+    }
+
+    private fun syncDirectory(directory: File) {
+        runCatching {
+            java.nio.channels.FileChannel.open(directory.toPath(), java.nio.file.StandardOpenOption.READ).use { it.force(true) }
         }
     }
 

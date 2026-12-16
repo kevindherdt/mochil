@@ -20,6 +20,7 @@ import {
 } from "../../../ui";
 import { VideoMatchSheet } from "../VideoMatchSheet";
 import { clearShowOverride, saveShowOverride } from "../api/videoMatch";
+import { videoFinished } from "../api/media";
 import { useEpisodes, useShowDetail } from "../useMediaDetail";
 
 export function ShowDetailScreen() {
@@ -154,7 +155,7 @@ function Episodes({
               subtitle: label,
               coverUrl: episode.artwork_url ?? "",
               progress: fraction > 0.001 && fraction < 1 ? fraction : undefined,
-              finished: fraction >= 0.98,
+              finished: videoFinished(episode.progress?.finished, fraction),
               onClick: () =>
                 void navigate({
                   to: "/library/video/$libraryId/$itemId",

@@ -39,6 +39,9 @@ type Ledger struct {
 	State   string `json:"state"` // "applying", "done", "failed" (rolled back), "undone"
 }
 
+// afterMissingCheck is a test seam for the gap between checking a target is free and publishing it.
+var afterMissingCheck func(to string)
+
 // Engine works on one library folder and keeps its ledgers in Dir.
 type Engine struct {
 	Root string
@@ -60,6 +63,20 @@ func (e *Engine) abs(relative string) (string, error) {
 func missing(full string) bool {
 	_, err := os.Lstat(full)
 	return errors.Is(err, os.ErrNotExist)
+}
+
+// renameNoReplace publishes from at to only when to does not exist. link(2) refuses an existing
+// destination atomically, so unlike os.Rename it cannot silently destroy a file created between an
+// existence check and the move; dropping the old name afterwards completes the rename.
+func renameNoReplace(from, to string) error {
+	if err := os.Link(from, to); err != nil {
+		return err
+	}
+	if err := os.Remove(from); err != nil {
+		_ = os.Remove(to)
+		return err
+	}
+	return nil
 }
 
 // plan checks every move and adds the sidecar moves. Nothing is touched.
@@ -143,7 +160,13 @@ func (e *Engine) Apply(library string, moves []Move) (Ledger, error) {
 		to, _ := e.abs(ledger.Moves[i].To)
 		err := errors.New("the new name appeared meanwhile")
 		if missing(to) {
-			err = os.Rename(from, to)
+			if afterMissingCheck != nil {
+				afterMissingCheck(to)
+			}
+			err = renameNoReplace(from, to)
+			if errors.Is(err, os.ErrExist) {
+				err = errors.New("the new name appeared meanwhile")
+			}
 		}
 		if err != nil {
 			if e.revert(&ledger) > 0 {
@@ -181,8 +204,8 @@ func (e *Engine) revert(l *Ledger) (stuck int) {
 		}
 		switch {
 		case fromHere && !toThere:
-			// The file is at its new name: put it back.
-			if os.Rename(to, from) == nil {
+			// The file is at its new name: put it back without clobbering anything written at the old name.
+			if renameNoReplace(to, from) == nil {
 				move.Done = false
 			} else {
 				stuck++

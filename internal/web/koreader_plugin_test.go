@@ -282,7 +282,9 @@ func updateTestServer(t *testing.T) (*multiServer, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &multiServer{cfg: MultiConfig{PublicURL: "https://books.example"}, devices: devices, reading: store, kosync: &koSyncStore{}}, token
+	server := &multiServer{cfg: MultiConfig{PublicURL: "https://books.example"}, devices: devices, reading: store, kosync: &koSyncStore{}}
+	server.useHardcoverStores(newHardcoverStores())
+	return server, token
 }
 
 func pluginUpdateRequest(server *multiServer, method, path, token string) *httptest.ResponseRecorder {
@@ -711,5 +713,60 @@ func TestKoReaderPluginRefusesNotesExportForAnUnlinkedDocument(t *testing.T) {
 	server.koReaderPlugin(response, request)
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("unlinked notes export = %d %s, want 404", response.Code, response.Body.String())
+	}
+}
+
+// Generating a 17th package used to slice off the oldest token and save the file, silently revoking a device
+// that only found out on its next sync (401 invalid_device_token). Refuse the new pairing instead.
+func TestSeventeenthKoReaderPairingDoesNotEvictTheOldest(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "devices.json")
+	store, err := newKoReaderDeviceStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokens := make([]string, 0, maxKoReaderPairingsPerAccount)
+	for range maxKoReaderPairingsPerAccount {
+		token, issueErr := store.issue("reader")
+		if issueErr != nil {
+			t.Fatal(issueErr)
+		}
+		tokens = append(tokens, token)
+	}
+	if _, err := store.issue("reader"); err == nil {
+		t.Fatal("the 17th pairing succeeded by silently revoking the oldest device")
+	}
+	if account, ok := store.authenticate(tokens[0]); !ok || account != "reader" {
+		t.Fatal("the oldest token stopped authenticating after a refused pairing")
+	}
+	reloaded, err := newKoReaderDeviceStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if account, ok := reloaded.authenticate(tokens[0]); !ok || account != "reader" {
+		t.Fatal("the oldest token was not persisted after a refused pairing")
+	}
+}
+
+func TestFullKoReaderPairingsAnswersConflictAndAllowsSelfRevoke(t *testing.T) {
+	server, token := updateTestServer(t)
+	server.cfg.Username = "owner" // plugin packages are issued to the request's reading account
+	account := server.readingAccount(nil)
+	server.devices.mu.Lock()
+	server.devices.data[account] = append([]string(nil), server.devices.data[account]...)
+	for len(server.devices.data[account]) < maxKoReaderPairingsPerAccount {
+		server.devices.data[account] = append(server.devices.data[account], "filler")
+	}
+	server.devices.mu.Unlock()
+	response := pluginUpdateRequest(server, http.MethodPost, "/api/koreader/plugin.zip", "")
+	if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), "paired KOReader devices") {
+		t.Fatalf("17th package = %d %s, want 409 explaining the device limit", response.Code, response.Body.String())
+	}
+	// The device can end its own pairing so a slot is free for another one.
+	revoke := pluginUpdateRequest(server, http.MethodDelete, "/api/koreader/v1/device", token)
+	if revoke.Code != http.StatusNoContent {
+		t.Fatalf("self revoke = %d %s", revoke.Code, revoke.Body.String())
+	}
+	if _, ok := server.devices.authenticate(token); ok {
+		t.Fatal("the revoked device token still authenticates")
 	}
 }

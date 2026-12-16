@@ -4,8 +4,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
+
+	"mochil/internal/statefile"
 )
 
 // The default narration voice is a server-wide choice made in Settings, Narration. It is kept in its own small state
@@ -44,13 +45,10 @@ func (m *multiServer) narrationSetDefault(w http.ResponseWriter, r *http.Request
 		http.Error(w, "Unknown voice.", http.StatusBadRequest)
 		return
 	}
-	data, _ := json.Marshal(narrationDefault{Voice: request.Voice})
-	if err := os.MkdirAll(filepath.Dir(m.cfg.NarrationDefaultVoiceState), 0o755); err != nil {
-		http.Error(w, "Could not save the voice.", http.StatusInternalServerError)
-		return
-	}
-	temporary := m.cfg.NarrationDefaultVoiceState + ".tmp"
-	if err := os.WriteFile(temporary, data, 0o644); err != nil || os.Rename(temporary, m.cfg.NarrationDefaultVoiceState) != nil {
+	if err := statefile.WriteJSON(m.cfg.NarrationDefaultVoiceState, narrationDefault{Voice: request.Voice}, statefile.WriteOptions{
+		Prefix:   ".narration-default-*",
+		FilePerm: 0o644,
+	}); err != nil {
 		http.Error(w, "Could not save the voice.", http.StatusInternalServerError)
 		return
 	}

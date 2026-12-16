@@ -17,7 +17,7 @@ import org.junit.Test
 class JellyfinUnreachableMessageTest {
     @Test
     fun `a name that does not resolve says so`() {
-        val message = jellyfinUnreachableMessage(UnknownHostException("aiostreams.example"))
+        val message = jellyfinUnreachableMessage(UnknownHostException("media.example"))
         assertTrue(message, message.contains("does not resolve on this network"))
     }
 
@@ -26,10 +26,10 @@ class JellyfinUnreachableMessageTest {
     fun `the failing host is named, so the report can be checked against what was typed`() {
         val message = jellyfinUnreachableMessage(
             UnknownHostException("unable to resolve host"),
-            "https://aiostreams.example/jellyfin",
+            "https://media.example/jellyfin",
         )
         assertEquals(
-            "The name aiostreams.example does not resolve on this network. " +
+            "The name media.example does not resolve on this network. " +
                 "Check the spelling, or whether this phone can look names up right now.",
             message,
         )

@@ -7,11 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"unicode"
+
+	"mochil/internal/statefile"
 )
 
 const (
@@ -68,18 +69,11 @@ func (s *Store) saveLocked() error {
 	if s.path == "" {
 		return nil
 	}
-	raw, err := json.MarshalIndent(s.data, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
-		return err
-	}
-	temporary := s.path + ".tmp"
-	if err := os.WriteFile(temporary, raw, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(temporary, s.path)
+	return statefile.WriteJSON(s.path, s.data, statefile.WriteOptions{
+		Prefix:   ".custom-columns-*",
+		FilePerm: 0o600,
+		Indent:   "  ",
+	})
 }
 
 func (s *Store) Columns() []Column {

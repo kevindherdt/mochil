@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 )
 
 const MaximumBytes = 1 << 20
@@ -36,6 +37,22 @@ type Service struct {
 	// PublicURLFromEnvironment marks the address as owned by the environment. The page says so, because
 	// editing public_url in the file would otherwise look like it did something and change nothing.
 	PublicURLFromEnvironment bool
+	// writeMu makes the staleness check and the write one transaction. It is a pointer so Service stays a plain
+	// copyable value (handlers and tests build it as a literal); lockWrite initialises it on first use.
+	writeMu *sync.Mutex
+}
+
+var writeMuInit sync.Mutex
+
+func (s *Service) lockWrite() func() {
+	writeMuInit.Lock()
+	if s.writeMu == nil {
+		s.writeMu = &sync.Mutex{}
+	}
+	mu := s.writeMu
+	writeMuInit.Unlock()
+	mu.Lock()
+	return mu.Unlock
 }
 
 func (s Service) Available() bool {
@@ -98,7 +115,7 @@ func sourceFingerprint(read func() ([]byte, error)) string {
 	return hex.EncodeToString(sum[:8])
 }
 
-func (s Service) Update(data []byte) (ApplyResult, error) {
+func (s *Service) Update(data []byte) (ApplyResult, error) {
 	if !s.Available() {
 		return ApplyResult{}, ErrUnavailable
 	}
@@ -139,14 +156,17 @@ func (s Service) Update(data []byte) (ApplyResult, error) {
 	if s.PublicURLFromEnvironment {
 		s.restoreStoredPublicURL(incoming)
 	}
-	// The preserve* helpers above read the file to keep the KoSync password, provider tokens and narration token. If the
-	// file moved since, this save was built on a snapshot that no longer exists and writing it would drop the other save.
-	if before != "" && sourceFingerprint(s.ReadSource) != before {
-		return ApplyResult{}, ErrStale
-	}
 	normalized, err := json.MarshalIndent(incoming, "", "  ")
 	if err != nil {
 		return ApplyResult{}, err
+	}
+	// The preserve* helpers above read the file to keep the KoSync password, provider tokens and narration token. If the
+	// file moved since, this save was built on a snapshot that no longer exists and writing it would drop the other save.
+	// The check and the write share one lock, so two saves that read the same file cannot both pass the check and write.
+	unlock := s.lockWrite()
+	defer unlock()
+	if before != "" && sourceFingerprint(s.ReadSource) != before {
+		return ApplyResult{}, ErrStale
 	}
 	if s.ApplySource != nil {
 		return s.ApplySource(normalized)

@@ -3,6 +3,7 @@ package net.kdhmedia.mochil.ui
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Alignment
@@ -50,7 +51,7 @@ private fun podcastEpisodeFocusKey(value: AudioTrack) = "podcast-episode:${value
 private fun bookFocusKey(value: BookSummary) = "book:${value.id}"
 private fun authorFocusKey(value: AuthorSummary) = "author:${value.name}"
 private fun seriesFocusKey(value: SeriesSummary) = "series:${value.name}"
-private fun videoShowFocusKey(value: VideoShow) = "video-show:${value.name}"
+internal fun videoShowFocusKey(value: VideoShow) = "video-show:${value.sourceName}"
 private fun videoFocusKey(value: VideoItem) = "video:${value.id}"
 private fun audioGroupFocusKey(value: AudioGroup) = "audio-group:${value.stableKey()}"
 private fun audioTrackFocusKey(value: AudioTrack) = "audio-track:${value.id}"
@@ -163,9 +164,9 @@ internal fun TvPublicationGrid(state: LibraryState, auth: String?, bookArt: (Boo
 }
 
 @Composable
-internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, onSeason: (Int) -> Unit, onDetails: (VideoShow?, VideoItem?) -> Unit = { _, _ -> }, onVersions: (VideoItem) -> Unit = {}, openMovie: VideoItem? = null, onOpenMovie: (VideoItem?) -> Unit = {}) {
+internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, onSeason: (Int) -> Unit, onDetails: (VideoShow?, VideoItem?) -> Unit = { _, _ -> }, onVersions: (VideoItem) -> Unit = {}, openMovie: VideoItem? = null, onOpenMovie: (VideoItem?) -> Unit = {}, seasonFocus: FocusRequester? = null, takePageFocus: Boolean = true) {
     state.selectedShow?.let { show ->
-        TvShowDetail(show, state, auth, artwork, onSeason, onVideo, onSetWatched, onMore, onFocus, onDetails, onVersions)
+        TvShowDetail(show, state, auth, artwork, onSeason, onVideo, onSetWatched, onMore, onFocus, onDetails, onVersions, seasonFocus = seasonFocus, takePageFocus = takePageFocus)
         return
     }
     // Movies open a detail page first, like the other TV media apps; Back returns to the shelf. The open movie is
@@ -178,7 +179,7 @@ internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> 
     val contentFocus = LocalTvContentFocus.current
     var wasOpen by remember { mutableStateOf(false) }
     LaunchedEffect(openMovie) {
-        if (openMovie != null || wasOpen) runCatching { contentFocus?.requestFocus() }
+        if (openMovie != null || wasOpen) contentFocus.requestFocusSoon()
         wasOpen = openMovie != null
     }
     openMovie?.let { selected ->
@@ -227,7 +228,7 @@ private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -
         // overview -- and on a set whose metadata carried no backdrop it drew as a blank 236dp band, which is what measured
         // as "48% of the height before the first artwork". The focused card's title and metadata are in the header band
         // instead, and the card's own backdrop moves into the focused tile, so nothing is drawn above the posters.
-        if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), listOfNotNull(value.year.takeIf { it > 0 && posterShelf }?.toString(), tvCount(value.count, "episode")).joinToString(" · "), artwork(value.artworkPath), auth, ratio, { onShow(value) }, progress = value.watchFraction, completed = value.completed, kind = state.libraryKind, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onFocus(TvFocusDetail(value.name, "")) } }
+        if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::sourceName, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), listOfNotNull(value.year.takeIf { it > 0 && posterShelf }?.toString(), tvCount(value.count, "episode")).joinToString(" · "), artwork(value.artworkPath), auth, ratio, { onShow(value) }, progress = value.watchFraction, completed = value.completed, kind = state.libraryKind, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onFocus(TvFocusDetail(value.name, "")) } }
         else items(state.items, key = VideoItem::id, contentType = { "video-episode-cover" }) { value ->
             var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }
             Box {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"mime/multipart"
@@ -22,9 +23,16 @@ import (
 // script it is given and answers the protocol with silence.
 func fakeNarrationRuntime(t *testing.T) string {
 	t.Helper()
+	return fakeNarrationRuntimeOf(t, 1600)
+}
+
+// fakeNarrationRuntimeOf is fakeNarrationRuntime with a chosen PCM reply size, so a test can
+// exercise a body that needs more than one guarded chunk.
+func fakeNarrationRuntimeOf(t *testing.T, pcmBytes int) string {
+	t.Helper()
 	dir := t.TempDir()
 	worker := filepath.Join(dir, "worker.py")
-	script := `
+	script := fmt.Sprintf(`
 import sys, json, base64
 print(json.dumps({"ready": True, "sample_rate": 8000}), flush=True)
 for line in sys.stdin:
@@ -33,14 +41,14 @@ for line in sys.stdin:
         open(r["state"], "wb").write(b"state")
         print(json.dumps({"id": r["id"], "ok": True}), flush=True)
         continue
-    pcm = bytes(1600)
+    pcm = bytes(%d)
     if r.get("stream"):
         for _ in range(2):
-            print(json.dumps({"id": r["id"], "more": True, "sample_rate": 8000, "pcm": base64.b64encode(pcm).decode()}), flush=True)
+            print(json.dumps({"id": r["id"], "more": True, "sample_rate": 8000, "pcm": base64.b64encode(pcm[:1600]).decode()}), flush=True)
         print(json.dumps({"id": r["id"], "ok": True, "sample_rate": 8000}), flush=True)
         continue
     print(json.dumps({"id": r["id"], "ok": True, "sample_rate": 8000, "pcm": base64.b64encode(pcm).decode()}), flush=True)
-`
+`, pcmBytes)
 	if err := os.WriteFile(worker, []byte(script), 0o600); err != nil {
 		t.Fatal(err)
 	}

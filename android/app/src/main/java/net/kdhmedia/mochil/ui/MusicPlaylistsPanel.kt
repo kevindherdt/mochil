@@ -46,6 +46,8 @@ import net.kdhmedia.mochil.ui.theme.LocalReduceMotion
  */
 internal fun musicPlaylistItemKey(playlist: MusicPlaylistOverview): String = playlist.name
 
+internal fun musicPlaylistItemKey(name: String): String = name
+
 @Composable
 fun MusicPlaylistsPanel(
     state: MusicPlaylistState,

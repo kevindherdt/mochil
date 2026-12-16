@@ -53,11 +53,64 @@ func truncatePart(value string) string {
 	if len(value) <= limit {
 		return value
 	}
+	return strings.TrimRight(cutUTF8(value, limit), " .-")
+}
+
+func cutUTF8(value string, limit int) string {
+	if limit <= 0 {
+		return ""
+	}
+	if len(value) <= limit {
+		return value
+	}
 	cut := limit
 	for cut > 0 && !utf8.RuneStart(value[cut]) {
 		cut--
 	}
-	return strings.TrimRight(value[:cut], " .-")
+	return value[:cut]
+}
+
+// namedComponent builds one filename from a prefix, stem, suffix and extension, then truncates the
+// result to NAME_MAX once. Truncating the stem alone before adding a year, track number, volume or
+// episode prefix let those affixes push the final component over the filesystem limit.
+func namedComponent(prefix, stem, suffix, extension string) string {
+	if len(prefix)+len(stem)+len(suffix)+len(extension) <= maximumPathComponentBytes {
+		return prefix + stem + suffix + extension
+	}
+	if len(extension) >= maximumPathComponentBytes {
+		return cutUTF8(prefix+stem+suffix+extension, maximumPathComponentBytes)
+	}
+	budget := maximumPathComponentBytes - len(suffix) - len(extension)
+	if budget < 0 {
+		budget = 0
+	}
+	prefixText, stemText := prefix, stem
+	if len(prefixText) > budget {
+		stemShare := 0
+		if stemText != "" && budget > 0 {
+			stemShare = budget / 2
+			if stemShare < 1 {
+				stemShare = 1
+			}
+			if stemShare > len(stemText) {
+				stemShare = len(stemText)
+			}
+		}
+		prefixText = strings.TrimRight(cutUTF8(prefixText, budget-stemShare), " .-")
+	}
+	stemLimit := budget - len(prefixText)
+	if stemLimit < 0 {
+		stemLimit = 0
+	}
+	if len(stemText) > stemLimit {
+		stemText = strings.TrimRight(cutUTF8(stemText, stemLimit), " .-")
+	}
+	result := prefixText + stemText + suffix + extension
+	if len(result) > maximumPathComponentBytes {
+		base := strings.TrimRight(cutUTF8(prefixText+stemText+suffix, maximumPathComponentBytes-len(extension)), " .-")
+		result = base + extension
+	}
+	return result
 }
 
 // paddedVolume writes a volume number with a two-digit whole part: 3 becomes 03 and 1.5 becomes 01.5.

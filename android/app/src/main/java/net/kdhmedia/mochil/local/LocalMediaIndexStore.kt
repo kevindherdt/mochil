@@ -2,6 +2,7 @@ package net.kdhmedia.mochil.local
 
 import android.content.Context
 import java.io.File
+import java.io.FileOutputStream
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -27,11 +28,25 @@ internal class LocalMediaIndexStore(context: Context) {
 
     private fun write(payload: ByteArray) {
         if (payload.size > MAX_INDEX_BYTES) return
-        file.parentFile?.mkdirs()
-        val temporary = File(file.parentFile, ".${file.name}.part")
+        val parent = file.parentFile ?: return
+        if (!parent.isDirectory) parent.mkdirs()
+        val temporary = runCatching { File.createTempFile(".${file.name}.", ".part", parent) }.getOrElse { return }
         try {
-            temporary.writeBytes(payload)
-            if (!temporary.renameTo(file)) temporary.copyTo(file, overwrite = true)
+            FileOutputStream(temporary).use { stream ->
+                stream.write(payload)
+                stream.flush()
+                stream.fd.sync()
+            }
+            if (!temporary.renameTo(file)) {
+                try {
+                    java.nio.file.Files.move(temporary.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                    java.nio.file.Files.move(temporary.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                }
+            }
+            runCatching {
+                java.nio.channels.FileChannel.open(parent.toPath(), java.nio.file.StandardOpenOption.READ).use { it.force(true) }
+            }
         } finally { temporary.delete() }
     }
 }

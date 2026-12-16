@@ -73,6 +73,10 @@ type Store struct {
 	feeds      []Feed
 	refreshing bool
 	version    uint64
+	// latestRefresh sequences refresh requests per feed so an older request that finishes last cannot install
+	// its stale snapshot over the one a newer request already stored.
+	refreshSeq    uint64
+	latestRefresh map[string]uint64
 }
 
 // RefreshStale conditionally refreshes old feeds while callers continue using
@@ -272,15 +276,7 @@ func (s *Store) Subscribe(ctx context.Context, rawURL string) (Feed, error) {
 	return cloneFeed(feed), err
 }
 func (s *Store) Refresh(ctx context.Context, id string) (Feed, error) {
-	current, ok := s.Feed(id)
-	if !ok {
-		return Feed{}, os.ErrNotExist
-	}
-	fresh, err := s.fetch(ctx, current)
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	// The fetch takes seconds; the feed may have been removed or changed meanwhile, so find it again
-	// and keep the policy as it is now rather than as it was when the fetch began.
 	index := -1
 	for i := range s.feeds {
 		if s.feeds[i].ID == id {
@@ -289,7 +285,36 @@ func (s *Store) Refresh(ctx context.Context, id string) (Feed, error) {
 		}
 	}
 	if index < 0 {
+		s.mu.Unlock()
 		return Feed{}, os.ErrNotExist
+	}
+	current := cloneFeed(s.feeds[index])
+	if s.latestRefresh == nil {
+		s.latestRefresh = map[string]uint64{}
+	}
+	s.refreshSeq++
+	sequence := s.refreshSeq
+	s.latestRefresh[id] = sequence
+	s.mu.Unlock()
+	fresh, err := s.fetch(ctx, current)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// The fetch takes seconds; the feed may have been removed or changed meanwhile, so find it again
+	// and keep the policy as it is now rather than as it was when the fetch began.
+	index = -1
+	for i := range s.feeds {
+		if s.feeds[i].ID == id {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		return Feed{}, os.ErrNotExist
+	}
+	if s.latestRefresh[id] != sequence {
+		// A newer refresh was started for this feed while this one was in flight; its response is the one
+		// that counts, whether it has finished yet or not. Report the current stored feed and do not touch it.
+		return cloneFeed(s.feeds[index]), nil
 	}
 	if err != nil {
 		current = cloneFeed(s.feeds[index])
@@ -323,6 +348,7 @@ func (s *Store) Remove(id string) error {
 				s.feeds[i] = feed
 				return err
 			}
+			delete(s.latestRefresh, id)
 			s.version++
 			return nil
 		}

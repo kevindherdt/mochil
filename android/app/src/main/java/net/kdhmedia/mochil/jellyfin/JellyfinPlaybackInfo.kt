@@ -10,9 +10,9 @@ import org.json.JSONObject
 /**
  * What a server says about playing one title, and how that becomes a stream.
  *
- * AIOStreams resolves versions inside `PlaybackInfo` and keeps them in a memo: its stream endpoint answers
+ * The server resolves versions inside `PlaybackInfo` and keeps them in a memo: its stream endpoint answers
  * `404 No playable stream` for a title nothing has asked about yet, and it hides a debrid source that needs request
- * headers unless the request asked for them (`packages/server/src/routes/jellyfin/playback.ts`). So this call is not
+ * headers unless the request asked for them. So this call is not
  * an optimisation, it is the only way to get a URL that plays.
  *
  * Nothing here knows how to reach a server: the reply in, a playable target out, so every rule below is asserted
@@ -77,8 +77,8 @@ internal data class JellyfinMediaSource(
 }
 
 /**
- * The `aiostreams` object AIOStreams attaches to each source (`packages/core/src/jellyfin/types.ts`,
- * `AiostreamsSourceExtension`), reduced to what a person choosing a version reads.
+ * The `aiostreams` extension object a server attaches to each source, reduced to what a person choosing a version
+ * reads.
  *
  * Every field is optional in practice: an aggregator that knows nothing about a release sends the object with its
  * arrays empty, and a row built from it then shows fewer lines rather than empty separators. [notice] is the server's
@@ -101,7 +101,7 @@ internal data class JellyfinSourceFacts(
 )
 
 /**
- * The body AIOStreams reads its playback flags from — the only place it reads them.
+ * The request body a server reads its playback flags from — the only place it reads them.
  *
  * `EnableRequiredHttpHeaders` is what makes a debrid source needing request headers playable at all; without it the
  * reply is `NoCompatibleStream` and no version plays. `IsPlayback` asks for the resolved list rather than the stubs an
@@ -258,10 +258,12 @@ internal fun jellyfinPlaybackPreparation(
 ): VideoPlaybackPreparation {
     val source = info.source(version) ?: throw JellyfinError.NoCompatibleStream(jellyfinNoStreamMessage(info))
     val url = jellyfinVersionUrl(info, itemId, base, source)
+    val fallbackUrl = jellyfinAbsoluteUrl(base, source.transcodingUrl)
     return VideoPlaybackPreparation(
         url = url,
-        fallbackUrl = jellyfinAbsoluteUrl(base, source.transcodingUrl),
+        fallbackUrl = fallbackUrl,
         headers = jellyfinVersionHeaders(base, authorization, source, url),
+        fallbackHeaders = jellyfinVersionHeaders(base, authorization, source, fallbackUrl),
         versions = jellyfinVersionRows(info, itemId, base, authorization),
     )
 }
@@ -299,6 +301,7 @@ private fun jellyfinVersionRow(
         return VideoPlaybackVersion(id = source.id, label = text, notice = text)
     }
     val url = jellyfinVersionUrl(info, itemId, base, source)
+    val fallbackUrl = jellyfinAbsoluteUrl(base, source.transcodingUrl)
     return VideoPlaybackVersion(
         id = source.id,
         label = source.label,
@@ -307,27 +310,41 @@ private fun jellyfinVersionRow(
         details = jellyfinVersionDetails(source),
         cached = source.facts.cached,
         url = url,
-        fallbackUrl = jellyfinAbsoluteUrl(base, source.transcodingUrl),
+        fallbackUrl = fallbackUrl,
         headers = jellyfinVersionHeaders(base, authorization, source, url),
+        fallbackHeaders = jellyfinVersionHeaders(base, authorization, source, fallbackUrl),
     )
 }
 
-/** The link one version plays: its own path, else the stream endpoint named by its id and this play session. */
+/**
+ * The link one version plays: its own path resolved against the server when the server wrote it relative, else the
+ * stream endpoint named by its id and this play session.
+ */
 private fun jellyfinVersionUrl(
     info: JellyfinPlaybackInfo,
     itemId: String,
     base: String,
     source: JellyfinMediaSource,
-): String = source.path.ifBlank { jellyfinStreamUrl(base, itemId, source.id, info.playSessionId) }
+): String = jellyfinAbsoluteUrl(base, source.path).ifBlank { jellyfinStreamUrl(base, itemId, source.id, info.playSessionId) }
 
+/**
+ * What [url]'s own host may receive: the required headers for the host that version's path points at, and the
+ * server's authorization only on the server's own origin. A debrid link falling back to the server's transcode gets
+ * the server token there and never the debrid key.
+ */
 private fun jellyfinVersionHeaders(
     base: String,
     authorization: Map<String, String>,
     source: JellyfinMediaSource,
     url: String,
 ): Map<String, String> {
-    val headers = LinkedHashMap(source.requiredHttpHeaders)
-    if (videoPlaybackOrigin(url) == videoPlaybackOrigin(jellyfinBase(base))) headers.putAll(authorization)
+    if (url.isBlank()) return emptyMap()
+    val headers = LinkedHashMap<String, String>()
+    val baseOrigin = videoPlaybackOrigin(jellyfinBase(base))
+    val urlOrigin = videoPlaybackOrigin(url)
+    val pathOrigin = if (source.path.isBlank()) baseOrigin else videoPlaybackOrigin(jellyfinAbsoluteUrl(base, source.path))
+    if (urlOrigin != null && urlOrigin == pathOrigin) headers.putAll(source.requiredHttpHeaders)
+    if (urlOrigin != null && urlOrigin == baseOrigin) headers.putAll(authorization)
     return headers
 }
 

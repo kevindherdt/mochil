@@ -50,8 +50,8 @@ func servedTheme(configured, requestedMode string) (palette, mode string) {
 // pageTheme is the (palette, mode) the server-rendered pages wear, with a fallback that cannot be empty: a page
 // written with data-palette="" has no colours at all, which looks like a rendering fault rather than a default.
 func (a *sessionAuth) pageTheme() (palette, mode string) {
-	if a.themes != nil {
-		if palette, mode = a.themes(); palette != "" && mode != "" {
+	if source := a.themeSource(); source != nil {
+		if palette, mode = source(); palette != "" && mode != "" {
 			return palette, mode
 		}
 	}
@@ -152,6 +152,8 @@ func (s *themeStore) effective(account string) themeChoice {
 func (s *themeStore) set(account string, choice themeChoice, household bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	previousAccount, hadAccount := s.choices[account]
+	previousHousehold, hadHousehold := s.choices[""]
 	if choice.Palette == "" {
 		delete(s.choices, account)
 	} else {
@@ -160,7 +162,22 @@ func (s *themeStore) set(account string, choice themeChoice, household bool) err
 			s.choices[""] = choice
 		}
 	}
-	return s.saveLocked()
+	if err := s.saveLocked(); err != nil {
+		if hadAccount {
+			s.choices[account] = previousAccount
+		} else {
+			delete(s.choices, account)
+		}
+		if account != "" {
+			if hadHousehold {
+				s.choices[""] = previousHousehold
+			} else {
+				delete(s.choices, "")
+			}
+		}
+		return err
+	}
+	return nil
 }
 
 func (s *themeStore) saveLocked() error {
@@ -231,12 +248,20 @@ func (m *multiServer) apiTheme(w http.ResponseWriter, r *http.Request) {
 // string surgery on a document the build produced, which is why they are anchored on the exact tags and a miss is a
 // no-op: an app that ships a slightly different <html> line still loads, it just paints in the shipped default.
 func themedShell(document, palette, mode string) string {
+	return themedShellForAccount(document, palette, mode, "")
+}
+
+// themedShellForAccount also names the signed-in account on <html>, so the shell's pre-paint script can tell
+// whether a localStorage pick belongs to whoever is looking at this page.
+func themedShellForAccount(document, palette, mode, account string) string {
 	if palette == "" || mode == "" {
 		return document
 	}
-	document = strings.Replace(document,
-		`<html lang="en">`,
-		`<html lang="en" data-palette="`+template.HTMLEscapeString(palette)+`" data-theme="`+template.HTMLEscapeString(mode)+`">`, 1)
+	attributes := ` data-palette="` + template.HTMLEscapeString(palette) + `" data-theme="` + template.HTMLEscapeString(mode) + `"`
+	if account != "" {
+		attributes += ` data-account="` + template.HTMLEscapeString(account) + `"`
+	}
+	document = strings.Replace(document, `<html lang="en">`, `<html lang="en"`+attributes+`>`, 1)
 	backgrounds := appconfig.ThemeBackground
 	if mode == "light" {
 		backgrounds = appconfig.ThemeBackgroundLight

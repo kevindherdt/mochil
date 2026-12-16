@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -114,9 +115,18 @@ internal fun PosterRowsBrowse(
             }
         }
         if (searching) {
+            // A local draft for the same reason as the television field: the collected query lags a keystroke behind.
+            var draft by remember { mutableStateOf(results.query) }
+            LaunchedEffect(results.query) {
+                if (results.query.isBlank() && draft.isNotBlank()) draft = ""
+            }
             OutlinedTextField(
-                value = results.query,
-                onValueChange = onSearch,
+                value = draft,
+                onValueChange = { value ->
+                    val next = value.take(160)
+                    draft = next
+                    onSearch(next)
+                },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = MochilSpace.s16),
                 singleLine = true,
                 placeholder = { Text(BROWSE_SEARCH_HINT) },

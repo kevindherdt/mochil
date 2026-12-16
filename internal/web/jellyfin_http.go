@@ -109,8 +109,6 @@ func (m *multiServer) jellyfin(w http.ResponseWriter, r *http.Request) {
 		identity, ok := m.authenticateAccount(credentials.Username, password)
 		if !ok {
 			m.jellyfinLogins.fail(remote)
-		} else {
-			m.jellyfinLogins.clear(remote)
 		}
 		if !ok || m.jellyfinDevices == nil {
 			http.Error(w, "Invalid username or password", http.StatusUnauthorized)
@@ -246,7 +244,7 @@ func (m *multiServer) jellyfinVideoStream(w http.ResponseWriter, r *http.Request
 	defer file.Close()
 	w.Header().Set("Content-Type", item.MediaType)
 	w.Header().Set("Accept-Ranges", "bytes")
-	http.ServeContent(w, r, path.Base(item.Path), item.Modified, file)
+	http.ServeContent(newStallGuard(w), r, path.Base(item.Path), item.Modified, file)
 }
 func (m *multiServer) jellyfinAudioStream(w http.ResponseWriter, r *http.Request) {
 	id := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/Audio/"), "/"), "/")[0]
@@ -263,7 +261,7 @@ func (m *multiServer) jellyfinAudioStream(w http.ResponseWriter, r *http.Request
 	defer file.Close()
 	w.Header().Set("Content-Type", item.MediaType)
 	w.Header().Set("Accept-Ranges", "bytes")
-	http.ServeContent(w, r, path.Base(item.Path), item.Modified, file)
+	http.ServeContent(newStallGuard(w), r, path.Base(item.Path), item.Modified, file)
 }
 func (m *multiServer) jellyfinProgress(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {

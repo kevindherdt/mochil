@@ -43,6 +43,9 @@ var publicationExtensions = map[string]bool{".epub": true, ".pdf": true, ".cbz":
 
 type Mover struct{ from, to string }
 
+// linkFile is os.Link in production; a test swaps it to simulate a filesystem without hard links.
+var linkFile = os.Link
+
 // New checks that both folders exist and do not contain one another.
 func New(from, to string) (*Mover, error) {
 	source, err := resolve(from)
@@ -87,18 +90,62 @@ func clean(root, relative string) (string, bool) {
 	return full, within(root, full)
 }
 
+// confined resolves relative below an already-resolved root and refuses any
+// existing path component that is a symbolic link. The final file may not
+// exist yet (a destination); its nearest existing ancestor must still resolve
+// inside root.
+func confined(root, relative string) (string, error) {
+	full, ok := clean(root, relative)
+	if !ok {
+		return "", errors.New("The path is not inside the library.")
+	}
+	rel, err := filepath.Rel(root, full)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", errors.New("The path is not inside the library.")
+	}
+	current := root
+	existing := root
+	for _, component := range strings.Split(rel, string(filepath.Separator)) {
+		if component == "" || component == "." {
+			continue
+		}
+		current = filepath.Join(current, component)
+		info, statErr := os.Lstat(current)
+		if errors.Is(statErr, os.ErrNotExist) {
+			break
+		}
+		if statErr != nil {
+			return "", errors.New("The path could not be checked.")
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return "", errors.New("The path goes through a symbolic link.")
+		}
+		existing = current
+	}
+	resolved, err := filepath.EvalSymlinks(existing)
+	if err != nil {
+		return "", errors.New("The path could not be resolved.")
+	}
+	if resolved != root && !within(root, resolved) {
+		return "", errors.New("The path is not inside the library.")
+	}
+	return full, nil
+}
+
 // Check reports, for every entry, whether it could be transferred right now. It changes nothing.
 func (m *Mover) Check(entries []Entry) []Problem {
 	targets := map[string]bool{}
 	out := make([]Problem, 0, len(entries))
 	for _, entry := range entries {
 		problem := Problem{Entry: entry}
-		source, okSource := clean(m.from, entry.Source)
-		target, okTarget := clean(m.to, entry.Target)
+		source, sourceErr := confined(m.from, entry.Source)
+		target, targetErr := confined(m.to, entry.Target)
 		key := strings.ToLower(filepath.ToSlash(entry.Target))
 		switch info, err := os.Lstat(source); {
-		case !okSource || !okTarget:
-			problem.Reason = "The path is not inside the library."
+		case sourceErr != nil:
+			problem.Reason = sourceErr.Error()
+		case targetErr != nil:
+			problem.Reason = targetErr.Error()
 		case err != nil || !info.Mode().IsRegular():
 			problem.Reason = "The book is no longer there."
 		case targets[key]:
@@ -133,7 +180,10 @@ func (m *Mover) Run(entries []Entry, move bool) ([]Item, error) {
 }
 
 func (m *Mover) one(entry Entry, move bool) ([]Item, error) {
-	source, _ := clean(m.from, entry.Source)
+	source, err := confined(m.from, entry.Source)
+	if err != nil {
+		return nil, err
+	}
 	files := []Item{{Source: entry.Source, Target: entry.Target}}
 	if alone(source) {
 		for _, name := range companions {
@@ -141,7 +191,11 @@ func (m *Mover) one(entry Entry, move bool) ([]Item, error) {
 				continue
 			}
 			sibling := Item{Source: filepath.ToSlash(filepath.Join(filepath.Dir(entry.Source), name)), Target: filepath.ToSlash(filepath.Join(filepath.Dir(entry.Target), name))}
-			if _, err := os.Lstat(filepath.Join(m.to, filepath.FromSlash(sibling.Target))); err == nil {
+			siblingTarget, siblingErr := confined(m.to, sibling.Target)
+			if siblingErr != nil {
+				return nil, siblingErr
+			}
+			if _, err := os.Lstat(siblingTarget); err == nil {
 				continue // never overwrite a neighbour's description
 			}
 			files = append(files, sibling)
@@ -149,9 +203,7 @@ func (m *Mover) one(entry Entry, move bool) ([]Item, error) {
 	}
 	var done []Item
 	for _, file := range files {
-		from, _ := clean(m.from, file.Source)
-		to, _ := clean(m.to, file.Target)
-		size, err := put(from, to, move)
+		size, err := m.put(m.from, m.to, file.Source, file.Target, move)
 		if err != nil {
 			return done, err
 		}
@@ -180,7 +232,15 @@ func alone(path string) bool {
 }
 
 // put places one file at its new path without overwriting anything.
-func put(from, to string, move bool) (int64, error) {
+func (m *Mover) put(fromRoot, toRoot, fromRelative, toRelative string, move bool) (int64, error) {
+	from, err := confined(fromRoot, fromRelative)
+	if err != nil {
+		return 0, err
+	}
+	to, err := confined(toRoot, toRelative)
+	if err != nil {
+		return 0, err
+	}
 	info, err := os.Lstat(from)
 	if err != nil || !info.Mode().IsRegular() {
 		return 0, errors.New("the file is not there")
@@ -188,9 +248,19 @@ func put(from, to string, move bool) (int64, error) {
 	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 		return 0, err
 	}
+	// Re-check after creating directories: a component swapped for a symlink in between must not let the
+	// link or copy land outside the destination root.
+	resolvedParent, err := filepath.EvalSymlinks(filepath.Dir(to))
+	if err != nil || (resolvedParent != toRoot && !within(toRoot, resolvedParent)) {
+		return 0, errors.New("The path is not inside the library.")
+	}
+	resolvedSource, err := filepath.EvalSymlinks(from)
+	if err != nil || resolvedSource != from {
+		return 0, errors.New("The path goes through a symbolic link.")
+	}
 	if move {
 		// A hard link fails if the target exists, so nothing can be overwritten, and on one disk it copies no data.
-		err := os.Link(from, to)
+		err := linkFile(from, to)
 		if err == nil {
 			// Flush the new directory entry before dropping the source. The link and the
 			// unlink live in different directories, so a crash between them can
@@ -320,13 +390,25 @@ func copyChecked(from, to string, info fs.FileInfo) error {
 	if fmt.Sprintf("%x", again.Sum(nil)) != fmt.Sprintf("%x", hash.Sum(nil)) {
 		return errors.New("the copy does not match the original")
 	}
-	if err := os.Link(name, to); err != nil {
+	if err := linkFile(name, to); err != nil {
 		if os.IsExist(err) {
 			return errors.New("a file with that name appeared in the other library")
 		}
-		return err
+		if !hardLinksUnavailable(err) {
+			return err
+		}
+		// This filesystem cannot link at all. The temporary is complete and verified beside the target, so
+		// publish it with a no-clobber rename rather than failing after copying the whole file.
+		if err := publishByRename(name, to); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+func hardLinksUnavailable(err error) bool {
+	return errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.EOPNOTSUPP) || errors.Is(err, syscall.ENOSYS) ||
+		errors.Is(err, syscall.EXDEV) || errors.Is(err, syscall.EMLINK)
 }
 
 // prune removes folders left empty by a move, never the library folder itself.
@@ -345,8 +427,16 @@ func (m *Mover) Undo(done []Item, move bool) error {
 	var failed []string
 	for i := len(done) - 1; i >= 0; i-- {
 		item := done[i]
-		from, _ := clean(m.to, item.Target)
-		back, _ := clean(m.from, item.Source)
+		from, err := confined(m.to, item.Target)
+		if err != nil {
+			failed = append(failed, item.Target)
+			continue
+		}
+		back, err := confined(m.from, item.Source)
+		if err != nil {
+			failed = append(failed, item.Target)
+			continue
+		}
 		info, err := os.Lstat(from)
 		if err != nil || !info.Mode().IsRegular() || info.Size() != item.Size {
 			failed = append(failed, item.Target)
@@ -357,7 +447,7 @@ func (m *Mover) Undo(done []Item, move bool) error {
 				failed = append(failed, item.Target)
 				continue
 			}
-			if _, err := put(from, back, true); err != nil {
+			if _, err := m.put(m.to, m.from, item.Target, item.Source, true); err != nil {
 				failed = append(failed, item.Target)
 				continue
 			}

@@ -368,7 +368,17 @@ function RowEditor({
           Will be saved as <code>{target || "— needs a title"}</code>
         </Text>
         <Inline gap={8}>
-          <Button variant="secondary" onClick={onReset}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              // The parent removes its edit entry, but this component keeps the same key, so its text fields have to
+              // be put back to the proposal too or they keep showing the discarded draft.
+              const reset = editFromRow(row);
+              setAuthorsText(reset.authors.join(", "));
+              setVolumeText(reset.seriesIndex === null ? "" : String(reset.seriesIndex));
+              onReset();
+            }}
+          >
             Undo my edits
           </Button>
           <Button onClick={onDone}>Done</Button>

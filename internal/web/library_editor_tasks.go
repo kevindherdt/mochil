@@ -35,12 +35,13 @@ var editorTaskTitles = map[string]string{
 // editorTask is one row of the Tasks panel: what the tool found for this library, how much of that was
 // discarded, whether it is running and when it last ended.
 type editorTask struct {
-	Tool      string     `json:"tool"`
-	Title     string     `json:"title"`
-	State     string     `json:"state"`
-	Found     int        `json:"found"`
-	Dismissed int        `json:"dismissed"`
-	RanAt     *time.Time `json:"ran_at,omitempty"`
+	Tool           string     `json:"tool"`
+	Title          string     `json:"title"`
+	State          string     `json:"state"`
+	Found          int        `json:"found"`
+	Dismissed      int        `json:"dismissed"`
+	DismissedBooks []string   `json:"dismissed_books"`
+	RanAt          *time.Time `json:"ran_at,omitempty"`
 }
 
 // editorTasks answers GET /api/metadata/editor/tasks?library= with one row per tool, always all of them.
@@ -67,11 +68,12 @@ func (m *multiServer) editorTasks(w http.ResponseWriter, r *http.Request) {
 // and a result that was discarded is still something the tool found.
 func (m *multiServer) editorTask(tool string, lib Library) editorTask {
 	task := editorTask{
-		Tool:      tool,
-		Title:     editorTaskTitles[tool],
-		State:     editorTaskIdle,
-		Found:     len(m.taskFoundBooks(tool, lib)),
-		Dismissed: m.taskDismissals.count(lib.ID, tool),
+		Tool:           tool,
+		Title:          editorTaskTitles[tool],
+		State:          editorTaskIdle,
+		Found:          len(m.taskFoundBooks(tool, lib)),
+		Dismissed:      m.taskDismissals.count(lib.ID, tool),
+		DismissedBooks: m.taskDismissals.ids(lib.ID, tool),
 	}
 	running, finished := m.editorTaskRun(tool, lib.ID)
 	switch {

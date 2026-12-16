@@ -11,8 +11,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { TaskList, type TaskRow } from "../../ui";
-import { TASK_JOBS, fetchEditorTasks, type EditorChanges } from "./api/editor";
-import { dismissBooks, isFullyDismissed, restoreDismissals, useTaskDismissals } from "./taskDismissals";
+import { TASK_JOBS, fetchEditorTasks, type EditorChanges, type EditorTask } from "./api/editor";
+import { dismissalGenerations, dismissedFor, dismissBooks, isFullyDismissed, reconcileDismissals, replaceDismissals, restoreDismissals, useTaskDismissals } from "./taskDismissals";
 
 export function TasksPanel({
   libraryId,
@@ -31,7 +31,15 @@ export function TasksPanel({
 }) {
   const query = useQuery({
     queryKey: ["editor", "tasks", libraryId],
-    queryFn: ({ signal }) => fetchEditorTasks(libraryId, signal),
+    queryFn: async ({ signal }) => {
+      const generations = dismissalGenerations(libraryId);
+      const tasks = await fetchEditorTasks(libraryId, signal);
+      // Every successful fetch is authoritative unless a local dismissal/restore happened after this request
+      // started: stale local/persisted ids must not shadow a server restore, but an older answer must not erase a
+      // newer local action either.
+      reconcileDismissals(libraryId, tasks, generations);
+      return tasks;
+    },
     staleTime: 10_000,
     // Only while something is actually running: the row's state word is the run's state, and three idle rows do not
     // need asking about every three seconds.
@@ -44,9 +52,9 @@ export function TasksPanel({
   const [problem, setProblem] = useState<string | undefined>(undefined);
 
   const rows: TaskRow[] = (query.data ?? []).map((task) => {
-    const ids = dismissals[task.tool] ?? [];
+    const ids = (dismissals[task.tool] ?? []).filter((id) => id !== "*");
     // The server's count is the truth; the local ids only fill the gap between pressing Discard and the refetch, and
-    // "everything" answers with the run's own size because a fully dismissed run has no ids worth listing.
+    // the transient "*" marker answers with the run's own size until the refetch brings the server's ids.
     const dismissed = isFullyDismissed(libraryId, task.tool) ? task.found : Math.max(task.dismissed, ids.length);
     return {
       tool: task.tool,
@@ -62,12 +70,13 @@ export function TasksPanel({
   });
 
   /** One request, then the counts again from the server: the local set is optimistic, the row is not. */
-  async function run(tool: string, action: () => Promise<void>): Promise<void> {
+  async function run(tool: string, action: () => Promise<void>, afterRefetch?: (tasks: EditorTask[]) => void): Promise<void> {
     setBusyTool(tool);
     setProblem(undefined);
     try {
       await action();
-      await query.refetch();
+      const refreshed = await query.refetch();
+      if (afterRefetch !== undefined && refreshed.data !== undefined) afterRefetch(refreshed.data);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "That could not be done.");
     } finally {
@@ -90,7 +99,15 @@ export function TasksPanel({
         setProblem(undefined);
         void (async () => {
           try {
-            const excluded = isFullyDismissed(libraryId, tool) ? [] : (dismissals[tool] ?? []);
+            // A whole-run marker is only an in-flight optimistic answer: wait for the refetch that turns it into the
+            // server's ids instead of reading it as "exclude nothing".
+            if (isFullyDismissed(libraryId, tool)) return;
+            const task = (query.data ?? []).find((row) => row.tool === tool);
+            const dismissedIds = dismissedFor(libraryId, tool);
+            const excluded = [...new Set([...(task?.dismissedBooks ?? []), ...dismissedIds])];
+            if (task !== undefined && TASK_JOBS[task.tool] !== undefined && task.found - Math.max(task.dismissed, dismissedIds.length) <= 0) {
+              return;
+            }
             onReview(tool, title, await buildChanges(tool, excluded));
           } catch (error) {
             setProblem(error instanceof Error ? error.message : `${title} could not be prepared.`);
@@ -102,9 +119,16 @@ export function TasksPanel({
       onDiscardRest={(tool) => {
         // No books: the server reads an empty list as "everything this run found", which is what "the rest" means and
         // keeps a 251-row title run from travelling to the server as 251 ids.
-        void run(tool, async () => {
-          await dismissBooks(libraryId, tool, []);
-        });
+        void run(
+          tool,
+          async () => {
+            await dismissBooks(libraryId, tool, []);
+          },
+          (tasks) => {
+            const task = tasks.find((row) => row.tool === tool);
+            if (task !== undefined) replaceDismissals(libraryId, tool, task.dismissedBooks);
+          },
+        );
       }}
       onRestore={(tool) => {
         void run(tool, async () => {

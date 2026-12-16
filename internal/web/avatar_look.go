@@ -1,7 +1,6 @@
 package web
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"os"
@@ -9,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"mochil/internal/statefile"
 )
 
 // How the avatar looks: the scene behind her, and for each model how big it sits in the frame and where. The scenes are
@@ -52,13 +53,10 @@ func (m *multiServer) avatarBackgroundVersion() int64 {
 var avatarChoiceLock sync.Mutex
 
 func (m *multiServer) saveAvatarChoice(w http.ResponseWriter, choice avatarChoice) bool {
-	data, _ := json.Marshal(choice)
-	if err := os.MkdirAll(filepath.Dir(m.cfg.AvatarState), 0o755); err != nil {
-		http.Error(w, "Could not save the avatar.", http.StatusInternalServerError)
-		return false
-	}
-	temporary := m.cfg.AvatarState + ".tmp"
-	if err := os.WriteFile(temporary, data, 0o644); err != nil || os.Rename(temporary, m.cfg.AvatarState) != nil {
+	if err := statefile.WriteJSON(m.cfg.AvatarState, choice, statefile.WriteOptions{
+		Prefix:   ".avatar-state-*",
+		FilePerm: 0o644,
+	}); err != nil {
 		http.Error(w, "Could not save the avatar.", http.StatusInternalServerError)
 		return false
 	}
@@ -149,16 +147,18 @@ func (m *multiServer) avatarBackground(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Use a JPEG, PNG or WebP picture.", http.StatusUnsupportedMediaType)
 			return
 		}
-		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		avatarChoiceLock.Lock()
+		err = statefile.WriteBytes(file, data, statefile.WriteOptions{
+			Prefix:   ".avatar-background-*",
+			FilePerm: 0o644,
+		})
+		version := m.avatarBackgroundVersion()
+		avatarChoiceLock.Unlock()
+		if err != nil {
 			http.Error(w, "Could not save the picture.", http.StatusInternalServerError)
 			return
 		}
-		temporary := file + ".tmp"
-		if err := os.WriteFile(temporary, data, 0o644); err != nil || os.Rename(temporary, file) != nil {
-			http.Error(w, "Could not save the picture.", http.StatusInternalServerError)
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"version": m.avatarBackgroundVersion()})
+		writeJSON(w, http.StatusOK, map[string]any{"version": version})
 	case http.MethodDelete:
 		avatarChoiceLock.Lock()
 		defer avatarChoiceLock.Unlock()

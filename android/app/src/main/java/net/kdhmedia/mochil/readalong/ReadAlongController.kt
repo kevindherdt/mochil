@@ -59,7 +59,8 @@ class ReadAlongController(
     private var released = false
     private val waiting = mutableListOf<(MediaController) -> Unit>()
     private var sleepChoice: NarrationSleep = NarrationSleep.Off
-    private var clip = -1
+    private val tracker = ReadAlongClipTracker(overlay, onClip) { rememberPlace(it) }
+    private val clip: Int get() = tracker.clip
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
@@ -124,15 +125,10 @@ class ReadAlongController(
     private fun follow() {
         val c = controller ?: return
         if (!belongsHere(c.currentMediaItem)) {
-            if (clip != -1) { clip = -1; onClip(null, 0.0) }
+            if (tracker.clip != -1) { tracker.reset(); onClip(null, 0.0) }
             return
         }
-        val found = overlay.clipAt(c.currentMediaItemIndex, c.currentPosition / 1000.0, clip.coerceAtLeast(0))
-        if (found == clip || found < 0) return
-        clip = found
-        val spoken = overlay.clips[found]
-        onClip(spoken.takeIf { it.end - it.begin <= ReadAlongOverlay.MAX_SENTENCE_SECONDS }, overlay.progressionOf(found))
-        rememberPlace(found)
+        tracker.update(c.currentMediaItemIndex, c.currentPosition / 1000.0)
     }
 
     /** Keeps the place on this device, so opening the book later resumes where the recording got to. */
@@ -198,7 +194,7 @@ class ReadAlongController(
 
     override fun stop() {
         controller?.run { if (belongsHere(currentMediaItem)) { stop(); clearMediaItems() } }
-        clip = -1
+        tracker.reset()
         onClip(null, 0.0)
         refresh()
     }
@@ -226,7 +222,7 @@ class ReadAlongController(
         }
     }
 
-    override fun currentPlace() { clip = -1; follow() }
+    override fun currentPlace() { tracker.reset(); follow() }
 
     override fun release() {
         released = true
@@ -239,4 +235,32 @@ class ReadAlongController(
     }
 
     private companion object { const val TICK_MS = 250L }
+}
+
+/** Follows the sentence whose clip is under the playback position, reporting changes to the reader. */
+internal class ReadAlongClipTracker(
+    private val overlay: ReadAlongOverlay,
+    private val onClip: (ReadAlongClip?, Double) -> Unit,
+    private val remember: (Int) -> Unit,
+) {
+    var clip = -1
+        private set
+
+    fun update(file: Int, seconds: Double) {
+        val found = overlay.clipAt(file, seconds, clip.coerceAtLeast(0))
+        if (found < 0) {
+            if (clip != -1) {
+                clip = -1
+                onClip(null, 0.0)
+            }
+            return
+        }
+        if (found == clip) return
+        clip = found
+        val spoken = overlay.clips[found]
+        onClip(spoken.takeIf { it.end - it.begin <= ReadAlongOverlay.MAX_SENTENCE_SECONDS }, overlay.progressionOf(found))
+        remember(found)
+    }
+
+    fun reset() { clip = -1 }
 }

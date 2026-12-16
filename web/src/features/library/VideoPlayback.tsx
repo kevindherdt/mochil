@@ -34,7 +34,8 @@ import {
   saveSubtitlePreferences,
   type SubtitlePreferences,
 } from "../../lib/subtitlePreferences";
-import { saveVideoProgress, saveVideoSeek } from "./api/videoProgress";
+import { fetchVideoProgress, saveVideoProgress, saveVideoSeek } from "./api/videoProgress";
+import { HttpError } from "../../lib/http";
 import type { MediaTrack } from "./api/mediaDetail";
 import { ImageCaptions } from "./ImageCaptions";
 
@@ -62,6 +63,8 @@ export interface VideoPlaybackProps {
   streamUrl: string | undefined;
   hlsUrl: string | undefined;
   positionSeconds: number;
+  /** The raw saved position on the server, when `positionSeconds` is a deliberate restart at 0. */
+  serverPositionSeconds?: number | undefined;
   durationSeconds: number;
   audioTracks: MediaTrack[];
   subtitleTracks: MediaTrack[];
@@ -77,6 +80,7 @@ export function VideoPlayback({
   streamUrl,
   hlsUrl,
   positionSeconds,
+  serverPositionSeconds,
   durationSeconds,
   audioTracks,
   subtitleTracks,
@@ -111,7 +115,6 @@ export function VideoPlayback({
   // dependency change, so clearing it there wiped the position before the new stream could read it and every track
   // switch restarted the film from the beginning, which is exactly what Kevin reported.
   const switchAt = useRef<{ at: number; playing: boolean } | undefined>(undefined);
-  const reported = useRef(positionSeconds);
 
   const openAt =
     positionSeconds > RESUME_THRESHOLD_S && (durationSeconds === 0 || positionSeconds < durationSeconds - RESUME_END_GUARD_S)
@@ -123,6 +126,17 @@ export function VideoPlayback({
   // and re-attached at the saved position — mid-film, without resuming. The screen does not mount this
   // component until the detail has loaded, so the first value is the real one.
   const openAtRef = useRef(openAt);
+  // `reported` is where playback actually starts (openAt, not the raw saved position — a film near its end or
+  // under the resume threshold starts at 0), so an early forward checkpoint is never mistaken for a rewind.
+  const reported = useRef(openAt);
+  // A session that starts at 0 (explicit "From the start", finished/near-end reopen, or under the resume threshold)
+  // writes its first checkpoints behind the stored server position; those are deliberate restarts, not stale devices.
+  const startedFromZero = useRef(openAt === 0);
+  // The server position this tab last knew (the raw loaded progress, then each confirmed checkpoint/seek). A 409 is
+  // only ours to retry as an explicit seek when the server still holds that position.
+  const lastServerPosition = useRef(serverPositionSeconds ?? positionSeconds);
+  const writeSequence = useRef(0);
+  const confirmedSequence = useRef(0);
 
   const playlist = useMemo(() => {
     if (streamUrl !== undefined) return undefined;
@@ -133,11 +147,28 @@ export function VideoPlayback({
   // ---- source -------------------------------------------------------------------------------------------------
   useEffect(() => {
     const video = videoRef.current;
-    if (video === null || playlist === undefined) return;
+    if (video === null) return;
     if (streamUrl !== undefined) {
+      // DirectPlay has no playlist to parse, so the resume/switch position has to be applied when the element
+      // reports its metadata. Without this the film started at 0 while the detail button said "Resume from…".
+      const carry = switchAt.current;
+      switchAt.current = undefined;
+      const startAt = carry?.at ?? openAtRef.current;
+      let cancelled = false;
+      const applyStart = () => {
+        if (cancelled) return;
+        video.currentTime = startAt;
+        if (carry?.playing === true) void video.play().catch(() => undefined);
+      };
       video.src = streamUrl;
-      return;
+      if (video.readyState >= 1) applyStart();
+      else video.addEventListener("loadedmetadata", applyStart, { once: true });
+      return () => {
+        cancelled = true;
+        video.removeEventListener("loadedmetadata", applyStart);
+      };
     }
+    if (playlist === undefined) return;
 
     // Consumed once, here: a re-run for any other reason (a progress prop, a remount) must fall back to openAt
     // rather than seek back to a stale switch position.
@@ -255,23 +286,48 @@ export function VideoPlayback({
       const element = video;
       if (element === null || element.currentTime === 0 || !Number.isFinite(element.duration)) return;
       if (!force && Math.abs(element.currentTime - reported.current) < 1) return;
-      reported.current = element.currentTime;
+      const position = element.currentTime;
+      // A checkpoint is a deliberate rewind when this player itself moved backwards since its last confirmed
+      // position, or when playback began at 0 (restart/finished replay) and is still behind the stored server
+      // position. A 409 caused by another device advancing the same film is not a local seek, and retrying it as an
+      // explicit seek would overwrite that newer position.
+      const movedBackwards =
+        position + 0.25 < reported.current ||
+        (startedFromZero.current && position + 0.25 < lastServerPosition.current);
       const payload = {
         libraryId,
         itemId,
-        positionSeconds: element.currentTime,
+        positionSeconds: position,
         durationSeconds: element.duration,
         mediaRevision,
       };
-      void saveVideoProgress(payload).catch(async () => {
-        // A checkpoint that moves backwards is a deliberate seek, which the server refuses by design; retrying as an
-        // explicit seek is what makes rewinding stick.
+      const sequence = writeSequence.current + 1;
+      writeSequence.current = sequence;
+      const confirm = () => {
+        if (sequence <= confirmedSequence.current) return;
+        confirmedSequence.current = sequence;
+        reported.current = position;
+        lastServerPosition.current = position;
+      };
+      void (async () => {
         try {
-          await saveVideoSeek(payload);
-        } catch {
-          // Progress is a convenience; a failed save must not interrupt the film.
+          await saveVideoProgress(payload);
+          confirm();
+          return;
+        } catch (error) {
+          if (!(error instanceof HttpError) || error.status !== 409 || !movedBackwards) return;
+          try {
+            // The checkpoint was refused. Only a rewind against the same server state this tab last confirmed may
+            // become an explicit seek; if another device moved the server record, keep that newer position.
+            const current = await fetchVideoProgress(libraryId, itemId);
+            if (Math.abs(current.position_seconds - lastServerPosition.current) > 0.25) return;
+            await saveVideoSeek(payload, current.revision ?? 0);
+            confirm();
+          } catch {
+            // Progress is a convenience; a failed save must not interrupt the film.
+          }
         }
-      });
+      })();
     }
 
     const onPause = () => write(true);
@@ -446,7 +502,7 @@ export function VideoPlayback({
   });
 
   function switchAudio(index: number) {
-    if (index === audioIndex) return;
+    if (index === audioIndex || streamUrl !== undefined) return;
     const video = videoRef.current;
     const at = video !== null && video.currentTime > 0 ? video.currentTime : openAt;
     switchAt.current = { at, playing: video !== null && !video.paused };
@@ -535,7 +591,7 @@ export function VideoPlayback({
       }
       menus={
         <>
-          {audioTracks.length > 1 && (
+          {streamUrl === undefined && audioTracks.length > 1 && (
             <Menu
               label="Audio track"
               icon={AudioLines}

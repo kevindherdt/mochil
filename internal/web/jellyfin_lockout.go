@@ -58,9 +58,3 @@ func (l *jellyfinLimiter) fail(address string) {
 	attempt.count++
 	l.failures[address] = attempt
 }
-
-func (l *jellyfinLimiter) clear(address string) {
-	l.mu.Lock()
-	delete(l.failures, address)
-	l.mu.Unlock()
-}

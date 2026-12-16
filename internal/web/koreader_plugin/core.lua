@@ -20,7 +20,7 @@ local loader = ... or {}
 local Mochil = WidgetContainer:extend{name = "mochil", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-Mochil.release = "1.28.2"
+Mochil.release = "1.28.3"
 
 -- A paired plugin carries the address it was built with, and that address stops being the right one the moment the
 -- server moves to a domain, a new port or a new IP. Re-downloading and reinstalling the plugin on every device
@@ -251,6 +251,25 @@ function Mochil:currentFragment()
     if not self.ui or not self.ui.document or self.ui.document.info.has_pages or not self.ui.document.getXPointer then return nil end
     local ok, xpointer = pcall(self.ui.document.getXPointer, self.ui.document)
     return ok and xpointer and xpointer:match("^/body/DocFragment%[(%d+)%]") or nil
+end
+
+local function positionDocumentKey(self)
+    local file = self.ui and self.ui.document and self.ui.document.file
+    return tostring(file or "")
+end
+
+local function resetPositionDedup(self)
+    self.last_sent_position = nil
+    self.declined_position = nil
+    self.dedup_document = positionDocumentKey(self)
+    self.dedup_settings = self.ui and self.ui.doc_settings
+end
+
+local function syncPositionDocument(self)
+    local settings = self.ui and self.ui.doc_settings
+    if self.dedup_document ~= positionDocumentKey(self) or self.dedup_settings ~= settings then
+        resetPositionDedup(self)
+    end
 end
 
 function Mochil:scheduleAutoPush()
@@ -792,6 +811,25 @@ function Mochil:currentPosition()
     return progress, percentage
 end
 
+-- Stages a file as path.part and publishes it only after both write and close succeed, so a failed flush never
+-- leaves a truncated file under the real name.
+local function writeFileAtomic(path, raw)
+    local staged = path .. ".part"
+    local file = io.open(staged, "wb")
+    if not file then return false end
+    local wrote = file:write(raw)
+    local closed = file:close()
+    if not wrote or not closed then
+        os.remove(staged)
+        return false
+    end
+    if not os.rename(staged, path) then
+        os.remove(staged)
+        return false
+    end
+    return true
+end
+
 -- Saves a full backup of every highlight/note this account has, as the server's own JSON export, to the download
 -- folder. Book-independent: unlike syncing, no document needs to be open.
 function Mochil:backupHighlights()
@@ -803,13 +841,10 @@ function Mochil:backupHighlights()
     local root = Mochil.downloadRoot()
     if not util.pathExists(root) then util.makePath(root) end
     local path = root .. "/mochil-annotations-" .. os.date("%Y%m%d-%H%M%S") .. ".json"
-    local file = io.open(path, "wb")
-    if not file then
+    if not writeFileAtomic(path, raw) then
         UIManager:show(InfoMessage:new{text=_("Could not write the backup file."), timeout=5})
         return
     end
-    file:write(raw)
-    file:close()
     UIManager:show(InfoMessage:new{text=_("Highlights backed up to ") .. path, timeout=5})
 end
 
@@ -860,16 +895,7 @@ function Mochil:readWikiOnDevice()
     local root = Mochil.downloadRoot()
     if not util.pathExists(root) then util.makePath(root) end
     local path = root .. "/mochil-notes.html"
-    local staged = path .. ".part"
-    local file = io.open(staged, "wb")
-    if not file then
-        UIManager:show(InfoMessage:new{text=_("Could not write the notes file."), timeout=5})
-        return
-    end
-    local wrote = file:write(raw)
-    file:close()
-    if not wrote or not os.rename(staged, path) then
-        os.remove(staged)
+    if not writeFileAtomic(path, raw) then
         UIManager:show(InfoMessage:new{text=_("Could not write the notes file."), timeout=5})
         return
     end
@@ -887,9 +913,13 @@ function Mochil:push(interactive)
     if not self.ui or not self.ui.document then return end
 	local progress, percentage = self:currentPosition()
 	if not progress then return end
+    syncPositionDocument(self)
     local finished = self:markedFinished()
     local signature = tostring(progress) .. ":" .. string.format("%.6f", percentage or 0) .. (finished and ":finished" or "")
     local base = tostring(progress) .. ":" .. string.format("%.6f", percentage or 0)
+    -- Opening a book and closing it before the open-time pull has not read anything: pushing page one
+    -- here would rewind a book that is part-way through on another device. A real page turn lifts this.
+    if not interactive and self.open_pull_pending and not self.reader_moved then return end
     if not interactive and signature == self.last_sent_position then return end
     -- The reader looked at a newer position and chose to stay where they were. Until they turn a page, a passive
     -- push would only overwrite the newer position with the stale one they just declined.
@@ -906,7 +936,14 @@ function Mochil:push(interactive)
         -- again: going back to it and closing the book must save, not be swallowed by the old guard.
         self.declined_position = nil
 		self.ui.doc_settings:saveSetting("mochil_pushed_at", timestamp * 1000)
-		self.ui.doc_settings:saveSetting("mochil_seen_at", timestamp * 1000)
+        -- The pull compares updated_at to this watermark, and updated_at is stamped by the server. Never store the
+        -- device clock here: a fast device clock would then silently hide every later position from other devices.
+        if type(result.updated_at) == "number" then
+            self.ui.doc_settings:saveSetting("mochil_seen_at", result.updated_at)
+        else
+            -- Without a server timestamp the next pull's same-position branch records it without moving the reader.
+            self.ui.doc_settings:saveSetting("mochil_seen_at", 0)
+        end
 	end
     if interactive then UIManager:show(InfoMessage:new{text=result and _("Progress sent to Mochil.") or (unmatched and _("This file could not be matched to the Mochil catalogue.") or (err == "expired" and _("Pairing expired. Install a newly downloaded Mochil plugin.") or _("Mochil sync failed."))), timeout=4}) end
 end
@@ -969,6 +1006,7 @@ end
 function Mochil:pull(interactive, linked_retry)
     -- Opening a book must never wait on a slow network: only a button the reader pressed may wait longer.
     local body, err = self:request("GET", nil, false, nil, not interactive)
+    syncPositionDocument(self)
     self.reachable = err ~= "network" and not (err or ""):find("^http_network")
     if self.reachable == false and not interactive then Mochil.unreachable_until = os.time() + 300 end
     if self.reachable then Mochil.unreachable_until = nil end
@@ -995,6 +1033,9 @@ end
 
 function Mochil:onReaderReady()
     self.last_fragment = self:currentFragment()
+    resetPositionDedup(self)
+    self.reader_moved = false
+    self.open_pull_pending = true
     self.reachable = nil
     if os.time() < (Mochil.unreachable_until or 0) then self.reachable = false end
     -- A quick way to push a highlight's own change right after making it, without waiting for the usual
@@ -1006,16 +1047,23 @@ function Mochil:onReaderReady()
     end
     -- Let the book finish drawing first, never pop a Wi-Fi prompt on open, and do the network work one short
     -- step at a time: each step has its own few seconds, and an unreachable server ends the chain after the first.
-    local function step(delay, work)
+    local function step(delay, work, skipped)
         UIManager:scheduleIn(delay, function()
-            if self.reachable == false or not self:isOnline() then return end
+            if self.reachable == false or not self:isOnline() then
+                if skipped then skipped() end
+                return
+            end
             self.deadline = os.time() + 6
             local ok, err = pcall(work)
             self.deadline = nil
             if not ok then logger.err("Mochil: sync step failed: " .. tostring(err)) end
         end)
     end
-    step(1, function() if self:syncPolicy() ~= "manual" then self:pull(false) end end)
+    local function openPullDone() self.open_pull_pending = false end
+    step(1, function()
+        openPullDone()
+        if self:syncPolicy() ~= "manual" then self:pull(false) end
+    end, openPullDone)
     step(8, function() if self:syncPolicy() ~= "manual" then self:syncAnnotations(false) end end)
     step(20, function() self:maybeCheckForUpdate() end)
 end
@@ -1031,8 +1079,8 @@ function Mochil:backgroundSync(with_highlights)
     self.deadline = nil
     if not ok then logger.err("Mochil: background sync failed: " .. tostring(err)) end
 end
-function Mochil:onPageUpdate() self:scheduleAutoPush() end
-function Mochil:onPosUpdate() self:scheduleAutoPush() end
+function Mochil:onPageUpdate() self.reader_moved = true; self:scheduleAutoPush() end
+function Mochil:onPosUpdate() self.reader_moved = true; self:scheduleAutoPush() end
 function Mochil:onCloseDocument()
     UIManager:unschedule(self.auto_push_callback); UIManager:unschedule(self.annotation_sync_callback)
     self:backgroundSync(true)
@@ -1110,9 +1158,10 @@ function Mochil:installUpdate(manifest)
     if not ran or type(candidate) ~= "table" or type(candidate.init) ~= "function" then return false, "invalid" end
     local target, backup, staged = dir .. name, dir .. (loader.backup_file or (name .. ".bak")), dir .. name .. ".new"
     local file = io.open(staged, "wb"); if not file then return false, "write" end
-    local wrote = file:write(raw); file:close()
+    local wrote = file:write(raw)
+    local closed = file:close()
     local check = io.open(staged, "rb"); local back = check and check:read("*a"); if check then check:close() end
-    if not wrote or back ~= raw then os.remove(staged); return false, "write" end
+    if not wrote or not closed or back ~= raw then os.remove(staged); return false, "write" end
     os.remove(backup)
     local kept = os.rename(target, backup)
     if not os.rename(staged, target) then
@@ -1226,7 +1275,9 @@ function Mochil.prepareIcon()
         if text ~= ICON_SVG then
             local file = io.open(path, "wb")
             if not file then return FALLBACK_ICON end
-            file:write(ICON_SVG); file:close()
+            local wrote = file:write(ICON_SVG)
+            local closed = file:close()
+            if not wrote or not closed then pcall(os.remove, path); return FALLBACK_ICON end
         end
         return existed and ICON_NAME or FALLBACK_ICON
     end)
@@ -1905,40 +1956,49 @@ function Mochil:downloadBook(book, done, onProgress, onFailure)
             socketutil:set_timeout(socketutil.FILE_BLOCK_TIMEOUT or 15, socketutil.FILE_TOTAL_TIMEOUT or 300)
             local written = 0
             local total = tonumber(book.size) or 0
+            local sink_error
             -- Counting sink: the catalogue already knows the size, so the queue can show real progress
             -- without a HEAD request. Reports are throttled to a readable rate rather than per chunk.
-            local sink = ltn12.sink.file(file)
-            if onProgress then
-                local last_report = 0
-                sink = function(chunk)
-                    if chunk then
-                        written = written + #chunk
+            -- It also propagates write and close failures, so a failed final flush cannot rename a truncated book.
+            local last_report = 0
+            local sink = function(chunk)
+                if chunk then
+                    written = written + #chunk
+                    if onProgress then
                         local now = os.time()
                         if now ~= last_report then
                             last_report = now
                             pcall(onProgress, written, total)
                         end
-                        return file:write(chunk) and 1 or nil
                     end
-                    file:close()
+                    local ok, write_err = file:write(chunk)
+                    if not ok then sink_error = write_err or "write"; return nil, write_err end
                     return 1
                 end
+                local closed, close_err = file:close()
+                if not closed then sink_error = close_err or "close"; return nil, close_err end
+                return 1
             end
-            local called, reply, answer = pcall(http.request, {
+            local called, reply, answer, headers = pcall(http.request, {
                 url = Mochil.serverURL() .. "/api/koreader/v1/download/" .. url_encode(book.library) .. "/" .. url_encode(book.id),
                 method = "GET", sink = sink, headers = {Authorization = "Bearer " .. config.token},
             })
             socketutil:reset_timeout()
             -- LuaSocket answers nil plus the reason when it cannot connect, or a result plus the HTTP status.
             local code = tonumber(answer)
+            local expected_length = type(headers) == "table" and tonumber(headers["content-length"]) or nil
             if not called then
                 failure = Mochil.describeFailure(reply)
+            elseif sink_error then
+                failure = _("Could not save the book.")
             elseif code ~= 200 then
                 if code == 401 then failure = _("This pairing has expired. Download and install a new plugin from Mochil Settings.")
                 elseif code == 404 then failure = _("The server no longer has this book.")
                 else failure = Mochil.describeFailure(code and ("http " .. code) or answer) end
             elseif (lfs.attributes(part, "size") or 0) == 0 then
                 failure = _("The server sent an empty file; the book was not saved.")
+            elseif expected_length and written ~= expected_length then
+                failure = _("The download was incomplete; the book was not saved.")
             elseif util.pathExists(path) then
                 failure = _("Could not save the book because the destination already exists.")
             elseif not os.rename(part, path) then
@@ -2167,10 +2227,12 @@ function Mochil:coverMissed(path)
 end
 
 function Mochil:rememberCoverMiss(path)
-    local file = io.open(path .. ".none", "w")
+    local marker = path .. ".none"
+    local file = io.open(marker, "w")
     if not file then return end
-    file:write(tostring(os.time()))
-    file:close()
+    local wrote = file:write(tostring(os.time()))
+    local closed = file:close()
+    if not wrote or not closed then pcall(os.remove, marker) end
 end
 
 function Mochil:coverFile(book, fetch)
@@ -2341,17 +2403,9 @@ function Mochil:downloadAndOpenVault(vault)
     end
     local root = Mochil.downloadRoot()
     if not util.pathExists(root) then util.makePath(root) end
-    local path = root .. "/" .. vault.id .. ".html"
-    local staged = path .. ".part"
-    local file = io.open(staged, "wb")
-    if not file then
-        UIManager:show(InfoMessage:new{text=_("Could not write the vault file."), timeout=5})
-        return
-    end
-    local wrote = file:write(raw)
-    file:close()
-    if not wrote or not os.rename(staged, path) then
-        os.remove(staged)
+    local safe = url_encode(tostring(vault.id or "")):gsub("%.", "%%2E")
+    local path = root .. "/vault-" .. safe .. ".html"
+    if not writeFileAtomic(path, raw) then
         UIManager:show(InfoMessage:new{text=_("Could not write the vault file."), timeout=5})
         return
     end

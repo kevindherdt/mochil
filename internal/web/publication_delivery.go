@@ -32,7 +32,7 @@ func (m *multiServer) readBook(w http.ResponseWriter, r *http.Request) {
 			// (PublicationCache.Path), and Open touches the file's mtime on every hit as its expiry clock, so
 			// serving the file's mtime made the validator change at the cache transition and then advance on
 			// every read: If-Range never matched a resumed download and If-Modified-Since never produced a 304.
-			http.ServeContent(w, r, path.Base(book.Path), book.Modified, cached)
+			http.ServeContent(newStallGuard(w), r, path.Base(book.Path), book.Modified, cached)
 			return
 		}
 	}
@@ -43,7 +43,7 @@ func (m *multiServer) readBook(w http.ResponseWriter, r *http.Request) {
 	}
 	defer opened.Close()
 	if opened.Reader != nil {
-		http.ServeContent(w, r, path.Base(book.Path), book.Modified, opened.Reader)
+		http.ServeContent(newStallGuard(w), r, path.Base(book.Path), book.Modified, opened.Reader)
 		return
 	}
 	response := opened.Response
@@ -52,7 +52,8 @@ func (m *multiServer) readBook(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set(header, value)
 		}
 	}
-	w.WriteHeader(response.StatusCode)
+	guarded := newStallGuard(w)
+	guarded.WriteHeader(response.StatusCode)
 	if response.StatusCode == http.StatusOK && r.Header.Get("Range") == "" && m.publications != nil {
 		if temporary, target, cacheable := m.publications.Begin(lib.ID, book); cacheable {
 			// The cache file is an optimisation; the download is the point. MultiWriter stops at the first
@@ -60,7 +61,7 @@ func (m *multiServer) readBook(w http.ResponseWriter, r *http.Request) {
 			// failure (full disk, permissions) used to truncate the reader's book mid-stream while the
 			// upstream copy was fine.
 			sink := &cacheSink{writer: temporary}
-			_, copyErr := io.Copy(io.MultiWriter(w, sink), response.Body)
+			_, copyErr := io.Copy(io.MultiWriter(guarded, sink), response.Body)
 			if copyErr == nil && !sink.failed {
 				if m.publications.Commit(temporary, target) {
 					m.schedulePublicationMaintenance()
@@ -71,7 +72,7 @@ func (m *multiServer) readBook(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	_, _ = io.Copy(w, response.Body)
+	_, _ = io.Copy(guarded, response.Body)
 }
 
 // cacheSink writes to the publication cache while a download is in flight and remembers whether that copy
@@ -135,22 +136,23 @@ func (m *multiServer) cover(w http.ResponseWriter, r *http.Request) {
 	// Grids ask for a width that fits the card; "full" is the stored cover.
 	variantWidth := coverVariantWidth(r.URL.Query().Get("w"))
 	variantID := cacheID + "-w" + strconv.Itoa(variantWidth)
+	guarded := newStallGuard(w)
 	sendCover := func(full []byte) {
 		if variantWidth > 0 && m.covers != nil {
 			if small, ok := m.covers.thumbnail(lib.ID, variantID, full, variantWidth); ok {
 				full = small
 			}
 		}
-		w.Header().Set("Content-Type", "image/jpeg")
-		w.Header().Set("Cache-Control", "private, max-age=604800, immutable")
-		_, _ = w.Write(full)
+		guarded.Header().Set("Content-Type", "image/jpeg")
+		guarded.Header().Set("Cache-Control", "private, max-age=604800, immutable")
+		_, _ = writeAllChunked(guarded, full)
 	}
 	if m.covers != nil {
 		if variantWidth > 0 {
 			if cached, ok := m.covers.read(lib.ID, variantID); ok {
-				w.Header().Set("Content-Type", "image/jpeg")
-				w.Header().Set("Cache-Control", "private, max-age=604800, immutable")
-				_, _ = w.Write(cached)
+				guarded.Header().Set("Content-Type", "image/jpeg")
+				guarded.Header().Set("Cache-Control", "private, max-age=604800, immutable")
+				_, _ = writeAllChunked(guarded, cached)
 				return
 			}
 		}
@@ -223,9 +225,9 @@ func (m *multiServer) cover(w http.ResponseWriter, r *http.Request) {
 	} else {
 		media = http.DetectContentType(cover)
 	}
-	w.Header().Set("Content-Type", media)
-	w.Header().Set("Cache-Control", "private, max-age=604800, immutable")
-	_, _ = w.Write(cover)
+	guarded.Header().Set("Content-Type", media)
+	guarded.Header().Set("Cache-Control", "private, max-age=604800, immutable")
+	_, _ = writeAllChunked(guarded, cover)
 }
 
 // archiveCover extracts the cover from a publication archive. Seekable local

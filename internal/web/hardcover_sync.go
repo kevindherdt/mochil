@@ -25,43 +25,101 @@ type hardcoverJob struct {
 	stars    float64
 }
 
-// startHardcoverSync sends "started" and "finished" to the Hardcover shelf, one at a time in the background.
-// It only runs when the module is on and a token is set, and never delays saving a reading position: the
-// store's callback just queues the event, and the worker looks the book up.
-func (m *multiServer) startHardcoverSync(linksPath string) error {
+// hardcoverStores is the process-wide Hardcover state shared by handler generations across live reloads.
+type hardcoverStores struct {
+	links   *hardcoverLinkStore
+	skipped *hardcoverSkipped
+	matches *hardcoverMatches
+	ignored *hardcoverIgnored
+}
+
+func newHardcoverStores() *hardcoverStores {
+	return &hardcoverStores{
+		links:   &hardcoverLinkStore{ids: map[string]string{}},
+		skipped: &hardcoverSkipped{},
+		matches: &hardcoverMatches{},
+		ignored: &hardcoverIgnored{},
+	}
+}
+
+func openHardcoverStores(linksPath string) (*hardcoverStores, error) {
+	stores := newHardcoverStores()
 	links, err := openHardcoverLinks(linksPath)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	m.hardcoverLinks = links
+	stores.links = links
 	skippedPath, matchesPath, ignoredPath := "", "", ""
 	if linksPath != "" {
 		skippedPath = filepath.Join(filepath.Dir(linksPath), "hardcover-skipped.json")
 		matchesPath = filepath.Join(filepath.Dir(linksPath), "hardcover-matches.json")
 		ignoredPath = filepath.Join(filepath.Dir(linksPath), "hardcover-ignored.json")
 	}
-	if err := m.hardcoverIgnored.open(ignoredPath); err != nil {
-		return err
+	if err := stores.ignored.open(ignoredPath); err != nil {
+		return nil, err
 	}
-	if err := m.hardcoverSkipped.open(skippedPath); err != nil {
-		return err
+	if err := stores.skipped.open(skippedPath); err != nil {
+		return nil, err
 	}
-	if err := m.hardcoverMatches.open(matchesPath); err != nil {
-		return err
+	if err := stores.matches.open(matchesPath); err != nil {
+		return nil, err
+	}
+	return stores, nil
+}
+
+func (m *multiServer) useHardcoverStores(stores *hardcoverStores) {
+	m.hardcoverLinks = stores.links
+	m.hardcoverSkipped = stores.skipped
+	m.hardcoverMatches = stores.matches
+	m.hardcoverIgnored = stores.ignored
+}
+
+// startHardcoverSync sends "started" and "finished" to the Hardcover shelf, one at a time in the background.
+// It only runs when the module is on and a token is set, and never delays saving a reading position: the
+// store's callback just queues the event, and the worker looks the book up.
+func (m *multiServer) startHardcoverSync(linksPath string) error {
+	stores := m.stores.existingHardcoverStores()
+	if stores == nil {
+		opened, err := m.stores.hardcoverState(func() (*hardcoverStores, error) {
+			return openHardcoverStores(linksPath)
+		})
+		if err != nil {
+			return err
+		}
+		stores = opened
+	}
+	m.useHardcoverStores(stores)
+	ref := &hardcoverWorkerRef{stop: m.stopHardcoverSync}
+	m.hardcoverRef = ref
+	if previous := m.stores.swapHardcoverWorker(ref); previous != nil && previous.stop != nil {
+		// Retire the old generation before this one starts using the same stores,
+		// so two workers cannot send the same queued or retried job or race writes.
+		previous.stop()
 	}
 	jobs := make(chan hardcoverJob, 64)
-	m.hardcoverStop = make(chan struct{})
+	stop := make(chan struct{})
+	m.hardcoverMu.Lock()
+	m.hardcoverStop = stop
+	enqueue := func(job hardcoverJob) bool {
+		select {
+		case <-stop:
+			return false
+		default:
+		}
+		select {
+		case jobs <- job:
+			return true
+		default:
+			return false
+		}
+	}
+	m.hardcoverEnqueue = enqueue
+	m.hardcoverMu.Unlock()
 	slog.Info("Hardcover shelf sync is on")
 	// "Reading" repeats with every page turn, so each book is announced once per run (and again after a failure).
 	var mu sync.Mutex
 	announced := map[string]bool{}
 	key := func(job hardcoverJob) string { return job.account + "\x00" + job.library + "\x00" + job.book }
-	m.hardcoverEnqueue = func(job hardcoverJob) {
-		select {
-		case jobs <- job:
-		default:
-		}
-	}
 	progressOn := m.moduleOn("hardcover_progress")
 	sent := map[string]progressSent{}
 	// Where the reader got to since the last progress that was sent, so the final pages of a session are not lost
@@ -75,44 +133,52 @@ func (m *multiServer) startHardcoverSync(linksPath string) error {
 			delete(latest, key(job)) // the status job says it all
 			mu.Unlock()
 		}
+		var dueProgress *hardcoverJob
+		var progressNow time.Time
 		if progressOn && event == reading.Reading {
-			now := time.Now()
+			progressNow = time.Now()
 			mu.Lock()
 			previous, seen := sent[key(job)]
-			due := progressDue(previous, seen, position.Fraction, now)
+			due := progressDue(previous, seen, position.Fraction, progressNow)
 			progress := hardcoverJob{account: account, event: event, library: job.library, book: job.book, progress: position.Fraction, isProgress: true}
 			if due {
-				sent[key(job)] = progressSent{at: now, fraction: position.Fraction}
-				delete(latest, key(job))
+				dueProgress = &progress
 			} else {
 				latest[key(job)] = progress
 			}
 			mu.Unlock()
 			if due {
 				retries.settled(progress) // a newer position replaces one still waiting for a retry
-				// After the status job below, so a book is on the shelf before its page count is sent.
-				defer func() {
-					select {
-					case jobs <- progress:
-					default:
-					}
-				}()
 			}
 		}
+		sendStatus := true
 		if event == reading.Reading {
 			mu.Lock()
 			seen := announced[key(job)]
 			announced[key(job)] = true
 			mu.Unlock()
-			if seen {
-				return
+			sendStatus = !seen
+		}
+		if sendStatus {
+			if !enqueue(job) { // a long backlog means Hardcover is down; dropping beats growing without bound
+				mu.Lock()
+				delete(announced, key(job))
+				mu.Unlock()
 			}
 		}
-		select {
-		case jobs <- job:
-		default: // a long backlog means Hardcover is down; dropping beats growing without bound
+		if dueProgress != nil {
+			progress := *dueProgress
+			// Only mark it sent and forget the held position once the queue actually accepted it. Holding the lock
+			// across the nonblocking send keeps the maintenance tick from seeing a half-updated state.
 			mu.Lock()
-			delete(announced, key(job))
+			if enqueue(progress) {
+				sent[key(progress)] = progressSent{at: progressNow, fraction: progress.progress}
+				delete(latest, key(progress))
+			} else {
+				// The queue is full: keep it as the newest unsent position with the throttle unchanged, so the
+				// maintenance tick sends it once there is room instead of losing the end of a reading session.
+				latest[key(progress)] = progress
+			}
 			mu.Unlock()
 		}
 	})
@@ -122,14 +188,14 @@ func (m *multiServer) startHardcoverSync(linksPath string) error {
 		for {
 			var job hardcoverJob
 			select {
-			case <-m.hardcoverStop:
+			case <-stop:
 				return
 			case job = <-jobs:
 			}
 			// A job can become readable at the same moment stop is signalled, and select picks randomly among
 			// ready cases. Retiring is supposed to drop new work rather than perform it, so check before doing it.
 			select {
-			case <-m.hardcoverStop:
+			case <-stop:
 				return
 			default:
 			}
@@ -162,27 +228,25 @@ func (m *multiServer) startHardcoverSync(linksPath string) error {
 		contained("hardcover maintenance", func() {
 			for {
 				select {
-				case <-m.hardcoverStop:
+				case <-stop:
 					return
 				case <-time.After(hardcoverTimings().maintenanceEvery):
 				}
 				contained("hardcover maintenance tick", func() {
 					now := time.Now()
-					var ready []hardcoverJob
 					mu.Lock()
 					for k, job := range latest {
 						if progressDue(sent[k], true, job.progress, now) {
-							sent[k] = progressSent{at: now, fraction: job.progress}
-							delete(latest, k)
-							ready = append(ready, job)
+							if enqueue(job) {
+								sent[k] = progressSent{at: now, fraction: job.progress}
+								delete(latest, k)
+							}
 						}
 					}
 					mu.Unlock()
-					ready = append(ready, retries.due(now)...)
-					for _, job := range ready {
-						select {
-						case jobs <- job:
-						default:
+					for _, job := range retries.due(now) {
+						if !enqueue(job) {
+							retries.deferDue(job, now)
 						}
 					}
 				})
@@ -195,22 +259,41 @@ func (m *multiServer) startHardcoverSync(linksPath string) error {
 // stopHardcoverSync retires the worker: both goroutines return, and anything that arrives afterwards is dropped
 // instead of queued.
 //
-// Production never calls it — the worker lives as long as the process. Tests must, because a sync left running
-// keeps writing links, skips and matches into the test's own temp directory after the test has returned, and then
-// t.TempDir's cleanup fails with "directory not empty". That is not a slow test: it is a worker outliving its owner,
-// and the release workflow went red on it.
+// close() calls it when a handler generation is retired, and tests stop it explicitly because a sync left running
+// keeps writing links, skips and matches into the test's own temp directory after the test has returned.
 func (m *multiServer) stopHardcoverSync() {
 	m.hardcoverStopOnce.Do(func() {
+		m.hardcoverMu.Lock()
 		if m.hardcoverStop != nil {
 			close(m.hardcoverStop)
 		}
 		m.hardcoverEnqueue = nil
+		m.hardcoverMu.Unlock()
 		// Closing the channel only asks the workers to return; it does not make them have returned. The hand-over
 		// to t.TempDir's cleanup happens immediately after this call, so without the wait a job already inside
 		// sendToHardcover writes hardcover-*.json into the directory being deleted and the cleanup fails with
 		// "directory not empty" — the same flake this function exists to prevent, just narrower.
 		m.hardcoverWorkers.Wait()
+		m.stores.clearHardcoverWorker(m.hardcoverRef)
 	})
+}
+
+// enqueueHardcover offers a job to the running worker without blocking: a full queue means Hardcover is down and
+// dropping beats growing without bound. It reports whether the job was queued.
+func (m *multiServer) enqueueHardcover(job hardcoverJob) bool {
+	m.hardcoverMu.Lock()
+	defer m.hardcoverMu.Unlock()
+	if m.hardcoverEnqueue == nil {
+		return false
+	}
+	return m.hardcoverEnqueue(job)
+}
+
+// hardcoverEnabled reports whether the Hardcover sync worker is running.
+func (m *multiServer) hardcoverEnabled() bool {
+	m.hardcoverMu.Lock()
+	defer m.hardcoverMu.Unlock()
+	return m.hardcoverEnqueue != nil
 }
 
 // sendToHardcover reports whether it made a request, and how that went.

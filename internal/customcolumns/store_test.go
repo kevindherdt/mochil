@@ -1,7 +1,10 @@
 package customcolumns
 
 import (
+	"fmt"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 )
 
@@ -102,5 +105,72 @@ func TestRemovingAColumnDropsItsValuesOnly(t *testing.T) {
 	}
 	if err := store.Remove(a.ID); err == nil {
 		t.Fatal("removing twice should fail")
+	}
+}
+
+func TestConcurrentStoresNeverWriteAPartialFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "columns.json")
+	first, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	column, err := first.Add("Note", Text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	makeChanges := func(letter string) map[string]map[string]string {
+		value := strings.Repeat(letter, 1000)
+		changes := map[string]map[string]string{}
+		for index := 0; index < 120; index++ {
+			changes[fmt.Sprintf("book-%d", index)] = map[string]string{column.ID: value}
+		}
+		return changes
+	}
+	changesA, changesB := makeChanges("a"), makeChanges("b")
+	const writesPerStore = 30
+	var group sync.WaitGroup
+	problems := make(chan error, writesPerStore*2)
+	run := func(store *Store, changes map[string]map[string]string) {
+		defer group.Done()
+		for index := 0; index < writesPerStore; index++ {
+			if _, err := store.Set("lib", changes); err != nil {
+				problems <- err
+			}
+		}
+	}
+	group.Add(2)
+	go run(first, changesA)
+	go run(second, changesB)
+	group.Wait()
+	close(problems)
+	for err := range problems {
+		t.Errorf("concurrent save failed: %v", err)
+	}
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatalf("state is not readable: %v", err)
+	}
+	values := reopened.Library("lib")
+	if len(values) != 120 {
+		t.Fatalf("got %d books, want 120", len(values))
+	}
+	which := ""
+	for _, cells := range values {
+		value := cells[column.ID]
+		if len(value) != 1000 {
+			t.Fatalf("partial value of length %d", len(value))
+		}
+		if strings.Trim(value, "a") != "" && strings.Trim(value, "b") != "" {
+			t.Fatal("mixed value")
+		}
+		if which == "" {
+			which = value[:1]
+		} else if value[:1] != which {
+			t.Fatal("values from two different stores were mixed")
+		}
 	}
 }

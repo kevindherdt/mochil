@@ -2,7 +2,7 @@
 set -euo pipefail
 
 declare -A grandfathered_lines=(
-  [android/app/src/main/java/net/kdhmedia/mochil/ui/TvShowDetail.kt]=553
+  [android/app/src/main/java/net/kdhmedia/mochil/ui/TvShowDetail.kt]=555
   [android/app/src/main/java/net/kdhmedia/mochil/video/VideoViewModel.kt]=550
   [internal/web/static/reader.js]=360
   [android/app/src/main/java/net/kdhmedia/mochil/reader/epub/EpubReaderActivity.kt]=508

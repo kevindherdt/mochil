@@ -156,7 +156,15 @@ func collectionID() string { var b [8]byte; _, _ = rand.Read(b[:]); return hex.E
 func (s *collectionStore) list(account string) []savedCollection {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return append([]savedCollection(nil), s.data.Accounts[account]...)
+	collections := s.data.Accounts[account]
+	if collections == nil {
+		return nil
+	}
+	out := make([]savedCollection, len(collections))
+	for index, collection := range collections {
+		out[index] = cloneCollection(collection)
+	}
+	return out
 }
 func (s *collectionStore) deleteAccount(account string) error {
 	if account == "" {
@@ -177,7 +185,7 @@ func (s *collectionStore) create(account, name, libraryID string, rule *collecti
 	previous := cloneCollectionData(s.data)
 	c := savedCollection{ID: collectionID(), Name: name, LibraryID: libraryID, Members: []collectionMember{}, Rule: rule, CreatedAt: time.Now().UnixMilli()}
 	s.data.Accounts[account] = append(s.data.Accounts[account], c)
-	return c, s.persistLocked(previous)
+	return cloneCollection(c), s.persistLocked(previous)
 }
 
 // createWithMembers creates a collection of picked books in ONE persist. Creating the empty collection and filling it in

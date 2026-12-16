@@ -18,6 +18,13 @@ import (
 	"mochil/internal/safely"
 )
 
+// readDirectory and statFile are os.ReadDir and os.Stat, swappable in tests so a watcher's filesystem
+// probing can be counted.
+var (
+	readDirectory = os.ReadDir
+	statFile      = os.Stat
+)
+
 type Arguments func(startSegment int, directory string) []string
 
 type Request struct {
@@ -91,41 +98,55 @@ func (s *session) waitChannel() chan struct{} {
 	return s.notifyCh
 }
 
+func readySegmentName(directory string, index int) string {
+	name := fmt.Sprintf("seg%05d.m4s", index)
+	if readyFile(filepath.Join(directory, name)) {
+		return name
+	}
+	name = fmt.Sprintf("seg%05d.ts", index)
+	if readyFile(filepath.Join(directory, name)) {
+		return name
+	}
+	return ""
+}
+
 // watchSegments runs alongside an active ffmpeg encode. ffmpeg writes
 // segment files directly to disk outside of our process, so we cannot be
 // notified of a new segment the way we would for an in-process writer;
-// instead this single goroutine polls tightly on behalf of every current
-// and future waiter, and wakes them all the moment it observes a change.
-// This replaces N concurrent Open() callers each sleeping on their own fixed
-// interval with one lightweight watcher per active session.
+// instead this single goroutine polls the next expected filename on behalf of
+// every current and future waiter, and wakes them all the moment it observes
+// a change. It never rescans the whole directory, which for a long book holds
+// thousands of finished segments.
 func watchSegments(ctx context.Context, current *session, segmentSeconds int) {
-	// Segments appear complete (ffmpeg's temp_file + rename), so counting names is
-	// enough to notice progress. Stat-ing every entry ten times a second made a
-	// long recording cost a full core for the whole encode.
+	// Segments appear complete (ffmpeg's temp_file + rename), so stat-ing the
+	// next expected name is enough to notice progress.
 	ticker := time.NewTicker(25 * time.Millisecond)
 	defer ticker.Stop()
-	var lastCount int
+	next := current.startSegment()
+	initSeen := readyFile(filepath.Join(current.directory, "init.mp4"))
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
 		}
-		entries, err := os.ReadDir(current.directory)
-		if err != nil {
-			continue
+		changed := false
+		if !initSeen && readyFile(filepath.Join(current.directory, "init.mp4")) {
+			initSeen = true
+			changed = true
 		}
-		count := 0
-		for _, entry := range entries {
-			if SegmentName.MatchString(entry.Name()) {
-				count++
+		for {
+			name := readySegmentName(current.directory, next)
+			if name == "" {
+				break
 			}
+			if !shiftSegment(current, name, segmentSeconds) {
+				break
+			}
+			next++
+			changed = true
 		}
-		// Every tick, not only when the count moves: the init segment can land after the first media segment, and the last
-		// segment of an encode produces no further count change, so a shift tied to the count would miss both.
-		shiftNewSegments(current, segmentSeconds)
-		if count != lastCount {
-			lastCount = count
+		if changed {
 			current.wake()
 		}
 	}
@@ -146,7 +167,7 @@ func (s *session) resetTimeline(start int) {
 	defer s.timelineMu.Unlock()
 	s.start = start
 	if s.directory != "" {
-		if entries, err := os.ReadDir(s.directory); err == nil {
+		if entries, err := readDirectory(s.directory); err == nil {
 			for _, entry := range entries {
 				name := entry.Name()
 				if !SegmentName.MatchString(name) {
@@ -167,49 +188,6 @@ func (s *session) startSegment() int {
 	s.timelineMu.Lock()
 	defer s.timelineMu.Unlock()
 	return s.start
-}
-
-// shiftNewSegments moves every segment this encode has produced onto the track's timeline. Only a seeked encode needs it:
-// ffmpeg starts a `-ss` run's fMP4 clock at zero, so segment N is written as if it were segment 0.
-func shiftNewSegments(current *session, segmentSeconds int) {
-	current.timelineMu.Lock()
-	defer current.timelineMu.Unlock()
-	if current.start <= 0 {
-		return
-	}
-	if !current.timelineKnown {
-		// The timescale lives in the init segment, which ffmpeg writes before the first media segment.
-		if init, err := os.ReadFile(filepath.Join(current.directory, "init.mp4")); err == nil {
-			if timescale := FragmentTimescale(init); timescale > 0 {
-				current.timelineOffset = uint64(current.start) * uint64(segmentSeconds) * uint64(timescale)
-				current.timelineKnown = true
-			}
-		}
-		if !current.timelineKnown {
-			// Not fMP4 (an MPEG-TS segment carries its own absolute clock) or the init file has not landed yet.
-			return
-		}
-	}
-	if current.timelineShifted == nil {
-		current.timelineShifted = make(map[string]bool)
-	}
-	entries, err := os.ReadDir(current.directory)
-	if err != nil {
-		return
-	}
-	for _, entry := range entries {
-		name := entry.Name()
-		if !SegmentName.MatchString(name) || current.timelineShifted[name] {
-			continue
-		}
-		if index, ok := segmentIndex(name); ok && index < current.start {
-			continue
-		}
-		if err := shiftSegmentFile(filepath.Join(current.directory, name), current.timelineOffset); err != nil {
-			continue // try again on the next poll
-		}
-		current.timelineShifted[name] = true
-	}
 }
 
 // segmentIndex reads the number out of seg00042.m4s.
@@ -447,9 +425,11 @@ func (e *Engine) Open(key, name string) (*os.File, string, error) {
 		current.lastUsed = time.Now()
 		failed := current.failed
 		current.mu.Unlock()
-		file, err := os.Open(path)
-		if err == nil {
-			return file, mapResourceType(name), nil
+		if !SegmentName.MatchString(name) || shiftSegment(current, name, e.segmentSeconds) {
+			file, err := os.Open(path)
+			if err == nil {
+				return file, mapResourceType(name), nil
+			}
 		}
 		if failed != nil {
 			return nil, "", fmt.Errorf("HLS conversion failed: %w", failed)
@@ -486,7 +466,7 @@ func closeFile(file *os.File) {
 		_ = file.Close()
 	}
 }
-func readyFile(name string) bool { info, err := os.Stat(name); return err == nil && info.Size() > 0 }
+func readyFile(name string) bool { info, err := statFile(name); return err == nil && info.Size() > 0 }
 func completeManifest(name string) bool {
 	data, err := os.ReadFile(name)
 	return err == nil && strings.Contains(string(data), "#EXT-X-ENDLIST")

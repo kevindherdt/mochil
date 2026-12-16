@@ -3,6 +3,7 @@ package web
 import (
 	"archive/zip"
 	"bytes"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -77,6 +78,58 @@ func TestAudioPlaylistDownloadStreamsStoredTracks(t *testing.T) {
 		if file.Method != zip.Store || !strings.HasPrefix(file.Name, "Road trip/") || strings.Contains(file.Name, "../") {
 			t.Fatalf("unsafe or compressed entry: %#v", file.FileHeader)
 		}
+	}
+}
+
+type failOnCentralDirectoryWriter struct {
+	*httptest.ResponseRecorder
+	failed bool
+}
+
+func (w *failOnCentralDirectoryWriter) Write(p []byte) (int, error) {
+	if bytes.Contains(p, []byte{'P', 'K', 0x01, 0x02}) {
+		w.failed = true
+		return 0, errors.New("central directory write failed")
+	}
+	return w.ResponseRecorder.Write(p)
+}
+
+func TestAudioArchiveAbortsWhenZipCloseFails(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "Track.mp3"), []byte("track bytes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := audio.NewStore("music", root, "")
+	if _, err := store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	items := store.Items()
+	if len(items) != 1 {
+		t.Fatalf("items = %d", len(items))
+	}
+	w := &failOnCentralDirectoryWriter{ResponseRecorder: httptest.NewRecorder()}
+	aborted := false
+	func() {
+		defer func() {
+			recovered := recover()
+			if recovered == nil {
+				return
+			}
+			if recovered != http.ErrAbortHandler {
+				t.Fatalf("unexpected panic: %v", recovered)
+			}
+			aborted = true
+		}()
+		streamAudioArchive(w, httptest.NewRequest(http.MethodGet, "/download", nil), "Album", []audioArchiveItem{{
+			library: Library{ID: "music", Kind: "music", Audio: store},
+			item:    items[0],
+		}})
+	}()
+	if !w.failed {
+		t.Fatal("the test never reached the central directory write")
+	}
+	if !aborted {
+		t.Fatal("a failed zip close was returned as a complete 200 response")
 	}
 }
 

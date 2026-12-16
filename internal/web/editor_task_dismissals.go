@@ -65,6 +65,20 @@ func (s *taskDismissals) count(library, tool string) int {
 	return len(s.books[library][tool])
 }
 
+// ids returns the book ids this tool has had discarded in this library. A copy is returned so callers cannot
+// mutate the store's slice while another request is writing it.
+func (s *taskDismissals) ids(library, tool string) []string {
+	if s == nil {
+		return []string{}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	stored := s.books[library][tool]
+	out := make([]string, len(stored))
+	copy(out, stored)
+	return out
+}
+
 // add remembers book ids as discarded for one tool in one library. Discarding the same book twice changes
 // nothing, so a repeated request neither grows the file nor moves a count.
 func (s *taskDismissals) add(library, tool string, books []string) error {

@@ -1,226 +1,13 @@
 package web
 
 import (
-	"crypto/rand"
-	"crypto/sha256"
-	"crypto/subtle"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"math"
 	"net/http"
-	"os"
-	"path/filepath"
-	"regexp"
-	"strconv"
 	"strings"
-	"sync"
 
-	"mochil/internal/catalog"
 	"mochil/internal/reading"
 )
-
-type koReaderDeviceStore struct {
-	path string
-	mu   sync.RWMutex
-	data map[string][]string
-}
-
-const maxKoReaderPairingsPerAccount = 16
-
-var (
-	koReaderFilenamePrefix      = regexp.MustCompile(`(?i)^(?:(?:unknown|\d+(?:\.\d+)?)\s+-\s+)+`)
-	koReaderFilenameReleaseTags = regexp.MustCompile(`(?:\s*\[[^\[\]]+\])+\s*$`)
-	koReaderVolumePart          = regexp.MustCompile(`(?i)\bvolume\s*0*(\d+)\s*(?:part|pt|\.)\s*0*(\d+)\b`)
-)
-
-func koReaderFilenameKey(value string) string {
-	name := strings.TrimSuffix(filepath.Base(strings.TrimSpace(value)), filepath.Ext(value))
-	name = koReaderFilenamePrefix.ReplaceAllString(name, "")
-	name = koReaderFilenameReleaseTags.ReplaceAllString(name, "")
-	name = koReaderVolumePart.ReplaceAllString(name, "volume$1part$2")
-	var out strings.Builder
-	for _, r := range strings.ToLower(name) {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r > 127 {
-			out.WriteRune(r)
-		}
-	}
-	return out.String()
-}
-
-func koReaderFilenameMatches(left, right string) bool {
-	left, right = koReaderFilenameKey(left), koReaderFilenameKey(right)
-	if left == "" || right == "" {
-		return false
-	}
-	if left == right {
-		return true
-	}
-	// Download managers and metadata tools commonly prepend an author or index.
-	// Only accept a substantial complete suffix; the caller rejects ambiguity.
-	return len(left) >= 24 && len(right) >= 24 && (strings.HasSuffix(left, right) || strings.HasSuffix(right, left))
-}
-
-func koReaderFilenameMatchesBook(filename string, book catalog.Book) bool {
-	if koReaderFilenameMatches(filename, book.Path) || koReaderFilenameMatches(filename, book.Title+filepath.Ext(book.Path)) {
-		return true
-	}
-	for _, author := range book.Authors {
-		for _, candidate := range []string{
-			author + " - " + book.Title,
-			book.Title + " - " + author,
-		} {
-			if koReaderFilenameKey(filename) == koReaderFilenameKey(candidate+filepath.Ext(book.Path)) {
-				return true
-			}
-		}
-		if book.Series != "" && book.SeriesIndex != nil && *book.SeriesIndex > 0 && *book.SeriesIndex == float64(int(*book.SeriesIndex)) {
-			position := strconv.Itoa(int(*book.SeriesIndex))
-			candidate := author + " - " + book.Series + " - Volume " + position + filepath.Ext(book.Path)
-			if koReaderFilenameKey(filename) == koReaderFilenameKey(candidate) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-type koReaderBookMatch struct {
-	libraryID string
-	bookID    string
-}
-
-func preferActiveKoReaderMatch(matches []koReaderBookMatch, active []readingPosition) []koReaderBookMatch {
-	if len(matches) < 2 {
-		return matches
-	}
-	activeBooks := make(map[string]struct{}, len(active))
-	for _, position := range active {
-		activeBooks[position.LibraryID+"\x00"+position.BookID] = struct{}{}
-	}
-	preferred := make([]koReaderBookMatch, 0, 1)
-	for _, match := range matches {
-		if _, ok := activeBooks[match.libraryID+"\x00"+match.bookID]; ok {
-			preferred = append(preferred, match)
-		}
-	}
-	if len(preferred) == 1 {
-		return preferred
-	}
-	return matches
-}
-
-func newKoReaderDeviceStore(path string) (*koReaderDeviceStore, error) {
-	s := &koReaderDeviceStore{path: path, data: map[string][]string{}}
-	if data, err := os.ReadFile(path); err == nil {
-		var stored map[string]json.RawMessage
-		if err := json.Unmarshal(data, &stored); err != nil {
-			return nil, err
-		}
-		for account, raw := range stored {
-			var hashes []string
-			if err := json.Unmarshal(raw, &hashes); err != nil {
-				var legacy string
-				if legacyErr := json.Unmarshal(raw, &legacy); legacyErr != nil {
-					return nil, fmt.Errorf("decode KOReader pairings for %q: %w", account, err)
-				}
-				hashes = []string{legacy}
-			}
-			if len(hashes) > maxKoReaderPairingsPerAccount {
-				hashes = hashes[len(hashes)-maxKoReaderPairingsPerAccount:]
-			}
-			s.data[account] = hashes
-		}
-	} else if !os.IsNotExist(err) {
-		return nil, err
-	}
-	return s, nil
-}
-
-func (s *koReaderDeviceStore) issue(account string) (string, error) {
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
-		return "", err
-	}
-	token := base64.RawURLEncoding.EncodeToString(raw)
-	hash := sha256.Sum256([]byte(token))
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	previous := append([]string(nil), s.data[account]...)
-	hashes := append(previous, base64.RawStdEncoding.EncodeToString(hash[:]))
-	if len(hashes) > maxKoReaderPairingsPerAccount {
-		hashes = hashes[len(hashes)-maxKoReaderPairingsPerAccount:]
-	}
-	s.data[account] = hashes
-	err := s.saveLocked()
-	if err != nil {
-		s.data[account] = previous
-	}
-	return token, err
-}
-
-func (s *koReaderDeviceStore) revokeAccount(account string) error {
-	if account == "" {
-		return errors.New("invalid account")
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	previous, exists := s.data[account]
-	if !exists {
-		return nil
-	}
-	delete(s.data, account)
-	if err := s.saveLocked(); err != nil {
-		s.data[account] = previous
-		return err
-	}
-	return nil
-}
-
-func (s *koReaderDeviceStore) saveLocked() error {
-	if s.path == "" {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o750); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(s.data, "", "  ")
-	if err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(s.path), ".koreader-devices-*")
-	if err != nil {
-		return err
-	}
-	name := tmp.Name()
-	defer os.Remove(name)
-	if err = tmp.Chmod(0o600); err == nil {
-		_, err = tmp.Write(data)
-	}
-	if closeErr := tmp.Close(); err == nil {
-		err = closeErr
-	}
-	if err == nil {
-		err = os.Rename(name, s.path)
-	}
-	return err
-}
-
-func (s *koReaderDeviceStore) authenticate(token string) (string, bool) {
-	hash := sha256.Sum256([]byte(token))
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	for account, pairings := range s.data {
-		for _, encoded := range pairings {
-			want, err := base64.RawStdEncoding.DecodeString(encoded)
-			if err == nil && len(want) == len(hash) && subtle.ConstantTimeCompare(want, hash[:]) == 1 {
-				return account, true
-			}
-		}
-	}
-	return "", false
-}
 
 func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	if m.devices == nil || m.reading == nil || m.kosync == nil || m.cfg.PublicURL == "" {
@@ -230,6 +17,10 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/api/koreader/plugin.zip" && r.Method == http.MethodPost {
 		token, err := m.devices.issue(m.readingAccount(r))
 		if err != nil {
+			if errors.Is(err, errKoReaderDeviceLimit) {
+				http.Error(w, err.Error(), http.StatusConflict)
+				return
+			}
 			http.Error(w, "Could not create plugin token", 500)
 			return
 		}
@@ -255,7 +46,8 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	// The dialog offers the next volume of a series; the device asks the catalogue rather than guessing.
 	seriesRequest := strings.HasPrefix(r.URL.Path, "/api/koreader/v1/series/")
 	updateRequest := r.URL.Path == "/api/koreader/v1/plugin/manifest" || r.URL.Path == "/api/koreader/v1/plugin/core.lua"
-	if !progressRequest && !annotationRequest && !updateRequest && !finishedRequest && !vaultHTMLRequest && !coverRequest && !statusSetRequest {
+	deviceRequest := r.URL.Path == "/api/koreader/v1/device"
+	if !progressRequest && !annotationRequest && !updateRequest && !deviceRequest && !finishedRequest && !vaultHTMLRequest && !coverRequest && !statusSetRequest {
 		browsing := r.URL.Path == "/api/koreader/v1/browse" || r.URL.Path == "/api/koreader/v1/continue" || r.URL.Path == "/api/koreader/v1/stats" || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/download/") || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/pages/") || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/series/")
 		if (r.URL.Path != "/api/koreader/v1/status" && r.URL.Path != "/api/koreader/v1/home" && r.URL.Path != "/api/koreader/v1/wiki.html" && !browsing) || r.Method != http.MethodGet {
 			http.NotFound(w, r)
@@ -276,6 +68,18 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "The device account is disabled or unavailable"})
 			return
 		}
+	}
+	if deviceRequest {
+		if r.Method != http.MethodDelete {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if err := m.devices.revokeToken(account, token); err != nil {
+			http.Error(w, "Could not disconnect this device", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
 	}
 	if updateRequest {
 		// Only a paired device may fetch the plugin, and only to replace itself.
@@ -448,6 +252,11 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	passiveLink := false // a first link of a book that already has a position: the push must not move it
+	if exists && !request.Finished && request.Percentage <= 0.002 && position.Fraction > 0.002 {
+		// An already-linked book opened at page one and closed before the device's first pull pushes near 0%.
+		// Like a first link, that is a passive open, not a reading: keep the stored place.
+		passiveLink = true
+	}
 	if !exists {
 		evidence := publicationIdentityEvidence{Title: request.Title, Authors: request.Authors, Identifiers: request.Identifiers, Series: request.Series, SeriesIndex: request.SeriesIndex}
 		matches := make([]koReaderBookMatch, 0, 1)

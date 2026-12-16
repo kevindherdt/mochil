@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"mochil/internal/accounts"
 )
@@ -191,4 +192,39 @@ func sessionCookies(all []*http.Cookie) []*http.Cookie {
 		}
 	}
 	return kept
+}
+
+// A password check captures the credential generation before bcrypt. If an account
+// reset bumps that generation and clears the memo before the check finishes, the
+// old-password result must not be inserted into the cleared map afterwards: the
+// generation comparison and the insert have to happen under the same lock.
+func TestBasicCredentialMemoCannotBeReinsertedAfterGenerationBump(t *testing.T) {
+	identity := accounts.Identity{ID: "reader", Username: "reader"}
+	allowed := true
+	auth := newSessionAuthWith("", "", func(username, password string) (accounts.Identity, bool) {
+		return identity, allowed && username == "reader" && password == "old password"
+	}, nil)
+	key := basicCredentialKey("reader", "old password")
+	oldGeneration := auth.credentialGeneration.Load()
+	auth.forgetCredentials()
+	allowed = false
+	if auth.rememberBasic(key, identity, oldGeneration, time.Now()) {
+		t.Fatal("a Basic check from before the account change was memoized after it")
+	}
+	auth.mu.Lock()
+	entries := len(auth.credentials)
+	auth.mu.Unlock()
+	if entries != 0 {
+		t.Fatalf("the old-password check repopulated the cleared memo: %d entries", entries)
+	}
+	handler := auth.wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}), func(*http.Request) bool { return false })
+	request := httptest.NewRequest(http.MethodGet, "/opds", nil)
+	request.SetBasicAuth("reader", "old password")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusUnauthorized {
+		t.Fatalf("old Basic credentials = %d, want 401", response.Code)
+	}
 }

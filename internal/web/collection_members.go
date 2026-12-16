@@ -26,7 +26,7 @@ func (s *collectionStore) createWithMembers(account, name, libraryID string, boo
 	if err := s.persistLocked(previous); err != nil {
 		return savedCollection{}, 0, err
 	}
-	return c, len(members), nil
+	return cloneCollection(c), len(members), nil
 }
 
 func (s *collectionStore) remove(account, id string) error {

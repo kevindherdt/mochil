@@ -317,7 +317,7 @@ func (m *multiServer) podcastMedia(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("download") == "1" {
 			w.Header().Set("Content-Disposition", `attachment; filename*=UTF-8''`+url.PathEscape(episode.Title+filepath.Ext(episode.MediaURL)))
 		}
-		http.ServeContent(w, r, episode.Title, info.ModTime(), file)
+		http.ServeContent(newStallGuard(w), r, episode.Title, info.ModTime(), file)
 		return
 	}
 	if strings.TrimSpace(episode.MediaURL) == "" && episode.FeedID != "" {
@@ -365,15 +365,14 @@ func (m *multiServer) podcastMedia(w http.ResponseWriter, r *http.Request) {
 	}
 	setRemoteMediaHeaders(w, response.Header.Get("Content-Type"))
 	w.Header().Set("Cache-Control", "private, max-age=300")
-	w.WriteHeader(response.StatusCode)
-	if flusher, ok := w.(http.Flusher); ok {
-		flusher.Flush()
-	}
+	guarded := newStallGuard(w)
+	guarded.WriteHeader(response.StatusCode)
+	guarded.Flush()
 	upstreamMS := time.Since(upstreamStarted).Milliseconds()
 	var copied int64
 	var copyErr error
 	if r.Method != http.MethodHead {
-		copied, copyErr = io.Copy(w, response.Body)
+		copied, copyErr = io.Copy(guarded, response.Body)
 	}
 	m.podcastStreamLogger().Info("podcast stream", "episode_id", id, "status", response.StatusCode, "range", request.Header.Get("Range") != "", "upstream_ms", upstreamMS, "bytes", copied, "duration_ms", time.Since(upstreamStarted).Milliseconds(), "copy_error", copyErr != nil)
 }

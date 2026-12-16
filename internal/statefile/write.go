@@ -108,12 +108,26 @@ func Write(path string, options WriteOptions, emit func(*os.File) error) error {
 	if err := os.Rename(name, path); err != nil {
 		return err
 	}
-	return syncDirectory(dir)
+	return SyncDirectory(dir)
 }
 
-// syncDirectory makes a rename within dir durable. Directories cannot be opened for write on every
+// SyncFile flushes a file whose bytes were produced outside Go — an ffmpeg image or cue PNG —
+// before that file is renamed into place and trusted by a reader.
+func SyncFile(path string) error {
+	handle, err := os.OpenFile(path, os.O_RDWR, 0)
+	if err != nil {
+		return err
+	}
+	defer handle.Close()
+	if err := handle.Sync(); err != nil && !errors.Is(err, os.ErrInvalid) {
+		return err
+	}
+	return nil
+}
+
+// SyncDirectory makes a rename within dir durable. Directories cannot be opened for write on every
 // filesystem this runs on, so a read-only open is enough to fsync the entry.
-func syncDirectory(dir string) error {
+func SyncDirectory(dir string) error {
 	handle, err := os.Open(dir)
 	if err != nil {
 		return err

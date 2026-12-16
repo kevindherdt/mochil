@@ -2,6 +2,10 @@ package net.kdhmedia.mochil.jellyfin
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import java.util.Collections
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -22,7 +26,7 @@ class JellyfinLibraryDirectoryTest {
 
     private val connection = JellyfinConnection(
         id = "abc",
-        name = "AIOStreams",
+        name = "Media server",
         serverUrl = "https://jelly.example",
         userId = "user-1",
         deviceId = "device-1",
@@ -73,7 +77,7 @@ class JellyfinLibraryDirectoryTest {
 
         assertEquals(1, libraries.size)
         assertEquals("jellyfin:abc", libraries.single().id)
-        assertEquals("AIOStreams", libraries.single().name)
+        assertEquals("Media server", libraries.single().name)
         assertEquals(JELLYFIN_CONNECTION_KIND, libraries.single().kind)
         assertEquals(2, libraries.single().count)
     }
@@ -132,6 +136,49 @@ class JellyfinLibraryDirectoryTest {
 
         assertEquals(listOf("jellyfin:def"), directory().libraries().map { it.id })
         assertTrue(directory().views("abc").isEmpty())
+    }
+
+    @Test
+    fun `concurrent saves and a removal never lose or resurrect a server`() {
+        directory().save(connection.copy(id = "keep", name = "Keep"), listOf(JellyfinView("k", "Keep", "movies")))
+        directory().save(connection.copy(id = "gone", name = "Gone"), listOf(JellyfinView("g", "Gone", "movies")))
+
+        val ids = (1..12).map { "c$it" }
+        val participations = ids.size + 1
+        val start = CyclicBarrier(participations)
+        val pool = Executors.newFixedThreadPool(participations)
+        val failures = Collections.synchronizedList(mutableListOf<Throwable>())
+        try {
+            val tasks = ids.map { id ->
+                pool.submit {
+                    try {
+                        start.await(10, TimeUnit.SECONDS)
+                        directory().save(
+                            connection.copy(id = id, name = "Server $id"),
+                            listOf(JellyfinView("v-$id", "View $id", "movies")),
+                        )
+                    } catch (failure: Throwable) {
+                        failures += failure
+                    }
+                }
+            } + pool.submit {
+                try {
+                    start.await(10, TimeUnit.SECONDS)
+                    directory().remove("gone")
+                } catch (failure: Throwable) {
+                    failures += failure
+                }
+            }
+            tasks.forEach { it.get(30, TimeUnit.SECONDS) }
+        } finally {
+            pool.shutdown()
+            pool.awaitTermination(10, TimeUnit.SECONDS)
+        }
+
+        assertTrue("workers should not fail: $failures", failures.isEmpty())
+        val saved = directory().libraries().map { it.id }.toSet()
+        assertEquals(setOf("jellyfin:keep") + ids.map { "jellyfin:$it" }, saved)
+        assertFalse("a removed server must not come back", saved.contains("jellyfin:gone"))
     }
 
     @Test

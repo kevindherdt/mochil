@@ -393,3 +393,103 @@ func TestPasswordResetReportsSignInsThatCouldNotBeEnded(t *testing.T) {
 		t.Fatal("the password change itself should have been kept")
 	}
 }
+
+func TestDisablingAccountRevokesSessionsAndDeviceTokens(t *testing.T) {
+	directory := t.TempDir()
+	accountsPath := filepath.Join(directory, "accounts.json")
+	accountStore, err := accounts.Open(accountsPath, "owner", "owner password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := accountStore.Create("reader", "reader password", accounts.RoleUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := NewMulti(MultiConfig{
+		PublicURL:      "https://media.example",
+		Username:       "owner",
+		Password:       "owner password",
+		AccountsState:  accountsPath,
+		ReadingState:   filepath.Join(directory, "reading.json"),
+		KoSyncEnabled:  true,
+		KoSyncDatabase: filepath.Join(directory, "kosync.json"),
+	}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer handler.(interface{ Close() }).Close()
+	loginCookie := func(username, password string) *http.Cookie {
+		t.Helper()
+		request := loginPOST(t, handler, url.Values{"username": {username}, "password": {password}})
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusSeeOther {
+			t.Fatalf("%s login = %d", username, response.Code)
+		}
+		for _, cookie := range response.Result().Cookies() {
+			if cookie.Name == sessionCookieName {
+				return cookie
+			}
+		}
+		t.Fatalf("%s login set no session cookie", username)
+		return nil
+	}
+	readerCookie := loginCookie("reader", "reader password")
+	ownerCookie := loginCookie("owner", "owner password")
+	stores := handler.(*managedHandler).Stores()
+	androidToken, _, err := stores.androidDevices.issue(reader.ID, "Phone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	jellyfinToken, _, err := stores.jellyfinDevices.issue(reader.ID, "Television")
+	if err != nil {
+		t.Fatal(err)
+	}
+	koReaderToken, err := stores.devices.issue(reader.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	action := func(name string) {
+		t.Helper()
+		request := httptest.NewRequest(http.MethodPatch, "/api/accounts", bytes.NewBufferString(`{"id":"`+reader.ID+`","action":"`+name+`"}`))
+		request.Header.Set("Content-Type", "application/json")
+		request.AddCookie(ownerCookie)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusNoContent {
+			t.Fatalf("%s account = %d %s", name, response.Code, response.Body.String())
+		}
+	}
+	action("disable")
+	action("enable")
+
+	session := httptest.NewRequest(http.MethodGet, "/api/libraries", nil)
+	session.AddCookie(readerCookie)
+	sessionResponse := httptest.NewRecorder()
+	handler.ServeHTTP(sessionResponse, session)
+	if sessionResponse.Code == http.StatusOK {
+		t.Fatal("old browser session still accepted after disable and re-enable")
+	}
+	androidRequest := httptest.NewRequest(http.MethodGet, "/api/android/v1/libraries", nil)
+	androidRequest.Header.Set("Authorization", "Bearer "+androidToken)
+	androidResponse := httptest.NewRecorder()
+	handler.ServeHTTP(androidResponse, androidRequest)
+	if androidResponse.Code != http.StatusUnauthorized {
+		t.Fatalf("old Android token = %d, want 401", androidResponse.Code)
+	}
+	jellyfinRequest := httptest.NewRequest(http.MethodGet, "/Items", nil)
+	jellyfinRequest.Header.Set("X-Emby-Token", jellyfinToken)
+	jellyfinResponse := httptest.NewRecorder()
+	handler.ServeHTTP(jellyfinResponse, jellyfinRequest)
+	if jellyfinResponse.Code != http.StatusUnauthorized {
+		t.Fatalf("old Jellyfin token = %d, want 401", jellyfinResponse.Code)
+	}
+	koRequest := httptest.NewRequest(http.MethodGet, "/api/koreader/v1/home", nil)
+	koRequest.Header.Set("Authorization", "Bearer "+koReaderToken)
+	koResponse := httptest.NewRecorder()
+	handler.ServeHTTP(koResponse, koRequest)
+	if koResponse.Code != http.StatusUnauthorized {
+		t.Fatalf("old KOReader token = %d, want 401", koResponse.Code)
+	}
+}

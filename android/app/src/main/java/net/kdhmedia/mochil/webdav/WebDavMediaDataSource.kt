@@ -42,9 +42,12 @@ private class RoutingMediaDataSource(private val ordinary: DataSource, private v
 }
 
 @UnstableApi
-internal class WebDavMediaDataSource(context: Context) : BaseDataSource(true) {
-    private val references = WebDavStreamReferenceStore(context)
-    private val connections = WebDavConnectionStore(context)
+internal class WebDavMediaDataSource(
+    context: Context,
+    private val openConnection: (URI) -> HttpURLConnection = { it.toURL().openConnection() as HttpURLConnection },
+    private val resolveReference: (String) -> WebDavStreamReference? = WebDavStreamReferenceStore(context)::resolve,
+    private val listConnections: () -> List<WebDavConnection> = WebDavConnectionStore(context)::list,
+) : BaseDataSource(true) {
     private var request: HttpURLConnection? = null
     private var input: InputStream? = null
     private var openedUri: Uri? = null
@@ -55,43 +58,56 @@ internal class WebDavMediaDataSource(context: Context) : BaseDataSource(true) {
     override fun open(dataSpec: DataSpec): Long {
         transferInitializing(dataSpec)
         val token = parseWebDavStreamToken(dataSpec.uri) ?: throw WebDavRequestException("reference", "This WebDAV stream reference is invalid.")
-        val reference = references.resolve(token) ?: throw WebDavRequestException("reference", "This WebDAV stream is no longer available. Open it from the library again.")
-        val connection = connections.list().firstOrNull { it.id == reference.connectionId }
+        val reference = resolveReference(token) ?: throw WebDavRequestException("reference", "This WebDAV stream is no longer available. Open it from the library again.")
+        val connection = listConnections().firstOrNull { it.id == reference.connectionId }
             ?: throw WebDavRequestException("reference", "This WebDAV connection was removed.")
         if (reference.credentialKey != webDavCredentialKey(connection)) throw WebDavRequestException("reference", "This WebDAV connection changed. Open the item from the library again.")
         val root = validatedWebDavUrl(connection.rootUrl)
         var target = validatedWebDavUrl(reference.href)
         repeat(MAX_REDIRECTS + 1) { redirect ->
             if (!sameWebDavOrigin(root, target)) throw WebDavRequestException("redirect", "The WebDAV stream left the configured server.")
-            val response = (target.toURL().openConnection() as HttpURLConnection).apply {
+            val response = openConnection(target).apply {
                 instanceFollowRedirects = false; connectTimeout = 15_000; readTimeout = 30_000
                 setRequestProperty("Accept-Encoding", "identity")
                 if (connection.username.isNotBlank()) setRequestProperty("Authorization", basicAuthorization(connection.username, connection.password))
                 rangeHeader(dataSpec)?.let { setRequestProperty("Range", it) }
             }
-            val status = response.responseCode
-            if (status in 300..399) {
-                if (redirect >= MAX_REDIRECTS) throw WebDavRequestException("redirect", "The WebDAV stream returned too many redirects.")
-                val location = response.getHeaderField("Location") ?: throw WebDavRequestException("redirect", "The WebDAV stream returned an invalid redirect.")
-                response.disconnect()
-                target = validatedWebDavUrl(target.resolve(location).toString())
-                return@repeat
+            var connected = false
+            try {
+                val status = response.responseCode
+                if (status in 300..399) {
+                    if (redirect >= MAX_REDIRECTS) throw WebDavRequestException("redirect", "The WebDAV stream returned too many redirects.")
+                    val location = response.getHeaderField("Location") ?: throw WebDavRequestException("redirect", "The WebDAV stream returned an invalid redirect.")
+                    target = validatedWebDavUrl(target.resolve(location).toString())
+                    return@repeat
+                }
+                if (status == 416) throw WebDavRequestException("range", "The requested WebDAV playback position is outside this file.")
+                if (status !in 200..299) throw webDavStatusFailure(status)
+                if (dataSpec.position > 0 && status != HttpURLConnection.HTTP_PARTIAL) throw WebDavRequestException("range", "This WebDAV server does not support seeking for this file.")
+                request = response
+                openedUri = Uri.parse(target.toString())
+                headers = response.headerFields
+                remaining = when {
+                    dataSpec.length != C.LENGTH_UNSET.toLong() -> dataSpec.length
+                    response.contentLengthLong >= 0 -> response.contentLengthLong
+                    else -> C.LENGTH_UNSET.toLong()
+                }
+                input = response.inputStream
+                transferStarted(dataSpec)
+                transferOpen = true
+                connected = true
+                return remaining
+            } finally {
+                if (!connected) {
+                    runCatching { input?.close() }
+                    input = null
+                    if (request === response) request = null
+                    openedUri = null
+                    headers = emptyMap()
+                    remaining = C.LENGTH_UNSET.toLong()
+                    runCatching { response.disconnect() }
+                }
             }
-            if (status == 416) { response.disconnect(); throw WebDavRequestException("range", "The requested WebDAV playback position is outside this file.") }
-            if (status !in 200..299) { response.disconnect(); throw webDavStatusFailure(status) }
-            if (dataSpec.position > 0 && status != HttpURLConnection.HTTP_PARTIAL) { response.disconnect(); throw WebDavRequestException("range", "This WebDAV server does not support seeking for this file.") }
-            request = response
-            openedUri = Uri.parse(target.toString())
-            headers = response.headerFields
-            remaining = when {
-                dataSpec.length != C.LENGTH_UNSET.toLong() -> dataSpec.length
-                response.contentLengthLong >= 0 -> response.contentLengthLong
-                else -> C.LENGTH_UNSET.toLong()
-            }
-            input = try { response.inputStream } catch (failure: Throwable) { request = null; response.disconnect(); throw failure }
-            transferStarted(dataSpec)
-            transferOpen = true
-            return remaining
         }
         throw WebDavRequestException("redirect", "The WebDAV stream could not be opened.")
     }

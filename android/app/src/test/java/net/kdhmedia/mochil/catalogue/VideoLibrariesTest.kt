@@ -27,10 +27,10 @@ class VideoLibrariesTest {
     private val directory = JellyfinLibraryDirectory(context)
 
     private val books = LibrarySummary(id = "books", name = "Books", kind = "books", count = 12)
-    private val server = LibrarySummary(id = "jellyfin:abc", name = "AIOStreams", kind = "video", count = 2)
+    private val server = LibrarySummary(id = "jellyfin:abc", name = "Media server", kind = "video", count = 2)
     private val connection = JellyfinConnection(
         id = "abc",
-        name = "AIOStreams",
+        name = "Media server",
         serverUrl = "https://jelly.example",
         userId = "user-1",
         deviceId = "device-1",

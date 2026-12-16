@@ -113,6 +113,61 @@ describe("PlayerContext", () => {
     expect(player.position).toBe(105);
   });
 
+  it("restarts the same queued track without clearing the duration the element already knows", () => {
+    let player!: ReturnType<typeof usePlayer>;
+    function Probe() {
+      player = usePlayer();
+      return null;
+    }
+    const { container } = render(
+      <PlayerProvider>
+        <Probe />
+      </PlayerProvider>,
+    );
+    const a = track("a");
+    act(() => player.playQueue([a], 0));
+    const audio = container.querySelector("audio")!;
+    Object.defineProperty(audio, "duration", { configurable: true, writable: true, value: 300 });
+    Object.defineProperty(audio, "currentTime", { configurable: true, writable: true, value: 120 });
+    act(() => {
+      audio.dispatchEvent(new Event("loadedmetadata"));
+      audio.dispatchEvent(new Event("timeupdate"));
+    });
+    expect(player.duration).toBe(300);
+    expect(player.position).toBe(120);
+
+    act(() => player.playQueue([a], 0));
+    expect(player.duration).toBe(300);
+    expect(audio.currentTime).toBe(0);
+    expect(player.position).toBe(0);
+  });
+
+  it("keeps the current time and duration when the same standalone track is tapped again", () => {
+    let player!: ReturnType<typeof usePlayer>;
+    function Probe() {
+      player = usePlayer();
+      return null;
+    }
+    const { container } = render(
+      <PlayerProvider>
+        <Probe />
+      </PlayerProvider>,
+    );
+    const a = track("a");
+    act(() => player.play(a));
+    const audio = container.querySelector("audio")!;
+    Object.defineProperty(audio, "duration", { configurable: true, writable: true, value: 300 });
+    Object.defineProperty(audio, "currentTime", { configurable: true, writable: true, value: 120 });
+    act(() => {
+      audio.dispatchEvent(new Event("loadedmetadata"));
+      audio.dispatchEvent(new Event("timeupdate"));
+    });
+    act(() => player.play(a));
+    expect(player.duration).toBe(300);
+    expect(player.position).toBe(120);
+    expect(audio.currentTime).toBe(120);
+  });
+
   it("does not seek to a saved position at the very end, which would only finish the track again", () => {
     let player!: ReturnType<typeof usePlayer>;
     function Probe() {

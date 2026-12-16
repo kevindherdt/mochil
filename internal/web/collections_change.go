@@ -36,7 +36,7 @@ func (s *collectionStore) change(account, id, name string, rule *collectionRule)
 		if rule != nil {
 			c.Rule = rule
 		}
-		return *c, s.persistLocked(previous)
+		return cloneCollection(*c), s.persistLocked(previous)
 	}
 	return savedCollection{}, os.ErrNotExist
 }

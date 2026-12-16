@@ -6,10 +6,11 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"mochil/internal/statefile"
 )
 
 // episodeCacheLife is how long a season's episode list is trusted. Episode names and stills rarely change, so it is
@@ -142,17 +143,11 @@ func (t *TMDB) saveEpisodesLocked() {
 	for key, entry := range t.episodes {
 		stored[key] = storedEpisodeEntry{Created: entry.created, Episodes: entry.episodes}
 	}
-	raw, err := json.Marshal(stored)
-	if err != nil {
-		return
-	}
-	if os.MkdirAll(filepath.Dir(t.episodePath), 0o755) != nil {
-		return
-	}
-	temporary := t.episodePath + ".tmp"
-	if os.WriteFile(temporary, raw, 0o600) == nil {
-		_ = os.Rename(temporary, t.episodePath)
-	}
+	_ = statefile.WriteJSON(t.episodePath, stored, statefile.WriteOptions{
+		Prefix:   ".tmdb-episodes-*",
+		DirPerm:  0o755,
+		FilePerm: 0o600,
+	})
 }
 
 func (t *TMDB) cachedEpisodes(key string) (map[int]EpisodeDetail, bool) {

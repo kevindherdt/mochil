@@ -20,4 +20,10 @@ class MusicPlaylistItemKeyTest {
     @Test fun `the key is the stored name, untouched`() {
         assertEquals("Saturday Morning", musicPlaylistItemKey(playlist("Saturday Morning")))
     }
+
+    @Test fun `playlist picker names that differ only in case get distinct keys`() {
+        val keys = listOf("Mix", "mix", "MIX").map(::musicPlaylistItemKey)
+        assertEquals(keys.size, keys.toSet().size)
+        assertEquals("Saturday Morning", musicPlaylistItemKey("Saturday Morning"))
+    }
 }

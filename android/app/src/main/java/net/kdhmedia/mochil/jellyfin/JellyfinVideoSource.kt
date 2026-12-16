@@ -177,7 +177,7 @@ internal class JellyfinVideoSource(
     )
 
     /**
-     * The chooser's list. It asks for every copy first (`AllVersions`), which makes an AIOStreams server search again
+     * The chooser's list. It asks for every copy first (`AllVersions`), which makes the server search again
      * and can fail or come back empty where the plain request would have answered from the list it already holds. So
      * the plain request is the fallback — when the full one throws or has no playable copy — and the better of the two
      * wins: a full answer with fewer copies than the plain one is not an improvement. Only when both fail does the

@@ -95,6 +95,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       .then((response) => (response.ok ? (response.json() as Promise<ServerTheme>) : undefined))
       .then((remote) => {
         if (cancelled || remote === undefined) return;
+        // A deliberate pick made while this request was in flight is newer than the server's answer; adopting
+        // the answer here would visibly undo the click and overwrite the pick localStorage just recorded.
+        if (chosen.current) return;
         const remoteAccount = remote.account ?? "";
         const local = readStored();
         // A stored pick is this browser's most recent action — but only for the account that made it. Someone else

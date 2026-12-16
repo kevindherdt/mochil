@@ -2,6 +2,45 @@
   "entries": [
     {
       "component": "android",
+      "version": "0.2.24",
+      "date": "2026-12-16",
+      "fixed": [
+        "Jellyfin and debrid playback keep credentials on their own server: the Mochil device token is no longer sent to third-party stream hosts, a fallback transcode request carries the Jellyfin authorization header, and relative stream paths resolve against the server.",
+        "TV: pressing Search from an open show or movie detail no longer crashes the app; the search control is withdrawn while a detail page is open.",
+        "TV: two series with the same name no longer crash the library grid, and returning from a title keeps each shelf's scroll position and focus.",
+        "TV: switching seasons keeps focus on the season pill instead of jumping to Play; Home with only shelves focuses the first tile; the Jellyfin search field keeps every typed character.",
+        "Android: interrupted offline downloads no longer resume old bytes under a new validator, local publication identities no longer collide, custom font imports are atomic, and diagnostics uploads keep the server's base path.",
+        "Podcasts and narration: automatic retention keeps the newest episodes, a recoverable narration error no longer clears the active book, read-along highlighting clears in recording gaps, and WebDAV connections are closed.",
+        "Library directory and theme: concurrent refresh and sign-in no longer lose or resurrect Jellyfin connections, and theme sync no longer applies a stale palette over the one you picked.",
+        "KOReader plugin: a passive open cannot push 0% over real progress, stale progress pushes are prevented, and failed progress, highlight or note writes are reported instead of leaving truncated files."
+      ]
+    },
+    {
+      "component": "web",
+      "version": "0.2.24",
+      "date": "2026-12-16",
+      "fixed": [
+        "Video: a failed progress checkpoint no longer overwrites newer progress from another device, DirectPlay videos resume from their saved position, and repeated HLS load failures no longer stack extra script tags.",
+        "Library: the search box works in Series and Authors views, a failed library load shows an error with a retry, paging follows the server cursor, podcast status tabs filter the list, and replaying a track resets its displayed position.",
+        "Imports, editor and notes: mixed previews copy every ready item, dismissed review results stay dismissed until Restore, a save finishing after switching notes no longer touches the new note, unsafe link schemes are rejected, and malformed image paths no longer crash a note.",
+        "Theme and settings: a theme picked while a theme request is in flight is no longer overwritten, and the assistant settings screen saves the values currently on screen."
+      ]
+    },
+    {
+      "component": "server",
+      "version": "0.2.24",
+      "date": "2026-12-16",
+      "fixed": [
+        "Disabling an account now revokes its browser sessions, device tokens and KOReader pairing, so re-enabling it does not revive old credentials; sign-in throttling is no longer reset by signing in to another account, and book-sync suggestions no longer leak the owner's reading position to other local accounts.",
+        "Library transfer undo only moves the publications it transferred, ingest and transfer state updates are atomic, and transfer no longer follows symlinked folders outside the library.",
+        "Persisted state across settings, artwork caches, collections, podcast downloads, narration, play history and session stores is written atomically.",
+        "Sync workers keep Hardcover, KoSync, podcast and KOReader update ordering; retries no longer drop due updates, stale KoSync updates cannot overwrite newer ones, and the plugin device cap behaves as documented.",
+        "Streaming replies for podcasts, Hermes, publications, subtitles, exports and narration now carry write deadlines, seeked HLS segments wait for their timeline shift, and the transcode watcher no longer rescans the segment directory continuously.",
+        "Settings saves are serialized so concurrent saves cannot overwrite each other, and the server renders the signed-in account's theme in the app shell."
+      ]
+    },
+    {
+      "component": "android",
       "version": "0.2.23",
       "date": "2026-12-11",
       "changes": [

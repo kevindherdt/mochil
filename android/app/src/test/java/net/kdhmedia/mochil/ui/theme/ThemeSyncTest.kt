@@ -9,7 +9,7 @@ import org.junit.Test
 
 private class FakeRemote(var theme: RemoteTheme? = RemoteTheme("dusk", "dark", listOf("dark", "light")), var accepts: Boolean = true) : ThemeRemote {
     val puts = mutableListOf<Pair<String, String>>()
-    var onFetch: () -> Unit = {}
+    var onFetch: suspend () -> Unit = {}
     override suspend fun fetch(): RemoteTheme? { val answer = theme; onFetch(); return answer }
     override suspend fun put(palette: String, mode: String): Boolean {
         puts += palette to mode
@@ -62,6 +62,21 @@ class ThemeSyncTest {
         remote.onFetch = { current = selection(AppPalette.Mocha); state.pendingPalette = "mocha" }
         assertNull(sync(remote, state).reconcile({ current }, false))
         assertEquals("mocha", state.pendingPalette)
+    }
+
+    @Test fun aPickAcceptedWhileTheFetchIsInFlightIsNotOverwrittenByTheStaleAnswer() = runBlocking {
+        val remote = FakeRemote(RemoteTheme("latte", "light", listOf("light")))
+        val state = FakeState(everSynced = true)
+        var current = selection(AppPalette.Dusk, AppThemeMode.Dark)
+        val liveSync = sync(remote, state)
+        remote.onFetch = {
+            current = selection(AppPalette.Mocha, AppThemeMode.Dark)
+            liveSync.picked(AppPalette.Mocha, AppThemeMode.Dark)
+        }
+        assertNull(liveSync.reconcile({ current }, false))
+        assertEquals(AppPalette.Mocha, current.palette)
+        assertNull(state.pendingPalette)
+        assertEquals("mocha", remote.puts.single().first)
     }
 
     @Test fun anEInkDeviceKeepsItsPaletteWhateverTheAccountChose() = runBlocking {

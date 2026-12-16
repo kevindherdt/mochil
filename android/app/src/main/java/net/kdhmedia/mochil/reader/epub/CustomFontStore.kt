@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
 import java.io.ByteArrayOutputStream
+import java.io.FileOutputStream
 import java.io.InputStream
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +75,18 @@ class CustomFontStore(private val context: Context) {
         val id = MessageDigest.getInstance("SHA-256").digest(bytes).take(12).joinToString("") { "%02x".format(it) }
         val font = CustomReaderFont(id, displayName.substringBeforeLast('.').trim().take(80).ifBlank { "Custom font" }, extension)
         val target = file(font)
-        if (!target.exists()) target.outputStream().use { it.write(bytes) }
+        val temporary = File.createTempFile(".${font.id}.", ".part", directory)
+        try {
+            FileOutputStream(temporary).use { output ->
+                output.write(bytes)
+                output.flush()
+                output.fd.sync()
+            }
+            if (!temporary.renameTo(target)) {
+                target.delete()
+                check(temporary.renameTo(target)) { "Could not save this font." }
+            }
+        } finally { temporary.delete() }
         save((list().filterNot { it.id == id } + font).sortedBy { it.name.lowercase() })
         return font
     }

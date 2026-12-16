@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import net.kdhmedia.mochil.playback.PlaybackQuality
 import net.kdhmedia.mochil.playback.PlaybackQualityPreferences
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,18 +28,18 @@ class PlaybackQualitySettingsBehaviorTest {
         compose.onNodeWithText("Mobile data").assertIsDisplayed()
     }
 
-    @Test fun tvLabelsMeteredPolicyAndSavesBothExistingPreferences() {
+    @Test fun tvOffersOneQualityRailAndSavesTheProfileATvUses() {
         val context = RuntimeEnvironment.getApplication()
         context.getSharedPreferences("playback_quality", 0).edit().clear().commit()
         compose.setContent { MaterialTheme { PlaybackQualitySettings(television = true) } }
-        compose.onNodeWithText("Unmetered (usually Wi-Fi or Ethernet)").assertIsDisplayed()
-        compose.onNodeWithText("Metered (including cellular)").assertIsDisplayed()
+        // A television is on Ethernet or Wi-Fi, so the metered/unmetered pair described a choice it never makes.
+        assertTrue(compose.onAllNodesWithText("Unmetered (usually Wi-Fi or Ethernet)").fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Metered (including cellular)").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText("Streaming quality").assertIsDisplayed()
         compose.onAllNodesWithText("Low")[0].performClick()
-        compose.onAllNodesWithText("Medium")[1].performClick()
         compose.runOnIdle {
             val saved = PlaybackQualityPreferences(context).load()
             assertEquals(PlaybackQuality.Low, saved.wifi)
-            assertEquals(PlaybackQuality.Medium, saved.mobile)
         }
     }
 }

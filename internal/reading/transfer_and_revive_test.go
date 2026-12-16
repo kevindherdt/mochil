@@ -177,3 +177,33 @@ func TestRepeatedKoSyncPushesKeepTheOriginalFinishDate(t *testing.T) {
 		t.Fatal("finishing the book a second time kept the old date")
 	}
 }
+
+// The same guarantee as the annotation store: undo must move back only the
+// positions the transfer actually carried, never a resident position at a
+// target key whose source book had no place.
+func TestTransferUndoLeavesUntouchedTargetPositions(t *testing.T) {
+	store, err := Open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.data.Accounts["reader"] = map[string]Position{
+		readingKey("from", "one"): {LibraryID: "from", BookID: "one", Fraction: .2, Revision: 1},
+		readingKey("to", "new2"):  {LibraryID: "to", BookID: "new2", Fraction: .8, Revision: 2},
+	}
+	undo, err := store.Transfer("from", "to", map[string]string{"one": "new1", "two": "new2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := store.data.Accounts["reader"][readingKey("to", "new2")]; !ok || got.Fraction != .8 {
+		t.Fatalf("undo disturbed a target position the transfer never carried: %#v", store.data.Accounts["reader"])
+	}
+	if got, ok := store.data.Accounts["reader"][readingKey("from", "two")]; ok {
+		t.Fatalf("undo moved an untouched target position into the source library: %#v", got)
+	}
+	if got, ok := store.data.Accounts["reader"][readingKey("from", "one")]; !ok || got.Fraction != .2 {
+		t.Fatalf("undo did not return the moved position: %#v", store.data.Accounts["reader"])
+	}
+}

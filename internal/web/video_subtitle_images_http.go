@@ -43,7 +43,7 @@ func (m *multiServer) serveSubtitleImage(w http.ResponseWriter, r *http.Request,
 		// A cue never changes once written (the directory is keyed by revision and swapped in whole), so it caches.
 		w.Header().Set("Cache-Control", "private, max-age=86400, immutable")
 		w.Header().Set("Content-Type", "image/png")
-		http.ServeContent(w, r, name, time.Time{}, file)
+		http.ServeContent(newStallGuard(w), r, name, time.Time{}, file)
 		return
 	}
 

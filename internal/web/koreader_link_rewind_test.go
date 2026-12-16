@@ -64,6 +64,39 @@ func TestPluginFirstLinkDoesNotRewindAnExistingPosition(t *testing.T) {
 	}
 }
 
+// A device that closes an already-linked book right after opening it at page one pushes 0%. That push is a
+// passive open too, not a reading, and must not erase the book's real progress on the server.
+func TestPluginKnownDocumentDoesNotRewindToZero(t *testing.T) {
+	server, token := browseTestServer(t)
+	store, err := reading.Open(filepath.Join(t.TempDir(), "reading.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.reading = store
+	server.readingSync = reading.NewSyncCoordinator(store)
+	known := strings.Repeat("cd", 16)
+	if _, err := server.readingSync.Record("reader", "books", "a1", reading.SyncProgress{
+		Document: known, Progress: "/body/p[9]", Percentage: 0.62, Device: "phone", DeviceID: "phone-1", Timestamp: 100,
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"progress":"/body/p[1]","percentage":0,"timestamp":` + strconv.FormatInt(time.Now().UnixMilli(), 10) + `}`
+	request := httptest.NewRequest(http.MethodPut, "/api/koreader/v1/progress/"+known, strings.NewReader(body))
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	server.koReaderPlugin(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", response.Code, response.Body.String())
+	}
+	position, ok := store.Get("reader", "books", "a1")
+	if !ok {
+		t.Fatal("book a1 disappeared")
+	}
+	if position.Fraction < 0.6 {
+		t.Fatalf("a passive open at page one rewound the linked book: fraction = %v, want the stored 0.62", position.Fraction)
+	}
+}
+
 // The same first link, but the copy was read offline to 90% while the library sat at 62%. That is progress, not a
 // passive open: a passive open can only ever be behind the position it is compared with, so discarding this would
 // throw away real reading in the name of protecting real reading.

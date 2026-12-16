@@ -108,6 +108,36 @@ describe("Markdown", () => {
     expect(count(html, "<li")).toBe(2);
   });
 
+
+  it("does not throw on malformed percent escapes in an image path", () => {
+    for (const source of ["![photo](50%)", "![photo](%ZZ.png)", "![photo](%E0%A4%A)"]) {
+      expect(() => render(source)).not.toThrow();
+    }
+    expect(render("![photo](%ZZ.png)")).toContain("photo");
+  });
+
+  it("keeps safe links as anchors and renders an unsafe scheme as plain text", () => {
+    const safe = render("[site](https://example.com) and [local](/notes/a) and [mail](mailto:a@b.test)");
+    expect(safe).toContain('href="https://example.com"');
+    expect(safe).toContain('href="/notes/a"');
+    expect(safe).toContain('href="mailto:a@b.test"');
+
+    const unsafe = render("[click](javascript:alert(1))");
+    expect(unsafe).not.toContain('href="javascript:');
+    expect(unsafe).toContain("click");
+    expect(unsafe).not.toContain("<a");
+
+    expect(render("[x](vbscript:alert(1))")).not.toContain("<a");
+    expect(render("[x](data:text/html,hi)")).not.toContain("<a");
+  });
+
+  it("rejects a link target that begins with a C0 control character", () => {
+    const html = render("[x](\u0001data:text/html,hi)");
+    expect(html).not.toContain("<a");
+    expect(html).not.toContain("href=");
+    expect(html).toContain("x");
+  });
+
   it("keeps a sub-list that starts after a blank line inside its item", () => {
     const html = render("- Reference:\n\n  - Hermes\n  - Linux\n\n- People\n");
     expect(count(html, "<ul")).toBe(2);

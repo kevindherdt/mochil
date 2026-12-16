@@ -81,26 +81,67 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
+  const trackRef = useRef<NowPlayingTrack | undefined>(undefined);
+  useEffect(() => {
+    trackRef.current = track;
+  }, [track]);
 
-  const play = useCallback((next: NowPlayingTrack) => {
-    // Same track again is a no-op: togglePlay handles pause/resume, and re-setting it would restart playback.
-    setStandalone((current) => (current?.id === next.id ? current : next));
-    setQueue([]);
-    setCursor(-1);
-    setPosition(0);
-    setDuration(0);
-    setIsPlaying(true);
+  // When the incoming track points at the same stream URL the audio element's src does not change, so
+  // `loadedmetadata` never fires again. Reset the element (or preserve its position for a same-track retap) and
+  // sync the transport from what the element actually knows instead of zeroing duration state.
+  const syncSameStream = useCallback((nextTrack: NowPlayingTrack, restart: boolean) => {
+    const element = audioRef.current;
+    if (element === null) {
+      setPosition(0);
+      setDuration(0);
+      return;
+    }
+    if (!restart) {
+      setPosition(element.currentTime);
+      if (Number.isFinite(element.duration)) setDuration(element.duration);
+      return;
+    }
+    const wanted = nextTrack.startAt ?? 0;
+    const start =
+      wanted > 0 && (!Number.isFinite(element.duration) || wanted < element.duration - RESUME_TAIL_SECONDS)
+        ? wanted
+        : 0;
+    element.currentTime = start;
+    setPosition(start);
+    if (Number.isFinite(element.duration)) setDuration(element.duration);
   }, []);
 
+  const play = useCallback((next: NowPlayingTrack) => {
+    const current = trackRef.current;
+    const sameTrack = current?.id === next.id;
+    const sameStream = current !== undefined && current.streamUrl === next.streamUrl;
+    // Same track again is a no-op: togglePlay handles pause/resume, and re-setting it would restart playback.
+    setStandalone((currentStandalone) => (currentStandalone?.id === next.id ? currentStandalone : next));
+    setQueue([]);
+    setCursor(-1);
+    if (sameStream) syncSameStream(next, !sameTrack);
+    else {
+      setPosition(0);
+      setDuration(0);
+    }
+    setIsPlaying(true);
+  }, [syncSameStream]);
+
   const playQueue = useCallback((tracks: NowPlayingTrack[], startIndex = 0) => {
-    if (tracks[startIndex] === undefined) return;
+    const next = tracks[startIndex];
+    if (next === undefined) return;
+    const current = trackRef.current;
+    const sameStream = current !== undefined && current.streamUrl === next.streamUrl;
     setStandalone(undefined);
     setQueue(tracks);
     setCursor(startIndex);
-    setPosition(0);
-    setDuration(0);
+    if (sameStream) syncSameStream(next, true);
+    else {
+      setPosition(0);
+      setDuration(0);
+    }
     setIsPlaying(true);
-  }, []);
+  }, [syncSameStream]);
 
   // A track played on its own has no cursor, so a track queued behind it was lost: `advance` saw cursor -1 and
   // stopped when the first one ended. Queueing behind a standalone track now makes it the head of a queue — the same
@@ -131,34 +172,49 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setIsPlaying(false);
         return current;
       }
-      setPosition(0);
-      setDuration(0);
+      const nextTrack = queue[current + 1];
+      const sameStream = nextTrack !== undefined && trackRef.current?.streamUrl === nextTrack.streamUrl;
+      if (sameStream && nextTrack !== undefined) syncSameStream(nextTrack, true);
+      else {
+        setPosition(0);
+        setDuration(0);
+      }
       setIsPlaying(true);
       return current + 1;
     });
-  }, [queue.length]);
+  }, [queue, syncSameStream]);
 
   const togglePlay = useCallback(() => setIsPlaying((was) => !was), []);
 
   const next = useCallback(() => {
     setCursor((current) => {
       if (current === -1 || current + 1 >= queue.length) return current;
-      setPosition(0);
-      setDuration(0);
+      const nextTrack = queue[current + 1];
+      const sameStream = nextTrack !== undefined && trackRef.current?.streamUrl === nextTrack.streamUrl;
+      if (sameStream && nextTrack !== undefined) syncSameStream(nextTrack, true);
+      else {
+        setPosition(0);
+        setDuration(0);
+      }
       setIsPlaying(true);
       return current + 1;
     });
-  }, [queue.length]);
+  }, [queue, syncSameStream]);
 
   const previous = useCallback(() => {
     setCursor((current) => {
       if (current <= 0) return current;
-      setPosition(0);
-      setDuration(0);
+      const nextTrack = queue[current - 1];
+      const sameStream = nextTrack !== undefined && trackRef.current?.streamUrl === nextTrack.streamUrl;
+      if (sameStream && nextTrack !== undefined) syncSameStream(nextTrack, true);
+      else {
+        setPosition(0);
+        setDuration(0);
+      }
       setIsPlaying(true);
       return current - 1;
     });
-  }, []);
+  }, [queue, syncSameStream]);
 
   const [volume, setVolumeState] = useState(1);
   const setVolume = useCallback((value: number) => {

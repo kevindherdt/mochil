@@ -3,12 +3,15 @@ package web
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -25,6 +28,24 @@ func avatarCall(m *multiServer, method, path, contentType string, body []byte) *
 func tinyPNG() []byte {
 	picture := image.NewRGBA(image.Rect(0, 0, 2, 2))
 	picture.Set(0, 0, color.RGBA{R: 255, A: 255})
+	var out bytes.Buffer
+	_ = png.Encode(&out, picture)
+	return out.Bytes()
+}
+
+// patternedPNG makes a large, incompressible PNG so overlapping writes have a wide window to race in.
+func patternedPNG(side int, seed uint8) []byte {
+	picture := image.NewRGBA(image.Rect(0, 0, side, side))
+	for y := 0; y < side; y++ {
+		for x := 0; x < side; x++ {
+			picture.SetRGBA(x, y, color.RGBA{
+				R: uint8(x*7 + y*13 + int(seed)),
+				G: uint8(x*17 + y*3 + int(seed)*5),
+				B: uint8((x^y)*11 + int(seed)*7),
+				A: 255,
+			})
+		}
+	}
 	var out bytes.Buffer
 	_ = png.Encode(&out, picture)
 	return out.Bytes()
@@ -101,5 +122,49 @@ func TestAvatarBackgroundPictureIsCheckedStoredServedAndRemoved(t *testing.T) {
 	}
 	if !strings.Contains(avatarCall(m, http.MethodGet, "/api/avatar/models", "", nil).Body.String(), `"scene":""`) && strings.Contains(avatarCall(m, http.MethodGet, "/api/avatar/models", "", nil).Body.String(), `"scene":"image"`) {
 		t.Fatal("removing the picture must also end the scene that showed it")
+	}
+}
+
+func TestAvatarBackgroundConcurrentWritesNeverMix(t *testing.T) {
+	m, _ := avatarFixture(t)
+	file := m.avatarBackgroundFile()
+	pictures := [][]byte{patternedPNG(96, 1), patternedPNG(144, 2)}
+	const workers = 8
+	const rounds = 12
+	for round := 0; round < rounds; round++ {
+		var group sync.WaitGroup
+		problems := make(chan string, workers)
+		for worker := 0; worker < workers; worker++ {
+			group.Add(1)
+			go func(worker int) {
+				defer group.Done()
+				if worker == workers-1 && round%3 == 0 {
+					response := avatarCall(m, http.MethodDelete, "/api/avatar/background", "", nil)
+					if response.Code != http.StatusNoContent {
+						problems <- fmt.Sprintf("delete returned %d", response.Code)
+					}
+					return
+				}
+				response := avatarCall(m, http.MethodPut, "/api/avatar/background", "image/png", pictures[worker%len(pictures)])
+				if response.Code != http.StatusOK {
+					problems <- fmt.Sprintf("put returned %d: %s", response.Code, response.Body.String())
+				}
+			}(worker)
+		}
+		group.Wait()
+		close(problems)
+		for problem := range problems {
+			t.Fatalf("round %d: %s", round, problem)
+		}
+		data, err := os.ReadFile(file)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			t.Fatalf("round %d: read background: %v", round, err)
+		}
+		if !bytes.Equal(data, pictures[0]) && !bytes.Equal(data, pictures[1]) {
+			t.Fatalf("round %d: background (%d bytes) is not one of the uploaded pictures", round, len(data))
+		}
 	}
 }

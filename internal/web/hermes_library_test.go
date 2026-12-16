@@ -115,6 +115,67 @@ func TestMatchAudioItemsForgivesATypoOnlyWhenNothingMatchesExactly(t *testing.T)
 	}
 }
 
+func TestHermesPlaySaveFailureIsReported(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "IU", "Lilac.mp3")
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("lilac"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := audio.NewStore("music", root, "")
+	if _, err := store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	blocker := filepath.Join(t.TempDir(), "not-a-directory")
+	if err := os.WriteFile(blocker, []byte("file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := &multiServer{
+		cfg: MultiConfig{
+			Username:   "Kev",
+			AudioState: filepath.Join(blocker, "audio.json"),
+			Hermes:     appconfig.Hermes{URL: "http://127.0.0.1:1", Key: "secret", Name: "Lyana"},
+		},
+		libraries: []Library{{ID: "music", Name: "Music", Kind: "music", Audio: store}},
+	}
+	w := httptest.NewRecorder()
+	m.apiHermes(w, httptest.NewRequest(http.MethodPost, "/api/hermes/chat", strings.NewReader(`{"session":"c1234567890abcdef","message":"can u play lilac"}`)))
+	if w.Code != http.StatusInternalServerError || !strings.Contains(w.Body.String(), "play history") {
+		t.Fatalf("a failed play-history save must be reported: %d %s", w.Code, w.Body.String())
+	}
+	sessionKey := m.hermesSessionPrefix(httptest.NewRequest(http.MethodPost, "/api/hermes/chat", nil)) + "c1234567890abcdef"
+	if got := m.hermesPlayStore().merge(sessionKey, nil); len(got) != 0 {
+		t.Fatalf("a failed save left the play in memory: %#v", got)
+	}
+}
+
+func TestHermesPlayForgetFailureIsReported(t *testing.T) {
+	blocker := filepath.Join(t.TempDir(), "not-a-directory")
+	if err := os.WriteFile(blocker, []byte("file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := &multiServer{cfg: MultiConfig{
+		Username:   "Kev",
+		AudioState: filepath.Join(blocker, "audio.json"),
+		Hermes:     appconfig.Hermes{URL: "http://127.0.0.1:1", Key: "secret", Name: "Lyana"},
+	}}
+	sessionKey := m.hermesSessionPrefix(httptest.NewRequest(http.MethodGet, "/", nil)) + "c1234567890abcdef"
+	store := m.hermesPlayStore()
+	store.mu.Lock()
+	store.chats[sessionKey] = []hermesPlay{{At: 1, User: "play lilac", Reply: "Found it"}}
+	store.mu.Unlock()
+	w := httptest.NewRecorder()
+	m.apiHermes(w, httptest.NewRequest(http.MethodDelete, "/api/hermes/chats/c1234567890abcdef", nil))
+	if w.Code != http.StatusInternalServerError || !strings.Contains(w.Body.String(), "chat history") {
+		t.Fatalf("a failed chat-history delete must be reported: %d %s", w.Code, w.Body.String())
+	}
+	if got := store.merge(sessionKey, nil); len(got) != 2 {
+		t.Fatalf("a failed forget removed the play from memory: %#v", got)
+	}
+}
+
 func TestPlayExchangesComeBackInTheirPlaceWithTheirCards(t *testing.T) {
 	store := newHermesPlayStore(filepath.Join(t.TempDir(), "plays.json"))
 	card := hermesCard{ID: "7", Library: "music", Title: "Lilac"}

@@ -43,6 +43,19 @@ type waitingKoSync struct {
 	attempted uint64 // digest generation this update was replayed against, 0 = never
 }
 
+// waitingKoSyncSupersedes reports whether incoming should replace an existing queued update for the same
+// user and document. A fresh request is newer than a replay carrying a generation; otherwise the timestamp
+// decides, with equal timestamps letting a fresh request replace an older queued one.
+func waitingKoSyncSupersedes(incoming, existing waitingKoSync) bool {
+	if existing.attempted != 0 && incoming.attempted == 0 {
+		return true
+	}
+	if incoming.attempted != 0 && existing.attempted == 0 {
+		return false
+	}
+	return incoming.progress.Timestamp >= existing.progress.Timestamp
+}
+
 const maximumWaitingKoSync = 64
 
 type koSyncDigest struct {
@@ -200,8 +213,11 @@ func (m *multiServer) replayKoSyncQueue(generation uint64) int {
 		// not turn into a refresh loop.
 		if !m.placeKoSyncUpdate(update.username, update.progress, generation) {
 			update.attempted = generation
+			key := waitingKoSyncKey(update.username, update.progress.Document)
 			d.mu.Lock()
-			d.waiting[waitingKoSyncKey(update.username, update.progress.Document)] = update
+			if existing, known := d.waiting[key]; !known || waitingKoSyncSupersedes(update, existing) {
+				d.waiting[key] = update
+			}
 			d.mu.Unlock()
 		}
 	}
@@ -223,8 +239,13 @@ func (m *multiServer) noteUnmatchedKoSyncAt(username string, progress koSyncProg
 		d.waiting = make(map[string]waitingKoSync)
 	}
 	key := waitingKoSyncKey(username, progress.Document)
-	if _, known := d.waiting[key]; known || len(d.waiting) < maximumWaitingKoSync {
-		d.waiting[key] = waitingKoSync{username: username, progress: progress, attempted: attempted}
+	incoming := waitingKoSync{username: username, progress: progress, attempted: attempted}
+	if existing, known := d.waiting[key]; known {
+		if waitingKoSyncSupersedes(incoming, existing) {
+			d.waiting[key] = incoming
+		}
+	} else if len(d.waiting) < maximumWaitingKoSync {
+		d.waiting[key] = incoming
 	}
 	if d.told == nil {
 		d.told = make(map[string]time.Time)

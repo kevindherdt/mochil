@@ -71,6 +71,20 @@ class VideoPlaybackAuthorizationTest {
     }
 
     @Test
+    fun `fallback headers reach only the fallback origin and survive the queue`() {
+        val entry = entry("https://debrid.example/a", mapOf("X-Api-Key" to "debrid-key")).copy(
+            fallbackUrl = "https://jelly.example/Videos/m1/stream",
+            fallbackAuthorization = emby,
+        )
+        val decoded = decodeVideoPlaybackQueue(encodeVideoPlaybackQueue(VideoPlaybackQueue(listOf(entry), 0)))
+
+        assertEquals(emby, decoded?.entries?.single()?.fallbackAuthorization)
+        val scoped = videoPlaybackHeadersByOrigin(decoded!!.entries)
+        assertEquals(emby, scoped["https://jelly.example:443"])
+        assertEquals(mapOf("X-Api-Key" to "debrid-key"), scoped["https://debrid.example:443"])
+    }
+
+    @Test
     fun `a header a request cannot carry is dropped when the queue is decoded`() {
         val hostile = """
             {"entries":[{"library":"l","item":"i","title":"t","url":"https://jelly.example/x","headers":"",

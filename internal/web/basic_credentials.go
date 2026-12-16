@@ -45,7 +45,8 @@ func (a *sessionAuth) basicIdentity(username, password string) (accounts.Identit
 	}
 	a.mu.Unlock()
 	// bcrypt runs for tens of milliseconds. Anything that changes an account in
-	// that window clears the memo, and this check refuses to put the result back.
+	// that window clears the memo, and rememberBasic refuses to put the result
+	// back if the generation moved.
 	generation := a.credentialGeneration.Load()
 	identity, valid := a.authenticateCredentials(username, password)
 	if !valid {
@@ -53,16 +54,21 @@ func (a *sessionAuth) basicIdentity(username, password string) (accounts.Identit
 		// authenticator accepted enters the map.
 		return accounts.Identity{}, false
 	}
-	if a.credentialGeneration.Load() != generation {
+	if !a.rememberBasic(key, identity, generation, now) {
 		return accounts.Identity{}, false
 	}
-	a.rememberBasic(key, identity, now)
 	return identity, true
 }
 
-func (a *sessionAuth) rememberBasic(key [32]byte, identity accounts.Identity, now time.Time) {
+func (a *sessionAuth) rememberBasic(key [32]byte, identity accounts.Identity, generation uint64, now time.Time) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	// forgetCredentials bumps the generation before it takes a.mu to clear the
+	// map. Re-checking under a.mu here means an interleaving between the earlier
+	// check and this insert cannot leave the old password in the cleared map.
+	if a.credentialGeneration.Load() != generation {
+		return false
+	}
 	if a.credentials == nil {
 		a.credentials = make(map[[32]byte]basicCredential)
 	}
@@ -77,6 +83,7 @@ func (a *sessionAuth) rememberBasic(key [32]byte, identity accounts.Identity, no
 		delete(a.credentials, oldestKey)
 	}
 	a.credentials[key] = basicCredential{identity: identity, expires: now.Add(basicCredentialLifetime)}
+	return true
 }
 
 // forgetCredentials discards every memoized Basic-auth result. Account

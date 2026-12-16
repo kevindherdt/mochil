@@ -113,6 +113,8 @@ data class VideoPlaybackVersion(
     val url: String = "",
     val fallbackUrl: String = "",
     val headers: Map<String, String> = emptyMap(),
+    /** Headers the fallback link's host may receive when it is on another origin than [url]. */
+    val fallbackHeaders: Map<String, String> = emptyMap(),
     /** Whether the service behind this copy already holds it, so it starts at once; null when the source cannot say. */
     val cached: Boolean? = null,
 ) {
@@ -128,6 +130,7 @@ internal data class VideoPlaybackPreparation(
     val url: String,
     val fallbackUrl: String = "",
     val headers: Map<String, String> = emptyMap(),
+    val fallbackHeaders: Map<String, String> = emptyMap(),
     val versions: List<VideoPlaybackVersion> = emptyList(),
 )
 

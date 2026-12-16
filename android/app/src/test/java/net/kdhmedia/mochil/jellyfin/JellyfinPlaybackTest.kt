@@ -2,6 +2,8 @@ package net.kdhmedia.mochil.jellyfin
 
 import net.kdhmedia.mochil.playback.PlaybackQuality
 import net.kdhmedia.mochil.video.VideoItem
+import net.kdhmedia.mochil.video.videoPlaybackHeadersByOrigin
+import net.kdhmedia.mochil.video.videoPlaybackQueue
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -127,6 +129,52 @@ class JellyfinPlaybackTest {
     }
 
     @Test
+    fun `a server-origin transcode fallback carries the jellyfin authorization`() {
+        val body = """
+            {"PlaySessionId":"ps-1","MediaSources":[{"Id":"ms-1","Name":"1080p","Path":"https://cdn.example/movie.mkv",
+             "TranscodingUrl":"/Videos/m1/stream?Static=true"}]}
+        """.trimIndent()
+        val queue = videoPlaybackQueue(listOf(item()), item(), source(Recording(body)), PlaybackQuality.Maximum)
+        val entry = queue.entries.single()
+
+        assertEquals("https://cdn.example/movie.mkv", entry.url)
+        assertEquals("https://jelly.example/Videos/m1/stream?Static=true", entry.fallbackUrl)
+        val scoped = videoPlaybackHeadersByOrigin(queue.entries)
+        val server = scoped["https://jelly.example:443"].orEmpty()
+        assertTrue(
+            "the fallback on the server's own origin authenticates",
+            server.keys.any { it.equals("X-Emby-Authorization", ignoreCase = true) },
+        )
+        assertTrue("with this connection's token", server.values.any { it.contains("token-1") })
+        val debrid = scoped["https://cdn.example:443"].orEmpty()
+        assertFalse(
+            "the debrid origin never gets the Jellyfin token",
+            debrid.keys.any { it.equals("X-Emby-Authorization", ignoreCase = true) },
+        )
+    }
+
+    @Test
+    fun `a relative media source path resolves against the server and keeps its authorization`() {
+        val body = """
+            {"PlaySessionId":"ps-1","MediaSources":[{"Id":"ms-1","Name":"1080p","Path":"/Videos/m1/stream?Static=true"}]}
+        """.trimIndent()
+        val prepared = source(Recording(body)).preparePlayback(item(), PlaybackQuality.Maximum)
+
+        assertEquals("https://jelly.example/Videos/m1/stream?Static=true", prepared.url)
+        assertTrue(
+            "a server-relative path still authenticates on the server's origin",
+            prepared.headers.keys.any { it.equals("X-Emby-Authorization", ignoreCase = true) },
+        )
+        assertEquals("https://jelly.example/Videos/m1/stream?Static=true", prepared.versions.single().url)
+
+        val queue = videoPlaybackQueue(listOf(item()), item(), source(Recording(body)), PlaybackQuality.Maximum)
+        val scoped = videoPlaybackHeadersByOrigin(queue.entries)
+        assertTrue(
+            scoped["https://jelly.example:443"].orEmpty().keys.any { it.equals("X-Emby-Authorization", ignoreCase = true) },
+        )
+    }
+
+    @Test
     fun `the fallback is the transcode the server named, and nothing when it named none`() {
         val body = """
             {"PlaySessionId":"ps-1","MediaSources":[{"Id":"ms-1","Name":"1080p","Path":"https://cdn.example/def",
@@ -153,7 +201,7 @@ class JellyfinPlaybackTest {
               {"Id":"ms-1","Name":"1080p debrid","Path":"https://cdn.example/a","Size":2147483648,"Bitrate":12000000,
                "aiostreams":{"resolution":"1080p","quality":"BluRay","visualTags":["HDR"],"audioTags":["DDP"],
                  "languages":["English"],"indexer":"Torrentio","releaseGroup":"GRP"}},
-              {"Id":"m1","Name":"AIOStreams","Type":"Placeholder","Container":"mp4",
+              {"Id":"m1","Name":"Media server","Type":"Placeholder","Container":"mp4",
                "aiostreams":{"notice":"No compatible stream"}},
               {"Id":"ms-3","Container":"mkv"}]}
         """.trimIndent()
@@ -180,7 +228,7 @@ class JellyfinPlaybackTest {
     fun `a notice row says why nothing plays instead of pretending to be a version`() {
         val notice = """
             {"PlaySessionId":"ps-1","MediaSources":[
-              {"Id":"m1","Name":"AIOStreams","Type":"Placeholder","Protocol":"Http","Container":"mp4",
+              {"Id":"m1","Name":"Media server","Type":"Placeholder","Protocol":"Http","Container":"mp4",
                "Path":"https://jelly.example/notice?reason=none","aiostreams":{"notice":"/notice"}}]}
         """.trimIndent()
         val failure = assertThrows(JellyfinError.NoCompatibleStream::class.java) {

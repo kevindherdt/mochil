@@ -70,9 +70,12 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { client.changeServerAddress(credential, value) } }
                 .onSuccess { updated ->
-                    store.save(updated)
-                    sessionVersion += 1
-                    mutableState.value = LoginState(serverUrl = updated.serverUrl, connected = true, sessionVersion = sessionVersion, notice = "Server address updated.")
+                    if (store.save(updated)) {
+                        sessionVersion += 1
+                        mutableState.value = LoginState(serverUrl = updated.serverUrl, connected = true, sessionVersion = sessionVersion, notice = "Server address updated.")
+                    } else {
+                        update { copy(loading = false, error = "Could not save the updated server address on this device.") }
+                    }
                 }
                 .onFailure { failure -> update { copy(loading = false, error = failure.message ?: "Could not change the server address.") } }
         }
@@ -93,7 +96,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                     // Encrypting with the platform Keystore is disk and CPU work, and it can fail on a
                     // device whose key was invalidated. Doing it here keeps it off the main thread and
                     // inside the failure path instead of crashing the app after a successful sign-in.
-                    store.save(credential)
+                    if (!store.save(credential)) error("Could not save this device connection.")
                     credential
                 }
             }.onSuccess { credential ->
@@ -126,8 +129,12 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                             return@launch
                         }
                         result.getOrNull()?.let { credential ->
-                            store.save(credential); DeviceSessionEvents.connected(); sessionVersion += 1
-                            mutableState.value = LoginState(connected = true, sessionVersion = sessionVersion)
+                            if (withContext(Dispatchers.IO) { store.save(credential) }) {
+                                DeviceSessionEvents.connected(); sessionVersion += 1
+                                mutableState.value = LoginState(connected = true, sessionVersion = sessionVersion)
+                            } else {
+                                update { copy(loading = false, pairingCode = "", pairingUrl = "", error = "Could not save this device connection.") }
+                            }
                             return@launch
                         }
                     }

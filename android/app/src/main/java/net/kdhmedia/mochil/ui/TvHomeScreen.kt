@@ -7,6 +7,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -105,7 +106,7 @@ internal fun TvHomeScreen(
             state.loading && empty -> Unit
             state.error != null -> runCatching { retryFocus.requestFocus() }
             empty -> focusRail()
-            else -> runCatching { firstFocus.requestFocus() }
+            else -> firstFocus.requestFocusSoon()
         }
     }
     val firstWatching = state.watching.firstOrNull()
@@ -154,10 +155,11 @@ internal fun TvHomeScreen(
                     }
                     // One row per video library. Without these Home was two resume rails over an empty backdrop,
                     // so the only way to see what the catalogue held was to leave Home for the rail.
-                    shelves.forEach { shelf ->
+                    shelves.forEachIndexed { index, shelf ->
                         item(key = "shelf-${shelf.libraryId}") {
                             TvSection(shelf.title, shelf.items, { catalogueItemIdentityKey(it.libraryId, it.id) }, authorizationHeader, onWatch, null,
-                                firstFocus = null,
+                                // With no resume rails the first shelf is the only thing a viewer may open Home on.
+                                firstFocus = firstFocus.takeIf { index == 0 && firstWatching == null && state.listening.isEmpty() },
                                 art = { videoArtworkUrl(it) }, name = { tvShelfName(it) }, detail = { tvShelfDetail(it) }, progress = VideoItem::progressFraction,
                                 onFocused = { focus.value = TvHomeFocus(shelf.title, tvShelfName(it), tvShelfDetail(it), videoArtworkUrl(it), it.progressFraction, it.overview, videoBackdropUrl(it)) })
                         }
@@ -185,23 +187,33 @@ private fun TvHomeHeader(focus: androidx.compose.runtime.MutableState<TvHomeFocu
     // Text over art, not a page. Measured on a 960x540 box: the old header ran a 37.5dp title and a 21dp line with
     // 20dp of air above it, so the whole billboard block sat 47% down the screen before the first rail. The sheet's
     // numbers are 28dp title, 12dp metadata, a two-line 12dp synopsis, inside the top third.
-    Column(Modifier.fillMaxWidth(.7f).padding(start = 8.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (shown != null) {
-            // No eyebrow. The billboard names the item the rail under it carries, and that rail already has its own
-            // small-caps header: printing "CONTINUE WATCHING" above the title and again five dp below it was the same
-            // words twice on a 540dp screen, for 16dp the next row wanted.
-            // One line unless the title needs two: minLines = 2 reserved a whole extra line under every short title,
-            // which on a 540dp TV was a third of the height the next row needed.
-            Text(shown.title, style = heroTitle, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val line = listOf(shown.detail, shown.progress.takeIf { it >= .01f }?.let { "${(it * 100).toInt()}% ${if (shown.label == "Continue listening") "listened" else "watched"}" }.orEmpty()).filter(String::isNotBlank).joinToString(" · ")
+    // The block is a fixed four rows whether or not this item has a second title line, a metadata line and a synopsis.
+    // The rails sit under it, so a title that needed two lines pushed every row 64dp down for one D-pad step and pulled
+    // them back on the next: the cards appeared to bob while the remote moved sideways along a row. Reserving the
+    // tallest case costs the short titles some air and keeps the rows still, which is the trade a ten-foot UI wants.
+    // Nothing focused and nothing to resume: no block at all, so a fresh library keeps its empty state where the sheet
+    // put it. Once there is content the block below is a fixed size whatever item the D-pad lands on.
+    if (shown != null) {
+        // No eyebrow. The billboard names the item the rail under it carries, and that rail already has its own
+        // small-caps header: printing "CONTINUE WATCHING" above the title and again five dp below it was the same
+        // words twice on a 540dp screen, for 16dp the next row wanted.
+        // Every state of the block is four rows: a blank line still occupies a line, and the progress track's space is
+        // held by a spacer when the item has none, so the block is the same height for every item.
+        Column(Modifier.fillMaxWidth(.7f).padding(start = 8.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(shown.title, style = heroTitle, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val fraction = shown.progress.takeIf { it >= .01f }
+                ?.let { "${(it * 100).toInt()}% ${if (shown.label == "Continue listening") "listened" else "watched"}" }
+                .orEmpty()
+            val line = listOf(shown.detail, fraction).filter(String::isNotBlank).joinToString(" · ")
             // 12dp at label weight: the sheet's number, and the same size as the synopsis so the block under the title
             // reads as one note rather than a heading with a caption.
-            if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(line.ifBlank { " " }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             // Two lines of story is what tells one unfamiliar cover from another; a synopsis that would need a third
             // line is the detail page's job, so this stops at two and ellipsises instead of pushing the rails down.
-            if (shown.overview.isNotBlank()) Text(shown.overview, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            // A billboard without its progress is just a poster: how far in you are is the reason to resume.
-            if (shown.progress >= .01f) TvProgressBar(shown.progress, Modifier.widthIn(max = 220.dp).fillMaxWidth(.45f).padding(top = 2.dp), height = 4.dp)
+            Text(shown.overview.ifBlank { " " }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // A billboard without its progress is just a poster: how far in you are is the reason to resume. The space it
+            // takes is held either way, so an item without progress does not shorten the block.
+            if (shown.progress >= .01f) TvProgressBar(shown.progress, Modifier.widthIn(max = 220.dp).fillMaxWidth(.45f).padding(top = 2.dp), height = 4.dp) else Spacer(Modifier.height(6.dp))
         }
     }
 }

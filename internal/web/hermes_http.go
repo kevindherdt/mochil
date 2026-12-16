@@ -349,85 +349,6 @@ type hermesMessage struct {
 	Cards []hermesCard `json:"cards,omitempty"`
 }
 
-// hermesChatOne opens, renames or deletes one chat.
-func (m *multiServer) hermesChatOne(w http.ResponseWriter, r *http.Request, id string) {
-	settings := m.hermesSettings()
-	if !hermesConfigured(settings) || !hermesChatIDPattern.MatchString(id) {
-		http.NotFound(w, r)
-		return
-	}
-	path := "/api/sessions/" + url.PathEscape(m.hermesSessionPrefix(r)+id)
-	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
-	defer cancel()
-	switch r.Method {
-	case http.MethodGet:
-		response, err := hermesCall(ctx, settings, http.MethodGet, path+"/messages", nil, "")
-		if err != nil {
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "The assistant endpoint is not reachable"})
-			return
-		}
-		defer response.Body.Close()
-		if response.StatusCode == http.StatusNotFound {
-			writeJSON(w, http.StatusOK, map[string]any{"messages": m.hermesPlayStore().merge(m.hermesSessionPrefix(r)+id, []hermesMessage{})})
-			return
-		}
-		var body struct {
-			Data []struct {
-				Role    string `json:"role"`
-				Content any    `json:"content"`
-			} `json:"data"`
-		}
-		if response.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(response.Body, 16<<20)).Decode(&body) != nil {
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "The assistant endpoint refused the request"})
-			return
-		}
-		messages := []hermesMessage{}
-		for _, item := range body.Data {
-			text, _ := item.Content.(string)
-			if (item.Role != "user" && item.Role != "assistant") || strings.TrimSpace(text) == "" {
-				continue
-			}
-			messages = append(messages, hermesMessage{Role: item.Role, Text: text})
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"messages": m.hermesPlayStore().merge(m.hermesSessionPrefix(r)+id, messages)})
-	case http.MethodPatch:
-		var input struct {
-			Title string `json:"title"`
-		}
-		title := ""
-		if err := decodeJSONRequest(w, r, 4<<10, &input, true); err == nil {
-			title = strings.TrimSpace(input.Title)
-		}
-		if title == "" || len(title) > 200 {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "A title is required"})
-			return
-		}
-		body, _ := json.Marshal(map[string]string{"title": title})
-		hermesRelay(w, ctx, settings, http.MethodPatch, path, body)
-	case http.MethodDelete:
-		m.hermesPlayStore().forget(m.hermesSessionPrefix(r) + id)
-		hermesRelay(w, ctx, settings, http.MethodDelete, path, nil)
-	default:
-		w.Header().Set("Allow", "GET, PATCH, DELETE")
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-	}
-}
-
-// hermesRelay performs a Hermes call and answers with a small JSON result.
-func hermesRelay(w http.ResponseWriter, ctx context.Context, settings appconfig.Hermes, method, path string, body []byte) {
-	response, err := hermesCall(ctx, settings, method, path, body, "")
-	if err != nil {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "The assistant endpoint is not reachable"})
-		return
-	}
-	defer response.Body.Close()
-	if response.StatusCode >= 300 && response.StatusCode != http.StatusNotFound {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "The assistant endpoint refused the request"})
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
-}
-
 // hermesAttachmentParts converts attachments into chat content parts, or returns a sentence saying why one cannot
 // be sent. Images go as data URLs; plain-text files are inlined as text, which works on every model; anything else
 // (a PDF, a Word file) is refused with a reason instead of being silently dropped — a person who attached their
@@ -477,7 +398,10 @@ func (m *multiServer) hermesChat(w http.ResponseWriter, r *http.Request) {
 	if cards, reply := m.hermesPlayLookup(m.readingAccount(r), input.Message, settings); len(cards) > 0 {
 		sessionKey := m.hermesSessionPrefix(r) + input.Session
 		before := m.hermesMessageCount(r.Context(), "/api/sessions/"+url.PathEscape(sessionKey))
-		m.hermesPlayStore().add(sessionKey, hermesPlay{At: time.Now().UnixNano(), Before: before, User: input.Message, Reply: reply, Cards: cards})
+		if err := m.hermesPlayStore().add(sessionKey, hermesPlay{At: time.Now().UnixNano(), Before: before, User: input.Message, Reply: reply, Cards: cards}); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not save the play history"})
+			return
+		}
 		stream := newHermesStreamWriter(w)
 		stream.begin()
 		stream.write(hermesCardsEvent(cards))
@@ -535,9 +459,9 @@ func (m *multiServer) hermesChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response := upstream.response
-	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
 		message, _ := io.ReadAll(io.LimitReader(response.Body, 2<<10))
+		_ = response.Body.Close()
 		if stream.open {
 			stream.fail(fmt.Sprintf("Hermes refused the request (%d)", response.StatusCode))
 		} else {

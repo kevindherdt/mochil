@@ -40,6 +40,9 @@ type Executor struct {
 
 var ErrManualReview = errors.New("managed ingest requires manual review")
 
+// planJournalHook is a test seam inside Plan after the journal has been read and before it is changed.
+var planJournalHook func()
+
 func NewExecutor(sourceRoot, targetRoot string, journal *JournalStore, maxFileBytes int64) (*Executor, error) {
 	if journal == nil || maxFileBytes < 1 {
 		return nil, errors.New("managed ingest requires a journal and a positive file limit")
@@ -104,16 +107,18 @@ func (e *Executor) Plan(entries []PlanEntry) (Transaction, error) {
 			Size:          info.Size(),
 		})
 	}
-	journal, err := e.journal.Load()
+	if planJournalHook != nil {
+		planJournalHook()
+	}
+	err = e.journal.Update(func(journal *Journal) error {
+		journal.Transactions = journalWithRoom(journal.Transactions, maximumTransactions-1)
+		if len(journal.Transactions) >= maximumTransactions {
+			return errors.New("managed ingest journal is full")
+		}
+		journal.Transactions = append(journal.Transactions, transaction)
+		return nil
+	})
 	if err != nil {
-		return Transaction{}, err
-	}
-	journal.Transactions = journalWithRoom(journal.Transactions, maximumTransactions-1)
-	if len(journal.Transactions) >= maximumTransactions {
-		return Transaction{}, errors.New("managed ingest journal is full")
-	}
-	journal.Transactions = append(journal.Transactions, transaction)
-	if err = e.journal.Save(journal); err != nil {
 		return Transaction{}, err
 	}
 	return transaction, nil
@@ -403,8 +408,19 @@ func (e *Executor) loadTransaction(id string) (Journal, int, Transaction, error)
 }
 
 func (e *Executor) saveTransaction(journal *Journal, index int, transaction Transaction) error {
-	journal.Transactions[index] = transaction
-	return e.journal.Save(*journal)
+	err := e.journal.Update(func(stored *Journal) error {
+		for i := range stored.Transactions {
+			if stored.Transactions[i].ID == transaction.ID {
+				stored.Transactions[i] = transaction
+				return nil
+			}
+		}
+		return os.ErrNotExist
+	})
+	if err == nil && journal != nil && index >= 0 && index < len(journal.Transactions) && journal.Transactions[index].ID == transaction.ID {
+		journal.Transactions[index] = transaction
+	}
+	return err
 }
 
 func newTransactionID() (string, error) {

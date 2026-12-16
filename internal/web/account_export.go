@@ -109,13 +109,14 @@ func (m *multiServer) exportAccount(w http.ResponseWriter, r *http.Request, id s
 		m.accountExportError(w, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="mochil-account-export.json"`)
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(http.StatusOK)
+	guarded := newStallGuard(w)
+	guarded.Header().Set("Content-Type", "application/json; charset=utf-8")
+	guarded.Header().Set("Content-Disposition", `attachment; filename="mochil-account-export.json"`)
+	guarded.Header().Set("Cache-Control", "no-store")
+	guarded.Header().Set("X-Content-Type-Options", "nosniff")
+	guarded.WriteHeader(http.StatusOK)
 	if r.Method == http.MethodGet {
-		_, _ = w.Write(output.Bytes())
+		_, _ = writeAllChunked(guarded, output.Bytes())
 	}
 }
 

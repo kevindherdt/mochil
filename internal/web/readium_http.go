@@ -93,7 +93,7 @@ func (m *multiServer) readiumBook(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Cache-Control", "private, max-age=3600")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		http.ServeContent(w, r, entry, time.Time{}, seeker)
+		http.ServeContent(newStallGuard(w), r, entry, time.Time{}, seeker)
 		return
 	}
 	handle, size, ok := webpub.Open(epub.reader, epub.size, entry)
@@ -115,7 +115,7 @@ func (m *multiServer) readiumBook(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodHead {
 		return
 	}
-	_, _ = io.Copy(w, handle)
+	_, _ = io.Copy(newStallGuard(w), handle)
 }
 
 type epubFile struct {

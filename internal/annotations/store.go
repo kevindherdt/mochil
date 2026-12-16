@@ -243,7 +243,13 @@ func (s *Store) Transfer(fromLibrary, toLibrary string, ids map[string]string) (
 		key     string
 		value   publication
 	}
+	type movedPublication struct {
+		account string
+		source  string
+		target  string
+	}
 	var restored []displaced
+	var moved []movedPublication
 	changed := false
 	for account, books := range s.data.Accounts {
 		for oldID, newID := range ids {
@@ -258,6 +264,7 @@ func (s *Store) Transfer(fromLibrary, toLibrary string, ids map[string]string) (
 			}
 			books[target] = carried
 			delete(books, source)
+			moved = append(moved, movedPublication{account: account, source: source, target: target})
 			changed = true
 		}
 	}
@@ -274,14 +281,14 @@ func (s *Store) Transfer(fromLibrary, toLibrary string, ids map[string]string) (
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		before := s.snapshotLocked()
-		for _, books := range s.data.Accounts {
-			for oldID, newID := range ids {
-				source := publicationKey(fromLibrary, oldID)
-				target := publicationKey(toLibrary, newID)
-				if carried, ok := books[target]; ok {
-					books[source] = carried
-					delete(books, target)
-				}
+		for _, entry := range moved {
+			books := s.data.Accounts[entry.account]
+			if books == nil {
+				continue
+			}
+			if carried, ok := books[entry.target]; ok {
+				books[entry.source] = carried
+				delete(books, entry.target)
 			}
 		}
 		for _, entry := range restored {

@@ -27,8 +27,8 @@ type hermesStreamWriter struct {
 }
 
 func newHermesStreamWriter(w http.ResponseWriter) *hermesStreamWriter {
-	flusher, _ := w.(http.Flusher)
-	return &hermesStreamWriter{w: w, flusher: flusher, started: time.Now()}
+	guarded := newStallGuard(w)
+	return &hermesStreamWriter{w: guarded, flusher: guarded, started: time.Now()}
 }
 
 func (s *hermesStreamWriter) begin() {
@@ -95,7 +95,9 @@ func waitForHermes(stream *hermesStreamWriter, done <-chan hermesUpstream) herme
 }
 
 // pumpHermes copies the upstream body to the browser, adding a waiting event whenever Hermes is silent for a while.
-func pumpHermes(stream *hermesStreamWriter, body io.Reader) {
+// It takes ownership of body and closes it on return.
+func pumpHermes(stream *hermesStreamWriter, body io.ReadCloser) {
+	defer body.Close()
 	chunks := make(chan []byte)
 	finished := make(chan struct{})
 	go func() {

@@ -98,7 +98,7 @@ func serveVideoArtwork(w http.ResponseWriter, r *http.Request, file *os.File, ex
 	}
 	w.Header().Set("Content-Type", mediaType)
 	w.Header().Set("Cache-Control", "private, max-age=86400")
-	http.ServeContent(w, r, filepath.Base(file.Name()), modified, file)
+	http.ServeContent(newStallGuard(w), r, filepath.Base(file.Name()), modified, file)
 }
 
 func (m *multiServer) videoPreviewHTTP(w http.ResponseWriter, r *http.Request) {
@@ -143,7 +143,7 @@ func (m *multiServer) videoPreviewHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Video-Preview-Position", strconv.Itoa(resolved))
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Cache-Control", "private, max-age=86400")
-	http.ServeContent(w, r, "preview.jpg", info.ModTime(), preview)
+	http.ServeContent(newStallGuard(w), r, "preview.jpg", info.ModTime(), preview)
 }
 
 func (m *multiServer) apiVideoPreferences(w http.ResponseWriter, r *http.Request) {
