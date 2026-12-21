@@ -40,6 +40,19 @@ class JellyfinBrowseCatalogsTest {
     }
 
     @Test
+    fun `collection catalogs ride the Movies tab after the film group`() {
+        val withCollections = sections.dropLast(1) + listOf(
+            VideoSection(JELLYFIN_SECTION_COLLECTIONS, listOf(catalog("bundles", "Bundles", "movies"))),
+        ) + sections.takeLast(1)
+
+        assertEquals(
+            listOf("Popular", "Netflix", "Bundles", "Own Name"),
+            jellyfinBrowseCatalogs(withCollections, series = false).map { it.name },
+        )
+        assertTrue("a collection catalog is not offered on the Series tab", jellyfinBrowseCatalogs(withCollections, series = true).none { it.name == "Bundles" })
+    }
+
+    @Test
     fun `the Series tab is the series group and nothing else`() {
         assertEquals(
             listOf("Trending", "HBO Max"),

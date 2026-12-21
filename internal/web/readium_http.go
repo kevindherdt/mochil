@@ -40,7 +40,15 @@ func (m *multiServer) readiumBook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lib, book, ok := m.findBook(parts[0] + "/" + parts[1])
-	if !ok || !isEPUB(book) || lib.Store == nil {
+	if !ok || lib.Store == nil {
+		http.NotFound(w, r)
+		return
+	}
+	if isCBZ(book) {
+		m.readiumComic(w, r, lib, book, entry)
+		return
+	}
+	if !isEPUB(book) {
 		http.NotFound(w, r)
 		return
 	}
@@ -205,6 +213,106 @@ func buildDerived(kind string, epub epubFile, book catalog.Book) ([]byte, int) {
 		return nil, http.StatusInternalServerError
 	}
 	return append(body, '\n'), 0
+}
+
+func isCBZ(book catalog.Book) bool {
+	return strings.EqualFold(book.Format, "cbz") || strings.EqualFold(path.Ext(book.Path), ".cbz")
+}
+
+// readiumComic serves a CBZ comic as a fixed-layout Readium Web Publication:
+// the manifest and positions are built from the catalog's page count, each
+// generated page wraps the image at the same index the page streamer uses, and
+// the page image itself streams out of the archive through the catalog store so
+// the page-order cache is shared and the whole archive is never unpacked.
+func (m *multiServer) readiumComic(w http.ResponseWriter, r *http.Request, lib Library, book catalog.Book, entry string) {
+	pages, ok := catalog.PageCapability(lib.Store)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	// Reading entries are untrusted content, exactly like EPUB entries.
+	w.Header().Set("Content-Security-Policy", readiumEntryPolicy)
+	progression := "ltr"
+	if strings.EqualFold(lib.Kind, "manga") {
+		progression = "rtl"
+	}
+	switch {
+	case entry == "manifest.json" || entry == "positions.json":
+		kind := "comic-manifest"
+		if entry == "positions.json" {
+			kind = "comic-positions"
+		}
+		// The reading progression depends on the library kind, which the shared
+		// key does not carry; include it so changing a library's kind cannot
+		// keep serving a stale direction.
+		key := derivedKey(lib.ID, book, kind+":"+progression)
+		if body, ok := readiumDerived.get(key); ok {
+			writeDerived(w, entry, body)
+			return
+		}
+		manifest, err := webpub.BuildComic(book.Title, progression, book.PageCount)
+		if err != nil {
+			http.Error(w, derivedErrors["manifest"], http.StatusUnprocessableEntity)
+			return
+		}
+		var value any = manifest
+		if kind == "comic-positions" {
+			positions, err := manifest.Positions()
+			if err != nil {
+				http.Error(w, derivedErrors["positions"], http.StatusUnprocessableEntity)
+				return
+			}
+			value = positions
+		}
+		body, err := json.Marshal(value)
+		if err != nil {
+			http.Error(w, "Could not encode this book's manifest", http.StatusInternalServerError)
+			return
+		}
+		body = append(body, '\n')
+		readiumDerived.put(key, body)
+		writeDerived(w, entry, body)
+	case entry == "overlay.json":
+		http.NotFound(w, r)
+	default:
+		if page, ok := webpub.ComicPageIndex(entry); ok && page <= book.PageCount {
+			document, ok := webpub.ComicPageDocument(page)
+			if !ok {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "application/xhtml+xml; charset=utf-8")
+			w.Header().Set("Cache-Control", "private, max-age=3600")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			_, _ = io.WriteString(w, document)
+			return
+		}
+		image, ok := webpub.ComicImageIndex(entry)
+		if !ok || image > book.PageCount {
+			http.NotFound(w, r)
+			return
+		}
+		page, err := pages.Page(r.Context(), book, image-1)
+		if err != nil {
+			http.Error(w, "Page is temporarily unavailable", http.StatusBadGateway)
+			return
+		}
+		defer page.Reader.Close()
+		if page.MediaType == "" {
+			http.Error(w, "Unsupported page image", http.StatusUnsupportedMediaType)
+			return
+		}
+		w.Header().Set("Content-Type", page.MediaType)
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if page.Size >= 0 {
+			w.Header().Set("Content-Length", strconv.FormatInt(page.Size, 10))
+		}
+		if r.Method == http.MethodHead {
+			return
+		}
+		_, _ = io.Copy(newStallGuard(w), page.Reader)
+	}
 }
 
 func writeDerived(w http.ResponseWriter, entry string, body []byte) {

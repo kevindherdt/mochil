@@ -1,21 +1,21 @@
 package net.kdhmedia.mochil.jellyfin
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A server's screen is its catalogs grouped by the server's own `CollectionType`, the way Media server' `collectionTypeFor()`
- * computes it: `movies`, `tvshows`, or nothing at all for a mixed catalog.
+ * A server's screen is its catalogs grouped by the server's own `CollectionType`, the way the server's `collectionTypeFor()`
+ * computes it: `movies`, `tvshows`, `boxsets`, or nothing at all for a mixed catalog.
  *
  * Two things here are load-bearing. The order inside a group is the server's order, because the same list must read the
  * same on every screen. And a group with no catalogs is not drawn, because a heading over nothing reads as a broken
  * server rather than a server without that kind of catalog.
  *
- * `boxsets` is the exception that proves it: its entries are `BoxSet` folders the movie grid cannot list (Media server
- * answers `IncludeItemTypes=Movie` there with an empty page), so such a catalog is counted as unsupported rather than
- * drawn as a heading that opens nothing.
+ * `boxsets` is drawn like any other group now: its entries are `BoxSet` folders, the grid asks for `Movie,BoxSet` so it
+ * lists them, and opening one lists the collection's members under `ParentId=<boxset id>`. A `boxsets` catalog was
+ * counted as unsupported while that second level did not exist, because a movies-only request answers such a view
+ * empty (`pageFilter` in the server's `/Items` handler).
  */
 class JellyfinCatalogSectionsTest {
 
@@ -37,18 +37,42 @@ class JellyfinCatalogSectionsTest {
     }
 
     @Test
-    fun `a collection catalog is counted as unsupported instead of drawn empty`() {
-        // A BoxSet is a folder, not a movie: the grid this app has would ask for movies and get an empty page back.
-        assertNull(jellyfinSectionKey("boxsets"))
-        assertNull(jellyfinSectionKey("BoxSets"))
+    fun `a collection catalog is drawn under Collections and is not counted as unsupported`() {
+        // A `boxsets` view lists `BoxSet` folders, not films. The grid asks for both types, so the view is a screen
+        // now; before that second level existed this catalog was dropped instead of drawn as a heading over nothing.
+        assertEquals(JellyfinSectionKey.Group(JELLYFIN_SECTION_COLLECTIONS), jellyfinSectionKey("boxsets"))
+        assertEquals(JellyfinSectionKey.Group(JELLYFIN_SECTION_COLLECTIONS), jellyfinSectionKey("BoxSets"))
 
         val views = listOf(
             JellyfinView("films", "Films", "movies"),
             JellyfinView("bundles", "Bundles", "boxsets"),
+            JellyfinView("music", "Music", "music"),
         )
 
-        assertEquals(listOf("Movies"), jellyfinVideoSections("abc", views).map { it.title })
+        val sections = jellyfinVideoSections("abc", views)
+        assertEquals(listOf("Movies", "Collections"), sections.map { it.title })
+        assertEquals(listOf("Bundles"), sections.last().catalogs.map { it.name })
+        // Music is still unsupported; the collection catalog no longer is.
         assertEquals(1, jellyfinDroppedLibraries(views))
+        assertEquals(listOf("films", "bundles"), jellyfinDrawableViews(views).map { it.id })
+    }
+
+    @Test
+    fun `Collections comes after Movies and Series and before a mixed catalog`() {
+        val sections = jellyfinVideoSections(
+            "abc",
+            listOf(
+                JellyfinView("anime", "Anime", null),
+                JellyfinView("bundles", "Bundles", "boxsets"),
+                JellyfinView("shows", "Shows", "tvshows"),
+                JellyfinView("films", "Films", "movies"),
+                JellyfinView("more", "More Bundles", "boxsets"),
+            ),
+        )
+
+        assertEquals(listOf("Movies", "Series", "Collections", "Anime"), sections.map { it.title })
+        // Server order is kept inside the group, and two collection catalogs share one row.
+        assertEquals(listOf("Bundles", "More Bundles"), sections[2].catalogs.map { it.name })
     }
 
     @Test
@@ -114,6 +138,9 @@ class JellyfinCatalogSectionsTest {
         assertEquals("tv", jellyfinCatalogKind("tvshows"))
         assertEquals("tv", jellyfinCatalogKind("TvShows"))
         assertEquals("movies", jellyfinCatalogKind("movies"))
+        // A collection catalog opens the same grid its members are listed in, so both levels share one screen.
+        assertEquals("movies", jellyfinCatalogKind("boxsets"))
+        assertEquals("movies", jellyfinCatalogKind("BoxSets"))
         assertEquals("movies", jellyfinCatalogKind(null))
     }
 }

@@ -15,6 +15,7 @@ export * from "./ErrorState";
 export * from "./Async";
 export * from "./StaleNotice";
 export * from "./CoverImage";
+export * from "./NowPlayingBadge";
 export * from "./MediaGrid";
 export * from "./Rail";
 export * from "./BookCard";

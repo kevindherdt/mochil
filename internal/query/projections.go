@@ -76,51 +76,167 @@ func (s *Service) Series(request SeriesRequest) SeriesPage {
 		sortSeriesResults(out)
 		return paginateSeries(out, request)
 	}
-	type seriesKey struct{ libraryID, name string }
-	counts := make(map[seriesKey]int)
-	representatives := make(map[seriesKey]indexedBook)
-	standaloneCounts := make(map[string]int)
-	standaloneRepresentatives := make(map[string]indexedBook)
-	libraryNames := make(map[string]string)
+	selected := make([]*libraryIndex, 0, len(s.libraries))
 	for _, library := range s.libraries {
 		if request.LibraryID != "" && request.LibraryID != library.library.ID {
 			continue
 		}
-		libraryNames[library.library.ID] = library.library.Name
-		for _, indexed := range library.snapshot() {
-			book := indexed.book
-			if book.Series == "" {
-				if (query == "" || strings.Contains(indexed.searchKey, query)) && (bucket == "" || indexed.bucket == bucket) {
-					standaloneCounts[library.library.ID]++
-					if current, ok := standaloneRepresentatives[library.library.ID]; !ok || catalog.NaturalKeyLess(indexed.titleKey, current.titleKey) || (indexed.titleKey == current.titleKey && book.ID < current.book.ID) {
-						standaloneRepresentatives[library.library.ID] = indexed
-					}
-				}
-				continue
-			}
-			if query == "" || strings.Contains(indexed.searchKey, query) {
-				key := seriesKey{library.library.ID, book.Series}
-				counts[key]++
-				if current, ok := representatives[key]; !ok || indexedSeriesLess(indexed, current) || (!indexedSeriesLess(current, indexed) && book.ID < current.book.ID) {
-					representatives[key] = indexed
-				}
-			}
-		}
+		selected = append(selected, library)
 	}
-	out := make([]SeriesResult, 0, len(counts)+len(standaloneCounts))
-	for key, count := range counts {
-		seriesBucket := catalog.Bucket(key.name)
-		if bucket == "" || bucket == seriesBucket {
-			out = append(out, SeriesResult{LibraryID: key.libraryID, LibraryName: libraryNames[key.libraryID], Name: key.name, Bucket: seriesBucket, Count: count, Representative: representatives[key].book})
-		}
+	if len(selected) == 1 {
+		return selected[0].filteredSeriesPage(request, query, bucket)
 	}
-	for libraryID, count := range standaloneCounts {
-		if count > 0 {
-			out = append(out, SeriesResult{LibraryID: libraryID, LibraryName: libraryNames[libraryID], Name: StandaloneSeriesName, Count: count, Unsorted: true, Representative: standaloneRepresentatives[libraryID].book})
-		}
+	out := make([]SeriesResult, 0)
+	for _, library := range selected {
+		out = append(out, library.filteredSeriesResults(query, bucket)...)
 	}
 	sortSeriesResults(out)
 	return paginateSeries(out, request)
+}
+
+// filteredSeriesPage filters the cached series projection in place: each group already carries its sorted
+// position and member list, so a query only visits members and pages, without rebuilding maps or sorting every
+// series on the shelf.
+func (i *libraryIndex) filteredSeriesPage(request SeriesRequest, query, bucket string) SeriesPage {
+	_ = i.snapshot()
+	i.mu.RLock()
+	defer i.mu.RUnlock()
+	counts := i.countSeries(query, bucket)
+	total := 0
+	for _, count := range counts {
+		if count > 0 {
+			total++
+		}
+	}
+	limit := pageLimit(request.Limit, total, request.Unpaged)
+	offset := request.Offset
+	anchorFound := request.AfterID == ""
+	if request.AfterID != "" {
+		offset = 0
+		matched := 0
+		for groupIndex := range i.series {
+			if counts[groupIndex] == 0 {
+				continue
+			}
+			representative := i.seriesRepresentative(groupIndex, query, bucket)
+			if i.series[groupIndex].LibraryID == request.AfterLibraryID && i.books[representative].book.ID == request.AfterID {
+				offset, anchorFound = matched+1, true
+				break
+			}
+			matched++
+		}
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	if offset > total {
+		offset = total
+	}
+	end := offset + limit
+	if end > total {
+		end = total
+	}
+	items := make([]SeriesResult, 0, max(0, end-offset))
+	if end > offset {
+		matched := 0
+		for groupIndex := range i.series {
+			count := counts[groupIndex]
+			if count == 0 {
+				continue
+			}
+			if matched >= offset && matched < end {
+				item := i.series[groupIndex]
+				item.Count = count
+				item.Representative = i.books[i.seriesRepresentative(groupIndex, query, bucket)].book
+				items = append(items, item)
+			}
+			matched++
+			if matched >= end {
+				break
+			}
+		}
+	}
+	return SeriesPage{Items: items, Total: total, AnchorFound: anchorFound, HasMore: end < total}
+}
+
+func (i *libraryIndex) filteredSeriesResults(query, bucket string) []SeriesResult {
+	_ = i.snapshot()
+	i.mu.RLock()
+	defer i.mu.RUnlock()
+	counts := i.countSeries(query, bucket)
+	out := make([]SeriesResult, 0)
+	for groupIndex, count := range counts {
+		if count == 0 {
+			continue
+		}
+		group := i.series[groupIndex]
+		group.Count = count
+		group.Representative = i.books[i.seriesRepresentative(groupIndex, query, bucket)].book
+		out = append(out, group)
+	}
+	return out
+}
+
+// countSeries counts the matching books in each cached series group. query and bucket are already normalised.
+func (i *libraryIndex) countSeries(query, bucket string) []int {
+	counts := make([]int, len(i.series))
+	for groupIndex := range i.series {
+		group := &i.series[groupIndex]
+		from, to := i.seriesMemberStarts[groupIndex], i.seriesMemberStarts[groupIndex+1]
+		count := 0
+		for _, bookIndex := range i.seriesMembers[from:to] {
+			indexed := i.books[bookIndex]
+			if query != "" && !strings.Contains(indexed.searchKey, query) {
+				continue
+			}
+			if group.Unsorted && bucket != "" && indexed.bucket != bucket {
+				continue
+			}
+			count++
+		}
+		if count == 0 {
+			continue
+		}
+		if !group.Unsorted && bucket != "" && group.Bucket != bucket {
+			continue
+		}
+		counts[groupIndex] = count
+	}
+	return counts
+}
+
+// seriesRepresentative picks the best matching book of one group, in the same order the full scan used.
+func (i *libraryIndex) seriesRepresentative(groupIndex int, query, bucket string) int {
+	group := &i.series[groupIndex]
+	from, to := i.seriesMemberStarts[groupIndex], i.seriesMemberStarts[groupIndex+1]
+	best := -1
+	for _, bookIndex := range i.seriesMembers[from:to] {
+		indexed := i.books[bookIndex]
+		if query != "" && !strings.Contains(indexed.searchKey, query) {
+			continue
+		}
+		if group.Unsorted {
+			if bucket != "" && indexed.bucket != bucket {
+				continue
+			}
+			if best < 0 {
+				best = bookIndex
+			} else {
+				current := i.books[best]
+				if catalog.NaturalKeyLess(indexed.titleKey, current.titleKey) || (indexed.titleKey == current.titleKey && indexed.book.ID < current.book.ID) {
+					best = bookIndex
+				}
+			}
+		} else if best < 0 {
+			best = bookIndex
+		} else {
+			current := i.books[best]
+			if indexedSeriesLess(indexed, current) || (!indexedSeriesLess(current, indexed) && indexed.book.ID < current.book.ID) {
+				best = bookIndex
+			}
+		}
+	}
+	return best
 }
 
 func paginateSeries(out []SeriesResult, request SeriesRequest) SeriesPage {
@@ -332,6 +448,35 @@ func buildSeriesIndex(library Library, books []indexedBook) []SeriesResult {
 	}
 	sortSeriesResults(groups)
 	return groups
+}
+
+// buildSeriesMembers stores every book's position in the sorted series projection, one contiguous run per
+// group, so a filtered request can recount a group without rescans or maps.
+func buildSeriesMembers(series []SeriesResult, books []indexedBook) ([]int, []int) {
+	starts := make([]int, len(series)+1)
+	groupForName := make(map[string]int, len(series))
+	standaloneGroup := -1
+	for groupIndex := range series {
+		if series[groupIndex].Unsorted {
+			standaloneGroup = groupIndex
+		} else {
+			groupForName[series[groupIndex].Name] = groupIndex
+		}
+		starts[groupIndex+1] = starts[groupIndex] + series[groupIndex].Count
+	}
+	members := make([]int, len(books))
+	cursor := append([]int(nil), starts[:len(series)]...)
+	for bookIndex := range books {
+		var groupIndex int
+		if books[bookIndex].book.Series == "" {
+			groupIndex = standaloneGroup
+		} else {
+			groupIndex = groupForName[books[bookIndex].book.Series]
+		}
+		members[cursor[groupIndex]] = bookIndex
+		cursor[groupIndex]++
+	}
+	return members, starts
 }
 
 func buildAuthorIndex(library Library, books []indexedBook) []AuthorResult {

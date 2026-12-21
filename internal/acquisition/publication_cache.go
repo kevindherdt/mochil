@@ -34,18 +34,24 @@ func (c *PublicationCache) Path(libraryID string, book catalog.Book) string {
 }
 
 func (c *PublicationCache) Open(libraryID string, book catalog.Book) (*os.File, os.FileInfo, bool) {
-	file, err := os.Open(c.Path(libraryID, book))
+	path := c.Path(libraryID, book)
+	file, err := os.Open(path)
 	if err != nil {
 		return nil, nil, false
 	}
 	info, err := file.Stat()
 	if err != nil || (c.expireAfter > 0 && time.Since(info.ModTime()) > c.expireAfter) {
 		_ = file.Close()
-		_ = os.Remove(c.Path(libraryID, book))
+		_ = os.Remove(path)
 		return nil, nil, false
 	}
-	now := time.Now()
-	_ = os.Chtimes(c.Path(libraryID, book), now, now)
+	// Eviction orders by modification time, and touching the file on every hit
+	// meant a synchronous metadata write per book read. An hour of resolution
+	// is plenty for that ordering.
+	if time.Since(info.ModTime()) > time.Hour {
+		now := time.Now()
+		_ = os.Chtimes(path, now, now)
+	}
 	return file, info, true
 }
 

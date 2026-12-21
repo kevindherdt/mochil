@@ -5,8 +5,8 @@
 //
 // Scope, honestly: this plays what `/api/audio` already streams (music/podcasts/audiobooks — `stream_url` is
 // unconditional there, unlike video's DirectPlay gating). There is still no scrubbing by drag (the progress bar is
-// display-only), and no server-side resume position for audio (the book reader's `/api/reading` position tracking
-// has no audio equivalent yet). Those are real gaps, not silently skipped — see docs/rewrite-progress.md.
+// display-only). Positions are remembered server-side via `/api/audio-progress/<library>/<id>`, matching the video
+// player's revision and explicit-seek conventions.
 //
 // **Queue**: a track list handed in by an album/series/episode-list can now advance by itself. It lives here rather
 // than in a screen because playback outlives the screen that started it — the whole point of one element above the
@@ -15,6 +15,13 @@
 // through it is not possible today, and a queue that worked for only one kind would be worse than one that works
 // for all of them in this browser.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { HttpError } from "../../lib/http";
+import {
+  fetchAudioProgress,
+  saveAudioProgress,
+  type AudioProgress,
+  type AudioProgressWrite,
+} from "../library/api/audioProgress";
 
 export interface NowPlayingTrack {
   id: string;
@@ -24,8 +31,9 @@ export interface NowPlayingTrack {
   coverUrl: string;
   formatLabel?: string | undefined;
   streamUrl: string;
-  /** Seconds to start from — a saved position from "Continue listening". Applied once the stream reports its length,
-      and ignored in the last few seconds, where seeking would only finish the track again. */
+  /** Seconds to start from — a saved position from "Continue listening" or an audio shelf item. Applied once the
+      stream reports its length, and ignored in the last few seconds, where seeking would only finish the track
+      again. */
   startAt?: number | undefined;
 }
 
@@ -62,12 +70,54 @@ export interface PlayerState {
     (a shelf, an album, Discover) reads this and is not re-rendered by playback itself. */
 export type PlayerActions = Pick<PlayerState, "play" | "playQueue" | "enqueue">;
 
+/** Only what a card needs to know that it is the current track: nothing that changes on `timeupdate`. */
+export interface PlayingTrackIdentity {
+  id: string;
+  libraryId: string;
+}
+
+export interface NowPlayingStatus {
+  track: PlayingTrackIdentity | undefined;
+  isPlaying: boolean;
+  togglePlay: () => void;
+}
+
 const PlayerContext = createContext<PlayerState | undefined>(undefined);
 const PlayerActionsContext = createContext<PlayerActions | undefined>(undefined);
+const NowPlayingStatusContext = createContext<NowPlayingStatus | undefined>(undefined);
+
+// Rows and cards are rendered in isolation by tests and the gallery, without the provider. With no player there is
+// simply nothing playing, so the badge stays absent instead of throwing from a primitive.
+const IDLE_NOW_PLAYING: NowPlayingStatus = {
+  track: undefined,
+  isPlaying: false,
+  togglePlay: () => {},
+};
 
 /** A saved position closer than this to the end starts the track from the top instead: seeking there would only
     end it again a moment later. */
 const RESUME_TAIL_SECONDS = 10;
+
+/** Progress checkpoints closer than this to what was last saved are skipped: pausing or seeking a fraction of a
+    second after a checkpoint is the same position, not new listening. */
+const SAVE_MIN_DELTA_SECONDS = 2;
+
+/** While playing, checkpoint often enough that a lost tab or crash costs only a few seconds. */
+const PROGRESS_CHECKPOINT_MS = 10_000;
+
+function trackKeyOf(track: { libraryId: string; id: string }): string {
+  return `${track.libraryId}\u0000${track.id}`;
+}
+
+interface TrackSaveState {
+  lastSavedPosition: number;
+  revision: number | undefined;
+  inFlight: Set<number>;
+}
+
+function initialSavedPosition(track: NowPlayingTrack): number {
+  return track.startAt !== undefined && Number.isFinite(track.startAt) ? track.startAt : 0;
+}
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -82,66 +132,195 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const trackRef = useRef<NowPlayingTrack | undefined>(undefined);
+  const isPlayingRef = useRef(false);
   useEffect(() => {
     trackRef.current = track;
   }, [track]);
 
+  const setPlaying = useCallback((value: boolean) => {
+    isPlayingRef.current = value;
+    setIsPlaying(value);
+  }, []);
+
+  // One save state per track; reset whenever a track starts again so a fresh playback quotes no stale revision.
+  const saveStatesRef = useRef<Map<string, TrackSaveState>>(new Map());
+
+  const registerTrack = useCallback((target: NowPlayingTrack) => {
+    saveStatesRef.current.set(trackKeyOf(target), {
+      lastSavedPosition: initialSavedPosition(target),
+      revision: undefined,
+      inFlight: new Set<number>(),
+    });
+  }, []);
+
+  const getSaveState = useCallback((target: NowPlayingTrack): TrackSaveState => {
+    const key = trackKeyOf(target);
+    let state = saveStatesRef.current.get(key);
+    if (state === undefined) {
+      state = {
+        lastSavedPosition: initialSavedPosition(target),
+        revision: undefined,
+        inFlight: new Set<number>(),
+      };
+      saveStatesRef.current.set(key, state);
+    }
+    return state;
+  }, []);
+
+  // `loadedmetadata` / `syncSameStream` decide the actual start after the tail guard; only the very first decision
+  // for a track should seed the no-spam baseline, never overwrite a position a save has already recorded.
+  const seedSaveState = useCallback((target: NowPlayingTrack, startPosition: number) => {
+    const key = trackKeyOf(target);
+    const state = saveStatesRef.current.get(key);
+    if (state === undefined) {
+      saveStatesRef.current.set(key, {
+        lastSavedPosition: startPosition,
+        revision: undefined,
+        inFlight: new Set<number>(),
+      });
+      return;
+    }
+    if (state.revision === undefined && state.inFlight.size === 0) state.lastSavedPosition = startPosition;
+  }, []);
+
+  const saveProgress = useCallback(
+    async (
+      target: NowPlayingTrack | undefined,
+      rawPosition: number,
+      rawDuration: number,
+      options: { explicitSeek?: boolean } = {},
+    ): Promise<void> => {
+      if (target === undefined) return;
+      if (!Number.isFinite(rawPosition) || rawPosition < 0) return;
+      if (!Number.isFinite(rawDuration) || rawDuration <= 0) return;
+      const positionSeconds = Math.max(0, Math.min(rawDuration, rawPosition));
+      const explicitSeek = options.explicitSeek === true;
+      if (!explicitSeek && positionSeconds === 0) return;
+      const state = getSaveState(target);
+      if (Math.abs(positionSeconds - state.lastSavedPosition) < SAVE_MIN_DELTA_SECONDS) return;
+      for (const pending of state.inFlight) {
+        if (Math.abs(pending - positionSeconds) < SAVE_MIN_DELTA_SECONDS) return;
+      }
+      state.inFlight.add(positionSeconds);
+      const write: AudioProgressWrite = {
+        libraryId: target.libraryId,
+        itemId: target.id,
+        positionSeconds,
+        durationSeconds: rawDuration,
+        expectedRevision: state.revision,
+        explicitSeek: explicitSeek ? true : undefined,
+      };
+      const confirm = (saved: AudioProgress): void => {
+        state.lastSavedPosition = positionSeconds;
+        if (typeof saved.revision === "number") state.revision = saved.revision;
+      };
+      try {
+        try {
+          confirm(await saveAudioProgress(write));
+        } catch (error) {
+          if (!(error instanceof HttpError) || error.status !== 409) return;
+          try {
+            // Re-read the server's revision and retry exactly once. A deliberate rewind keeps explicit_seek so
+            // the monotonic guard accepts it; a passive checkpoint that was behind another device is refused
+            // again and dropped here rather than looping.
+            const current = await fetchAudioProgress(target.libraryId, target.id);
+            confirm(
+              await saveAudioProgress({
+                ...write,
+                expectedRevision: current.revision,
+              }),
+            );
+          } catch {
+            // Progress is a convenience: a missing record or failed retry must never affect playback.
+          }
+        }
+      } finally {
+        state.inFlight.delete(positionSeconds);
+      }
+    },
+    [getSaveState],
+  );
+
+  const flushCurrentTrack = useCallback(() => {
+    const element = audioRef.current;
+    const current = trackRef.current;
+    if (element === null || current === undefined) return;
+    void saveProgress(current, element.currentTime, element.duration);
+  }, [saveProgress]);
+
   // When the incoming track points at the same stream URL the audio element's src does not change, so
   // `loadedmetadata` never fires again. Reset the element (or preserve its position for a same-track retap) and
   // sync the transport from what the element actually knows instead of zeroing duration state.
-  const syncSameStream = useCallback((nextTrack: NowPlayingTrack, restart: boolean) => {
-    const element = audioRef.current;
-    if (element === null) {
-      setPosition(0);
-      setDuration(0);
-      return;
-    }
-    if (!restart) {
-      setPosition(element.currentTime);
+  const syncSameStream = useCallback(
+    (nextTrack: NowPlayingTrack, restart: boolean) => {
+      const element = audioRef.current;
+      if (element === null) {
+        setPosition(0);
+        setDuration(0);
+        return;
+      }
+      if (!restart) {
+        setPosition(element.currentTime);
+        if (Number.isFinite(element.duration)) setDuration(element.duration);
+        return;
+      }
+      const wanted = nextTrack.startAt ?? 0;
+      const start =
+        wanted > 0 && (!Number.isFinite(element.duration) || wanted < element.duration - RESUME_TAIL_SECONDS)
+          ? wanted
+          : 0;
+      element.currentTime = start;
+      setPosition(start);
       if (Number.isFinite(element.duration)) setDuration(element.duration);
-      return;
-    }
-    const wanted = nextTrack.startAt ?? 0;
-    const start =
-      wanted > 0 && (!Number.isFinite(element.duration) || wanted < element.duration - RESUME_TAIL_SECONDS)
-        ? wanted
-        : 0;
-    element.currentTime = start;
-    setPosition(start);
-    if (Number.isFinite(element.duration)) setDuration(element.duration);
-  }, []);
+      seedSaveState(nextTrack, start);
+    },
+    [seedSaveState],
+  );
 
-  const play = useCallback((next: NowPlayingTrack) => {
-    const current = trackRef.current;
-    const sameTrack = current?.id === next.id;
-    const sameStream = current !== undefined && current.streamUrl === next.streamUrl;
-    // Same track again is a no-op: togglePlay handles pause/resume, and re-setting it would restart playback.
-    setStandalone((currentStandalone) => (currentStandalone?.id === next.id ? currentStandalone : next));
-    setQueue([]);
-    setCursor(-1);
-    if (sameStream) syncSameStream(next, !sameTrack);
-    else {
-      setPosition(0);
-      setDuration(0);
-    }
-    setIsPlaying(true);
-  }, [syncSameStream]);
+  const play = useCallback(
+    (next: NowPlayingTrack) => {
+      const current = trackRef.current;
+      const sameTrack = current !== undefined && current.id === next.id && current.libraryId === next.libraryId;
+      const sameStream = current !== undefined && current.streamUrl === next.streamUrl;
+      if (current !== undefined && !sameTrack) flushCurrentTrack();
+      if (!sameTrack) registerTrack(next);
+      // Same track again is a no-op: togglePlay handles pause/resume, and re-setting it would restart playback.
+      setStandalone((currentStandalone) =>
+        currentStandalone?.id === next.id && currentStandalone.libraryId === next.libraryId ? currentStandalone : next,
+      );
+      setQueue([]);
+      setCursor(-1);
+      if (sameStream) syncSameStream(next, !sameTrack);
+      else {
+        setPosition(0);
+        setDuration(0);
+      }
+      setPlaying(true);
+    },
+    [flushCurrentTrack, registerTrack, setPlaying, syncSameStream],
+  );
 
-  const playQueue = useCallback((tracks: NowPlayingTrack[], startIndex = 0) => {
-    const next = tracks[startIndex];
-    if (next === undefined) return;
-    const current = trackRef.current;
-    const sameStream = current !== undefined && current.streamUrl === next.streamUrl;
-    setStandalone(undefined);
-    setQueue(tracks);
-    setCursor(startIndex);
-    if (sameStream) syncSameStream(next, true);
-    else {
-      setPosition(0);
-      setDuration(0);
-    }
-    setIsPlaying(true);
-  }, [syncSameStream]);
+  const playQueue = useCallback(
+    (tracks: NowPlayingTrack[], startIndex = 0) => {
+      const next = tracks[startIndex];
+      if (next === undefined) return;
+      const current = trackRef.current;
+      const sameTrack = current !== undefined && current.id === next.id && current.libraryId === next.libraryId;
+      const sameStream = current !== undefined && current.streamUrl === next.streamUrl;
+      if (current !== undefined && !sameTrack) flushCurrentTrack();
+      if (!sameTrack) registerTrack(next);
+      setStandalone(undefined);
+      setQueue(tracks);
+      setCursor(startIndex);
+      if (sameStream) syncSameStream(next, !sameTrack);
+      else {
+        setPosition(0);
+        setDuration(0);
+      }
+      setPlaying(true);
+    },
+    [flushCurrentTrack, registerTrack, setPlaying, syncSameStream],
+  );
 
   // A track played on its own has no cursor, so a track queued behind it was lost: `advance` saw cursor -1 and
   // stopped when the first one ended. Queueing behind a standalone track now makes it the head of a queue — the same
@@ -167,54 +346,63 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   /** What `onEnded` does: move to the next queued track, or stop. Nothing wraps around — a finished album stops. */
   const advance = useCallback(() => {
-    setCursor((current) => {
-      if (current === -1 || current + 1 >= queue.length) {
-        setIsPlaying(false);
-        return current;
-      }
-      const nextTrack = queue[current + 1];
-      const sameStream = nextTrack !== undefined && trackRef.current?.streamUrl === nextTrack.streamUrl;
-      if (sameStream && nextTrack !== undefined) syncSameStream(nextTrack, true);
-      else {
-        setPosition(0);
-        setDuration(0);
-      }
-      setIsPlaying(true);
-      return current + 1;
-    });
-  }, [queue, syncSameStream]);
+    if (cursor === -1 || cursor + 1 >= queue.length) {
+      setPlaying(false);
+      return;
+    }
+    const nextTrack = queue[cursor + 1];
+    if (nextTrack === undefined) {
+      setPlaying(false);
+      return;
+    }
+    const sameStream = trackRef.current?.streamUrl === nextTrack.streamUrl;
+    registerTrack(nextTrack);
+    if (sameStream) syncSameStream(nextTrack, true);
+    else {
+      setPosition(0);
+      setDuration(0);
+    }
+    setCursor(cursor + 1);
+    setPlaying(true);
+  }, [cursor, queue, registerTrack, setPlaying, syncSameStream]);
 
-  const togglePlay = useCallback(() => setIsPlaying((was) => !was), []);
+  const togglePlay = useCallback(() => {
+    const next = !isPlayingRef.current;
+    if (!next) flushCurrentTrack();
+    setPlaying(next);
+  }, [flushCurrentTrack, setPlaying]);
 
   const next = useCallback(() => {
-    setCursor((current) => {
-      if (current === -1 || current + 1 >= queue.length) return current;
-      const nextTrack = queue[current + 1];
-      const sameStream = nextTrack !== undefined && trackRef.current?.streamUrl === nextTrack.streamUrl;
-      if (sameStream && nextTrack !== undefined) syncSameStream(nextTrack, true);
-      else {
-        setPosition(0);
-        setDuration(0);
-      }
-      setIsPlaying(true);
-      return current + 1;
-    });
-  }, [queue, syncSameStream]);
+    if (cursor === -1 || cursor + 1 >= queue.length) return;
+    const nextTrack = queue[cursor + 1];
+    if (nextTrack === undefined) return;
+    flushCurrentTrack();
+    const sameStream = trackRef.current?.streamUrl === nextTrack.streamUrl;
+    registerTrack(nextTrack);
+    if (sameStream) syncSameStream(nextTrack, true);
+    else {
+      setPosition(0);
+      setDuration(0);
+    }
+    setCursor(cursor + 1);
+    setPlaying(true);
+  }, [cursor, flushCurrentTrack, queue, registerTrack, setPlaying, syncSameStream]);
 
   const previous = useCallback(() => {
-    setCursor((current) => {
-      if (current <= 0) return current;
-      const nextTrack = queue[current - 1];
-      const sameStream = nextTrack !== undefined && trackRef.current?.streamUrl === nextTrack.streamUrl;
-      if (sameStream && nextTrack !== undefined) syncSameStream(nextTrack, true);
-      else {
-        setPosition(0);
-        setDuration(0);
-      }
-      setIsPlaying(true);
-      return current - 1;
-    });
-  }, [queue, syncSameStream]);
+    if (cursor <= 0) return;
+    const nextTrack = queue[cursor - 1];
+    if (nextTrack === undefined) return;
+    flushCurrentTrack();
+    const sameStream = trackRef.current?.streamUrl === nextTrack.streamUrl;
+    registerTrack(nextTrack);
+    if (sameStream) syncSameStream(nextTrack, true);
+    else {
+      setPosition(0);
+      setDuration(0);
+    }
+    setCursor(cursor - 1);
+    setPlaying(true);
+  }, [cursor, flushCurrentTrack, queue, registerTrack, setPlaying, syncSameStream]);
 
   const [volume, setVolumeState] = useState(1);
   const setVolume = useCallback((value: number) => {
@@ -225,44 +413,95 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // Both report the target as the position straight away rather than waiting for the element's next `timeupdate`:
   // a slider released at 2:00 would otherwise flash back to where playback was for a quarter of a second.
-  const skip = useCallback((deltaSeconds: number) => {
-    const element = audioRef.current;
-    if (element === null) return;
-    const target = Math.max(0, Math.min(element.duration || 0, element.currentTime + deltaSeconds));
-    element.currentTime = target;
-    setPosition(target);
-  }, []);
+  const skip = useCallback(
+    (deltaSeconds: number) => {
+      const element = audioRef.current;
+      if (element === null) return;
+      const before = element.currentTime;
+      const target = Math.max(0, Math.min(element.duration || 0, element.currentTime + deltaSeconds));
+      element.currentTime = target;
+      setPosition(target);
+      const current = trackRef.current;
+      if (current !== undefined) {
+        void saveProgress(current, target, element.duration, { explicitSeek: target < before });
+      }
+    },
+    [saveProgress],
+  );
 
-  const seekTo = useCallback((seconds: number) => {
-    const element = audioRef.current;
-    if (element === null) return;
-    const target = Math.max(0, Math.min(element.duration || seconds, seconds));
-    element.currentTime = target;
-    setPosition(target);
-  }, []);
+  const seekTo = useCallback(
+    (seconds: number) => {
+      const element = audioRef.current;
+      if (element === null) return;
+      const before = element.currentTime;
+      const target = Math.max(0, Math.min(element.duration || seconds, seconds));
+      element.currentTime = target;
+      setPosition(target);
+      const current = trackRef.current;
+      if (current !== undefined) {
+        void saveProgress(current, target, element.duration, { explicitSeek: target < before });
+      }
+    },
+    [saveProgress],
+  );
 
   const stop = useCallback(() => {
+    flushCurrentTrack();
     setStandalone(undefined);
     setQueue([]);
     setCursor(-1);
-    setIsPlaying(false);
+    setPlaying(false);
     setPosition(0);
     setDuration(0);
-  }, []);
+  }, [flushCurrentTrack, setPlaying]);
 
   // The element is the source of truth for play state, not the other way: a user hitting a system media key or
   // the element simply finishing playback has to be reflected back into isPlaying, not only requests we made.
   useEffect(() => {
     const element = audioRef.current;
     if (element === null || track === undefined) return;
-    if (isPlaying) void element.play().catch(() => setIsPlaying(false));
+    if (isPlaying) void element.play().catch(() => setPlaying(false));
     else element.pause();
-  }, [isPlaying, track]);
+  }, [isPlaying, setPlaying, track]);
+
+  // Throttled checkpoint while playing; `saveProgress` reads the element's currentTime rather than making context
+  // consumers re-render on every timeupdate.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (isPlayingRef.current) flushCurrentTrack();
+    }, PROGRESS_CHECKPOINT_MS);
+    return () => window.clearInterval(timer);
+  }, [flushCurrentTrack]);
+
+  // Last flush when the tab is hidden or unloaded.
+  useEffect(() => {
+    const flush = () => flushCurrentTrack();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [flushCurrentTrack]);
 
   const hasNext = cursor !== -1 && cursor + 1 < queue.length;
   const hasPrevious = cursor > 0;
 
   const actions = useMemo<PlayerActions>(() => ({ play, playQueue, enqueue }), [play, playQueue, enqueue]);
+
+  // A separate context from `value`: this one only changes when the track identity or play/pause changes. A card
+  // grid reading it is not re-rendered four times a second while the audio's position ticks along.
+  const nowPlayingTrack = useMemo<PlayingTrackIdentity | undefined>(
+    () => (track === undefined ? undefined : { id: track.id, libraryId: track.libraryId }),
+    [track],
+  );
+  const nowPlaying = useMemo<NowPlayingStatus>(
+    () => ({ track: nowPlayingTrack, isPlaying, togglePlay }),
+    [nowPlayingTrack, isPlaying, togglePlay],
+  );
 
   const value = useMemo<PlayerState>(
     () => ({
@@ -309,6 +548,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   return (
     <PlayerActionsContext.Provider value={actions}>
+    <NowPlayingStatusContext.Provider value={nowPlaying}>
     <PlayerContext.Provider value={value}>
       {children}
       <audio
@@ -320,21 +560,40 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           setDuration(element.duration);
           // `loadedmetadata` fires once per src, so a saved position is applied once and a pause/resume of the same
           // track never jumps back to it.
-          const start = track?.startAt ?? 0;
-          if (start > 0 && (!Number.isFinite(element.duration) || start < element.duration - RESUME_TAIL_SECONDS)) {
+          const current = trackRef.current;
+          const start = current?.startAt ?? 0;
+          const resume =
+            start > 0 && (!Number.isFinite(element.duration) || start < element.duration - RESUME_TAIL_SECONDS);
+          if (resume) {
             element.currentTime = start;
+            setPosition(start);
           }
+          if (current !== undefined) seedSaveState(current, resume ? start : 0);
         }}
         // The event handlers, not only the isPlaying effect: the OS pauses on a media key, a headset button or a
         // call, and none of that reaches togglePlay. On error nothing else clears the state either, so a stream
         // that 404s used to leave the transport showing "pause" over silence.
-        onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-        onError={() => setIsPlaying(false)}
-        onEnded={advance}
+        onPlay={() => setPlaying(true)}
+        onPause={(event) => {
+          setPlaying(false);
+          const current = trackRef.current;
+          if (current !== undefined) {
+            void saveProgress(current, event.currentTarget.currentTime, event.currentTarget.duration);
+          }
+        }}
+        onError={() => setPlaying(false)}
+        onEnded={(event) => {
+          const element = event.currentTarget;
+          const endedAt =
+            Number.isFinite(element.duration) && element.duration > 0 ? element.duration : element.currentTime;
+          const current = trackRef.current;
+          if (current !== undefined) void saveProgress(current, endedAt, endedAt);
+          advance();
+        }}
         style={{ display: "none" }}
       />
     </PlayerContext.Provider>
+    </NowPlayingStatusContext.Provider>
     </PlayerActionsContext.Provider>
   );
 }
@@ -357,4 +616,12 @@ export function usePlayerActions(): PlayerActions {
   const value = useContext(PlayerActionsContext);
   if (value === undefined) throw new Error("usePlayerActions() used outside <PlayerProvider>");
   return value;
+}
+
+/** The playing track's identity, whether it is playing and the play/pause toggle. Use this (never usePlayer())
+    on shelves, grids and rows that draw a now-playing badge: its context value only changes when the track or
+    the paused state changes, not on every `timeupdate`. Returns an idle value outside a provider. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function usePlayerStatus(): NowPlayingStatus {
+  return useContext(NowPlayingStatusContext) ?? IDLE_NOW_PLAYING;
 }

@@ -110,17 +110,20 @@ type libraryIndex struct {
 	// new catalogue version built the whole index, and all but one were thrown
 	// away -- a metadata edit plus a burst of readers cost hundreds of
 	// megabytes of short-lived allocations.
-	buildMu         sync.Mutex
-	initialized     bool
-	version         uint64
-	books           []indexedBook
-	positions       map[string]int
-	series          []SeriesResult
-	seriesPositions map[string]int
-	authors         []AuthorResult
-	authorPositions map[string]int
-	recent          []int
-	recentPositions map[string]int
+	buildMu            sync.Mutex
+	initialized        bool
+	version            uint64
+	generation         uint64 // increments on every index build, so a cached merge knows which published slices it came from
+	books              []indexedBook
+	positions          map[string]int
+	series             []SeriesResult
+	seriesPositions    map[string]int
+	seriesMembers      []int
+	seriesMemberStarts []int
+	authors            []AuthorResult
+	authorPositions    map[string]int
+	recent             []int
+	recentPositions    map[string]int
 }
 
 // buildTestHook observes a completed index build. It is nil in production;
@@ -129,6 +132,15 @@ var buildTestHook func()
 
 type Service struct {
 	libraries []*libraryIndex
+
+	// titleOrder caches the merged title/library/id order of an all-libraries
+	// shelf. It is only valid for the exact library indexes (identified by their
+	// build generation) it was built from, so a catalogue change discards it.
+	titleOrderMu          sync.RWMutex
+	titleOrder            []matchRef
+	titleOrderLibraries   []*libraryIndex
+	titleOrderGenerations []uint64
+	titleOrderBuildMu     sync.Mutex
 }
 
 func New(libraries []Library) *Service {
@@ -214,6 +226,7 @@ func (i *libraryIndex) snapshot() []indexedBook {
 	for position, group := range series {
 		seriesPositions[group.Representative.ID] = position
 	}
+	seriesMembers, seriesMemberStarts := buildSeriesMembers(series, indexed)
 	authors := buildAuthorIndex(i.library, indexed)
 	authorPositions := make(map[string]int, len(authors))
 	for position, group := range authors {
@@ -235,7 +248,8 @@ func (i *libraryIndex) snapshot() []indexedBook {
 		recentPositions[indexed[index].book.ID] = position
 	}
 	i.mu.Lock()
-	i.books, i.positions, i.series, i.seriesPositions, i.authors, i.authorPositions, i.recent, i.recentPositions, i.version, i.initialized = indexed, positions, series, seriesPositions, authors, authorPositions, recent, recentPositions, version, true
+	i.generation++
+	i.books, i.positions, i.series, i.seriesPositions, i.seriesMembers, i.seriesMemberStarts, i.authors, i.authorPositions, i.recent, i.recentPositions, i.version, i.initialized = indexed, positions, series, seriesPositions, seriesMembers, seriesMemberStarts, authors, authorPositions, recent, recentPositions, version, true
 	i.mu.Unlock()
 	if buildTestHook != nil {
 		buildTestHook()
@@ -252,4 +266,13 @@ func (i *libraryIndex) published(version uint64) ([]indexedBook, bool) {
 		return i.books, true
 	}
 	return nil, false
+}
+
+// current refreshes the index if the backend published a new catalogue and
+// returns its books together with the build generation that produced them.
+func (i *libraryIndex) current() ([]indexedBook, uint64) {
+	_ = i.snapshot()
+	i.mu.RLock()
+	defer i.mu.RUnlock()
+	return i.books, i.generation
 }

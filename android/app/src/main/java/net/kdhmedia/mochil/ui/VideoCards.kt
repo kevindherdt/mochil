@@ -39,6 +39,8 @@ internal fun VideoShow.caption() = VideoCaption(
 internal fun VideoItem.caption(): VideoCaption {
     val length = durationSeconds.takeIf { it > 0 }?.let(::videoLengthLabel)
     val text = when {
+        // A folder is not a broken file: it holds titles, and opening it lists them.
+        folder -> "Collection"
         !playable -> "Unsupported on this server"
         finished -> "Played"
         resumeSeconds > 0 -> "${(resumeSeconds / 60).toInt()} min watched"

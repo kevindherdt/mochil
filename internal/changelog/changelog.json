@@ -2,6 +2,42 @@
   "entries": [
     {
       "component": "android",
+      "version": "0.2.25",
+      "date": "2026-12-21",
+      "new": [
+        "Jellyfin collections can be browsed on phone and TV: collection folders open their member grids and a Collections section is drawn."
+      ]
+    },
+    {
+      "component": "web",
+      "version": "0.2.25",
+      "date": "2026-12-21",
+      "new": [
+        "The web reader is Readium only: EPUB and CBZ books (including manga, right to left) open in the Readium reader; the classic reader is retired, and PDF, MOBI, AZW3 and FB2 books show a download hint instead of opening in the browser.",
+        "Readium reader parity: Mark as finished, full screen, a newer-reading-place prompt from other devices and KOReader (with Check for updates) and Recent positions that can be restored.",
+        "The playing item carries an interactive now-playing badge on its own card or row across podcasts, audiobooks and music; the badge stays while paused and toggles play/pause without opening the card.",
+        "Audio playback position is saved and resumed: podcasts, audiobooks and music restart where they stopped, from the shelf as well as from Continue listening."
+      ],
+      "fixed": [
+        "Reader and library: Safari/WebKit no longer hangs on chapter frames (blob frames are allowed by the page policy), WebP comic pages are served as image/webp, percent-escaped EPUB hrefs in book statistics are decoded, and finished or dismissed books no longer appear under Unread."
+      ],
+      "performance": [
+        "Cached filtered series and multi-library title order for shelves, cached audio group projection, and bounded reading-history scans speed up large libraries."
+      ]
+    },
+    {
+      "component": "server",
+      "version": "0.2.25",
+      "date": "2026-12-21",
+      "new": [
+        "The Readium API serves CBZ comics as fixed-layout publications."
+      ],
+      "performance": [
+        "Large libraries get cached merged multi-library title order and series projections, bounded top-k reading-history scans, cached audio group projections, and publication cache entries are touched at most hourly."
+      ]
+    },
+    {
+      "component": "android",
       "version": "0.2.24",
       "date": "2026-12-16",
       "fixed": [

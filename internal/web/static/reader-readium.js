@@ -1,20 +1,18 @@
-// Readium preview reader. It opens the same books as the classic reader, but
-// through the Readium navigator and a Web Publication manifest the server
-// builds from the EPUB. Reading position syncs through the same server API as the
-// classic reader, so a book can be continued in either one.
+// The reader opens EPUB and CBZ books through the Readium navigator and a Web
+// Publication manifest the server builds from the archive.
 import { createReaderTiming } from '/assets/reader-timing.js?v=1'
 import { createReaderPositionSync } from '/assets/reader-position-sync.js?v=5'
 import { selectInitialReadingPosition } from '/assets/reader-remote-position.js?v=3'
-import { anchorFromFrame, findTextRatio, positionFromLocator, resolveRemotePosition } from '/assets/readium-sync.js?v=2'
+import { anchorFromFrame, findTextRatio, positionFromLocator, resolveKoReaderLocator, resolveRemotePosition } from '/assets/readium-sync.js?v=3'
 import { createReadAlong, loadReadAlong } from '/assets/read-along.js?v=11'
 import { mountReadiumNarration } from '/assets/readium-narration.js?v=14'
-import { createReaderSearch } from '/assets/reader-search.js?v=3'
-import { createReaderHardcover } from '/assets/reader-hardcover.js?v=3'
-import { createReadiumSearch, highlightNear, clearHighlight } from '/assets/readium-search.js?v=2'
+import { createReadiumContents } from '/assets/reader-readium-contents.js?v=1'
 import { tapAction, savedTapZones } from '/assets/tap-zones.js?v=2'
 import { applyMotion } from '/assets/motion-preference.js?v=1'
 import { loadReaderSettings, saveReaderSettings, readiumPreferences } from '/assets/reader-settings.js?v=5'
 import { createCustomFontManager, observeFontFrames, restoreFontSelection, removeSelectedFont, createFontSelectionActions } from '/assets/readium-custom-fonts.js?v=2'
+import { createReaderPositionHistory } from '/assets/reader-position-history.js?v=2'
+import { createReadiumSyncOffers, runReaderSyncCheck } from '/assets/reader-readium-sync-offers.js?v=1'
 import { EpubNavigator, Manifest, Publication, HttpFetcher, Locator } from '/assets/vendor/readium/readium.js?v=2'
 import { railOverflow } from '/assets/destination-rail.js?v=4'
 
@@ -40,7 +38,10 @@ const positionStore = {
 }
 let syncStatus = ''
 let lastPercent = ''
-const renderLocation = () => { $('#location').textContent = [lastPercent, syncStatus].filter(Boolean).join(' · ') }
+const renderLocation = (state) => {
+  if (state) syncStatus = state
+  $('#location').textContent = [lastPercent, syncStatus].filter(Boolean).join(' · ')
+}
 const sync = createReaderPositionSync({
   endpoint: `/api/reading/${encodeURIComponent(library)}/${encodeURIComponent(id)}`,
   deviceID, deviceName, positionStore,
@@ -63,7 +64,6 @@ const customFonts = createCustomFontManager()
 let fontError = ''
 try { await restoreFontSelection(readerSettings, customFonts) } catch { fontError = 'Custom fonts are unavailable. Your saved selection is preserved; reload to retry.' }
 let navigator
-let dialog
 let readAlong
 let narration
 let bookSearch
@@ -75,13 +75,13 @@ function handleKey(event) {
   else if (event.key === 'Escape' && !document.querySelector('dialog[open]')) $('#reader-back').click()
 }
 
-// The preview opens EPUBs only. Anything else, or any book it cannot render,
-// goes straight to the classic reader so a book is never stuck on an error.
+// EPUB and CBZ are the only books the browser reader opens. Any other format,
+// or any book the navigator cannot render, stops on a plain message with a way
+// to download it — never a redirect.
 function fail(message) {
-  console.warn('Readium preview fell back to the classic reader:', message)
-  $('#loading strong').textContent = 'Opening in the classic reader…'
-  $('#loading-detail').textContent = message
-  location.replace(`${location.pathname}?engine=classic`)
+  console.warn('Readium reader could not open this book:', message)
+  $('#loading strong').textContent = 'This book cannot be opened in the browser reader'
+  $('#loading-detail').textContent = 'You can download it from the book page instead.'
 }
 
 function showProgress(locator) {
@@ -153,7 +153,7 @@ function applyPreferences() {
 
 try {
   const response = await fetch(base + 'manifest.json', { credentials: 'same-origin' })
-  if (!response.ok) throw new Error(response.status === 422 ? 'This EPUB could not be read.' : `The server returned ${response.status}.`)
+  if (!response.ok) throw new Error(response.status === 422 ? 'This book could not be read.' : `The server returned ${response.status}.`)
   const json = await response.json()
   const manifest = Manifest.deserialize(json)
   if (!manifest) throw new Error('The book manifest is invalid.')
@@ -167,21 +167,21 @@ try {
   const plainPositions = positions.map(position => position.serialize())
   const parseLocator = encoded => { try { return Locator.deserialize(JSON.parse(encoded)) } catch { return undefined } }
 
-  // Start from whichever is newer, this browser or the server, like the classic reader.
+  // Start from whichever is newer, this browser or the server, like the other readers.
   const local = positionStore.load()
-  const remote = await sync.load().catch(() => null)
-  const choice = selectInitialReadingPosition(local, remote)
+  const serverPosition = await sync.load().catch(() => null)
+  const choice = selectInitialReadingPosition(local, serverPosition)
   let initial = parseLocator(local?.locators?.readium) ?? parseLocator(JSON.stringify(local))
   let resumed = choice.source
+  const findText = async (href, anchor) => {
+    const response = await fetch(new URL(href, base).href, { credentials: 'same-origin' })
+    if (!response.ok) return null
+    const text = await response.text()
+    return findTextRatio(new DOMParser().parseFromString(text, 'text/html'), anchor)
+  }
   if (choice.source === 'remote') {
     const found = await resolveRemotePosition({
-      remote: choice.position, readingOrder: order, positions: plainPositions,
-      findText: async (href, anchor) => {
-        const response = await fetch(new URL(href, base).href, { credentials: 'same-origin' })
-        if (!response.ok) return null
-        const text = await response.text()
-        return findTextRatio(new DOMParser().parseFromString(text, 'text/html'), anchor)
-      },
+      remote: choice.position, readingOrder: order, positions: plainPositions, findText,
     }).catch(() => null)
     const locator = found && Locator.deserialize(found.locator)
     if (locator) initial = locator
@@ -198,6 +198,19 @@ try {
   }
   const stopFontFrames = observeFontFrames($('#readium-host'), customFonts, reportFontError)
   addEventListener('pagehide', event => { if (!event.persisted) stopFontFrames() })
+  let positionWaiters = []
+  const waitForPositionChange = () => new Promise(resolve => {
+    let settled = false
+    const done = () => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      positionWaiters = positionWaiters.filter(wait => wait !== done)
+      resolve()
+    }
+    const timer = setTimeout(done, 1500)
+    positionWaiters.push(done)
+  })
   navigator = new EpubNavigator($('#readium-host'), publication, {
     frameLoaded(frameWindow) {
       // Pointer movement inside the chapter frame never reaches this document.
@@ -216,14 +229,20 @@ try {
       timing?.land(locator.href !== lastHref ? 'new chapter' : '')
       lastHref = locator.href
       warmChaptersAfter(publication, locator)
-      if (!ready) return
-      const position = positionFromLocator(locator)
-      if (!position) return
-      const index = spineIndexOf(locator.href)
-      if (index >= 0 && !locator.href.startsWith('_bobo/')) {
-        try { sync.latestAnchor = anchorFromFrame(navigator._cframes?.[0]?.window, index, position.fraction) } catch {}
+      if (ready) {
+        const position = positionFromLocator(locator)
+        if (position) {
+          const index = spineIndexOf(locator.href)
+          if (index >= 0 && !locator.href.startsWith('_bobo/')) {
+            try { sync.latestAnchor = anchorFromFrame(navigator._cframes?.[0]?.window, index, position.fraction) } catch {}
+          }
+          if (sync.applyingRemote) sync.acceptRemote(position)
+          else sync.schedule(position)
+        }
       }
-      sync.schedule(position)
+      const waiters = positionWaiters
+      positionWaiters = []
+      for (const done of waiters) done()
     },
     // A tap or mouse click turns the page by the chosen zones; the navigator is told it was handled so it does not also page.
     tap: pointerZone,
@@ -234,6 +253,53 @@ try {
   }, positions, initial, { preferences: readiumPreferences(readerSettings, theme), defaults: {} })
   if ((await navigator.load()) === false) throw new Error('The first page could not be displayed.')
   $('#loading').hidden = true
+  const currentReaderPosition = () => positionFromLocator(navigator.currentLocator)
+  const resolveReadiumPosition = async position => position
+    ? resolveRemotePosition({ remote: position, readingOrder: order, positions: plainPositions, findText }).catch(() => null)
+    : null
+  const resolveServerAnchor = position => {
+    if (!position || (!position.locators?.readium && !position.web_anchor)) return Promise.resolve(null)
+    return resolveReadiumPosition(position)
+  }
+  const resolveKoReaderPosition = async remotePosition => {
+    const chapter = resolveKoReaderLocator(remotePosition, order, plainPositions)
+    if (chapter) return chapter
+    return resolveReadiumPosition({ fraction: Number(remotePosition?.percentage) })
+  }
+  const toLocator = value => {
+    if (!value) return null
+    try { return value instanceof Locator ? value : Locator.deserialize(value) } catch { return null }
+  }
+  const goToLocator = locator => {
+    const target = toLocator(locator)
+    if (!target) return Promise.resolve(false)
+    const moved = waitForPositionChange()
+    return new Promise(resolve => {
+      navigator.go(target, false, ok => {
+        if (!ok) return resolve(false)
+        moved.then(() => resolve(true))
+      })
+    })
+  }
+  const goToFraction = async fraction => {
+    const found = await resolveReadiumPosition({ fraction: Number(fraction) || 0 })
+    if (found?.locator) return goToLocator(found.locator)
+    return false
+  }
+  const syncOffers = createReadiumSyncOffers({
+    $, library, id, deviceID, readingSync: sync, currentReaderPosition,
+    resolvePosition: resolveReadiumPosition,
+    resolveServerAnchor,
+    resolveKoReaderPosition,
+    goToLocator,
+    goToFraction,
+  })
+  const positionHistory = createReaderPositionHistory({
+    $, endpoint: `/api/reading/${encodeURIComponent(library)}/${encodeURIComponent(id)}`,
+    deviceID, readingSync: sync, goToPosition: syncOffers.goToServerPosition,
+    currentPosition: currentReaderPosition, renderLocation,
+    closeSettings: () => $('#reader-settings').close(),
+  })
   prefetchBookParts(publication)
   loadReadAlong(base + 'overlay.json').then(clips => {
     if (!clips) {
@@ -261,6 +327,13 @@ try {
     if (position && resumed === 'remote') sync.acceptRemote(position, 'Synced')
     else if (position && resumed === 'local') sync.schedule(position)
   }
+  // Opening a book follows a newer KOReader position without asking; there is always a way back.
+  syncOffers.offerKoSyncPosition(serverPosition, { auto: true }).catch(() => { sync.applyingRemote = false })
+  const remotePositionPoll = setInterval(() => syncOffers.checkForRemotePosition().catch(() => {}), 30000)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') syncOffers.checkForRemotePosition().catch(() => {})
+  })
+  addEventListener('pagehide', () => clearInterval(remotePositionPoll))
   const leave = async event => {
     event?.preventDefault()
     sync.cancelScheduled()
@@ -295,6 +368,7 @@ try {
 
   $('#prev').onclick = () => step(-1)
   $('#next').onclick = () => step(1)
+  $('#fullscreen').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
   const tapSelect = $('#tap-zones-select')
   tapSelect.value = tapZones
   tapSelect.onchange = () => {
@@ -407,6 +481,22 @@ try {
   } catch { /* private mode */ }
   $('#settings-open').onclick = () => $('#reader-settings').showModal()
   $('#close-settings').onclick = () => $('#reader-settings').close()
+  $('#sync-now').onclick = () => {
+    $('#reader-settings').close()
+    runReaderSyncCheck({
+      button: $('#sync-now'), status: $('#sync-status'), checkForRemotePosition: syncOffers.checkForRemotePosition,
+    })
+  }
+  $('#reading-history').onclick = () => {
+    $('#reader-settings').close()
+    positionHistory.open()
+  }
+  $('#close-history').onclick = () => $('#position-history').close()
+  $('#restore-cancel').onclick = () => $('#restore-position').close()
+  $('#mark-finished').onclick = async () => {
+    const response = await fetch(`/api/reading/${encodeURIComponent(library)}/${encodeURIComponent(id)}/finish`, { method: 'POST' })
+    if (response.ok) await leave()
+  }
   // The tab row can be wider than the dialog on mobile (e.g. 390px), hiding
   // tabs like "Read aloud" off screen with no clue they're reachable by
   // scrolling. Fade the edges, same pattern as the A-Z jump bar and
@@ -432,61 +522,9 @@ try {
     if (position) navigator.go(position, false, () => {})
   })
 
-  dialog = $('#contents')
-  const list = $('#toc-list')
-  const flat = (links, depth = 0) => (links || []).flatMap(link => [{ link, depth }, ...flat(link.children?.items ?? link.children, depth + 1)])
-  const entries = flat(publication.manifest.toc?.items ?? publication.manifest.toc)
-  for (const { link, depth } of entries) {
-    const button = document.createElement('button')
-    button.dataset.depth = String(Math.min(depth, 3))
-    button.textContent = link.title || link.href
-    button.onclick = () => { timing?.begin('contents jump'); navigator.goLink(link, false, () => dialog.close()) }
-    list.append(button)
-  }
-  if (!entries.length) list.textContent = 'This book does not provide a table of contents.'
-  // What this book is matched to on Hardcover, checked each time the contents are opened.
-  const hardcover = createReaderHardcover({ document, library, id })
-  hardcover.refresh()
-  $('#toc').addEventListener('click', () => hardcover.refresh())
-  // Search: chapters are read from the same URLs the reader shows, and the hit is marked once it is on screen.
-  const titles = new Map(entries.map(({ link }) => [link.href.split('#')[0], link.title]))
-  const chapterFrame = () => navigator._cframes?.[0]?.window
-  bookSearch = createReaderSearch({
-    $,
-    source: createReadiumSearch({
-      order,
-      titleFor: href => titles.get(href),
-      chapterWindow: chapterFrame,
-      fetchDocument: async href => {
-        const response = await fetch(new URL(href, base).href, { credentials: 'same-origin' })
-        if (!response.ok) throw new Error(`chapter returned ${response.status}`)
-        return new DOMParser().parseFromString(await response.text(), 'text/html')
-      },
-    }),
-    jumpTo: target => new Promise(resolve => {
-      const locator = Locator.deserialize({ href: target.href, type: target.type, locations: { progression: target.ratio } })
-      navigator.go(locator, false, () => {
-        // The new page's frame needs a moment before its text can be marked. A position inside a
-        // chapter is only close, so page on from there until the hit itself is showing.
-        setTimeout(async () => {
-          try {
-            const frame = chapterFrame()
-            const range = highlightNear(frame, target.query, target.ratio)
-            for (let tries = 0; range && tries < 8 && chapterFrame() === frame; tries++) {
-              const box = range.getBoundingClientRect()
-              if (box.right > 0 && box.left < frame.innerWidth) break
-              await step(box.left >= frame.innerWidth ? 1 : -1)
-              await new Promise(done => setTimeout(done, 200))
-            }
-          } catch {}
-          resolve()
-        }, 250)
-      })
-    }),
-  })
-  bookSearch.attachDocument(chapterFrame()?.document)
-  $('#toc').onclick = () => dialog.showModal()
-  $('#close-toc').onclick = () => dialog.close()
+  bookSearch = createReadiumContents({
+    $, document, library, id, publication, order, base, timing, step, Locator, navigator,
+  }).search
 
   for (const event of ['pointermove', 'pointerdown', 'keydown']) document.addEventListener(event, wake)
   document.addEventListener('keydown', handleKey)

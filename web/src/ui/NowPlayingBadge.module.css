@@ -1,0 +1,71 @@
+/* NowPlayingBadge — shown on the artwork of whichever audio card/row is the player's current track. Tokens only
+   (L3): the pill uses the accent/ink pair so it stands out against any cover, and the equaliser bars animate only
+   while playing; paused keeps the same badge with a play glyph so the current item stays findable. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--chrome-pill-height);
+  height: var(--chrome-pill-height);
+  padding: 0 var(--space-4);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  cursor: pointer;
+  box-shadow: var(--shadow-1);
+  transition:
+    transform var(--duration-fast) var(--ease),
+    background-color var(--duration-fast) var(--ease);
+}
+
+.badge:hover {
+  transform: scale(1.06);
+}
+
+.badge:active {
+  transform: scale(0.96);
+  transition: none;
+}
+
+.badge:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent-ink);
+  outline-offset: var(--chrome-ring-offset-inset);
+}
+
+.bars {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-4) / 2);
+  height: var(--chrome-pill-glyph);
+}
+
+.bar {
+  width: calc(var(--space-4) / 2);
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: currentcolor;
+  transform-origin: center;
+  animation: bounce var(--duration-shimmer) var(--ease) infinite alternate;
+}
+
+.bar:nth-child(2) {
+  animation-delay: calc(var(--duration-shimmer) * -0.3);
+}
+
+.bar:nth-child(3) {
+  animation-delay: calc(var(--duration-shimmer) * -0.6);
+}
+
+@keyframes bounce {
+  from {
+    transform: scaleY(0.3);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* Reduced motion needs no rule: tokens.css zeroes --duration-shimmer under prefers-reduced-motion, leaving the
+   bars at their full-height base transform — still a visible equaliser, just not moving. */

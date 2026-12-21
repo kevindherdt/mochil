@@ -66,6 +66,77 @@ func TestBooksAcrossLibrariesNormalizeTitlesAndUseStableTieBreaks(t *testing.T) 
 	}
 }
 
+func TestBooksMultiLibraryTitleOrderCachesAndRefreshesWithTies(t *testing.T) {
+	first, second := &testBackend{}, &testBackend{}
+	first.replace([]catalog.Book{
+		{ID: "b", Title: "Shared"},
+		{ID: "a", Title: "Shared"},
+		{ID: "z", Title: "The Alpha"},
+	})
+	second.replace([]catalog.Book{
+		{ID: "c", Title: "Shared"},
+		{ID: "apple", Title: "An Apple"},
+	})
+	service := New([]Library{
+		{ID: "one", Name: "One", Store: first},
+		{ID: "two", Name: "Two", Store: second},
+	})
+	ids := func(page BooksResult) []string {
+		out := make([]string, 0, len(page.Items))
+		for _, item := range page.Items {
+			out = append(out, item.LibraryID+"/"+item.Book.ID)
+		}
+		return out
+	}
+	equal := func(got, want []string) bool {
+		if len(got) != len(want) {
+			return false
+		}
+		for index := range want {
+			if got[index] != want[index] {
+				return false
+			}
+		}
+		return true
+	}
+
+	// Equal titles tie-break by library id then book id, and the leading
+	// article in "The Alpha" is normalized away.
+	want := []string{"one/z", "two/apple", "one/a", "one/b", "two/c"}
+	if got := ids(service.Books(BooksRequest{Limit: 10})); !equal(got, want) {
+		t.Fatalf("first page: got %v, want %v", got, want)
+	}
+	// A second request reuses the cached merged order and still pages and
+	// anchors against it.
+	if got := ids(service.Books(BooksRequest{Limit: 10})); !equal(got, want) {
+		t.Fatalf("cached page: got %v, want %v", got, want)
+	}
+	window := service.Books(BooksRequest{Limit: 2, Offset: 1})
+	if window.Total != 5 || !window.AnchorFound || !window.HasMore || !equal(ids(window), want[1:3]) {
+		t.Fatalf("offset window = %+v", window)
+	}
+	anchored := service.Books(BooksRequest{Limit: 10, AfterLibraryID: "one", AfterBookID: "a"})
+	if anchored.Total != 5 || !anchored.AnchorFound || anchored.HasMore || !equal(ids(anchored), want[3:]) {
+		t.Fatalf("anchored page = %+v", anchored)
+	}
+	// Filtering walks the same cached order and keeps the matching subset.
+	filtered := service.Books(BooksRequest{Query: "shared", Limit: 10})
+	if filtered.Total != 3 || !equal(ids(filtered), want[2:]) {
+		t.Fatalf("filtered page = %+v", filtered)
+	}
+
+	// A catalogue change in one library invalidates the cached merge.
+	first.replace([]catalog.Book{
+		{ID: "aard", Title: "Aardvark"},
+		{ID: "a", Title: "Shared"},
+	})
+	refreshed := service.Books(BooksRequest{Limit: 10})
+	updated := []string{"one/aard", "two/apple", "one/a", "two/c"}
+	if refreshed.Total != 4 || !equal(ids(refreshed), updated) {
+		t.Fatalf("after refresh: total %d, items %v, want %v", refreshed.Total, ids(refreshed), updated)
+	}
+}
+
 func BenchmarkBooksMultiLibraryTitleSort50000(b *testing.B) {
 	backends := []*testBackend{{}, {}}
 	libraries := []Library{{ID: "a", Name: "First", Store: backends[0]}, {ID: "b", Name: "Second", Store: backends[1]}}

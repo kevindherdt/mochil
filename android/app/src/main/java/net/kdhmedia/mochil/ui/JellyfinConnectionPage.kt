@@ -88,19 +88,42 @@ internal fun JellyfinConnectionPage(
     }
 
     val state = PosterRowsState(videos.artworkUrl, videos.authorizationHeader)
+    val allCatalogs = sections.flatMap { it.catalogs }
     val actions = PosterRowsActions(
         needRow = browse::requestRow,
         releaseRow = browse::releaseRow,
         seeAll = { catalog -> onOpenCatalog(catalog); videos.open(catalog.libraryId, catalog.kind) },
-        openItem = { item -> openMovie = item; videos.loadMovieDetails(item) },
+        openItem = { item ->
+            if (item.folder) {
+                val catalog = allCatalogs.firstOrNull { it.libraryId == item.libraryId }
+                if (catalog != null) {
+                    onOpenCatalog(catalog)
+                    videos.open(catalog.libraryId, catalog.kind)
+                }
+                videos.openCollection(item)
+            } else {
+                openMovie = item
+                videos.loadMovieDetails(item)
+            }
+        },
         openShow = { catalog, show -> showFromRows = true; videos.openCatalogShow(catalog, show) },
         playResume = videos.play,
     )
 
     val movie = openMovie
+    val collection = videos.state.collection
     when {
         openCatalog != null -> Column(Modifier.fillMaxSize()) {
-            CatalogBackBar(openCatalog.name) { backToRows() }
+            // One bar for two levels: inside a collection it carries the collection's name and the catalog it came
+            // from, and its back arrow goes up one level, so no second header is stacked under the first and the
+            // arrow and the system gesture agree.
+            CatalogBackBar(
+                name = collection?.name ?: openCatalog.name,
+                details = collection?.let { openCatalog.name },
+                backLabel = collection?.let { "Back to ${openCatalog.name}" } ?: "Back to catalogs",
+            ) {
+                if (collection != null) videos.closeCollection() else backToRows()
+            }
             Box(Modifier.weight(1f)) { grid() }
         }
         showFromRows && videos.state.selectedShow != null -> Box(Modifier.fillMaxSize()) {

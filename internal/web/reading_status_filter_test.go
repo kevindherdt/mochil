@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -107,6 +108,60 @@ func TestBooksStatusFilterSelectsByReadingState(t *testing.T) {
 	all, code, _ := statusTitles(t, handler, "")
 	if code != http.StatusOK || len(all) != 5 {
 		t.Fatalf("unfiltered: %d %v", code, all)
+	}
+}
+
+// A book can be finished and then dismissed (SetDismissed accepts any existing position). That must not make it
+// Unread again: the two views are disjoint for finished books, so it stays under read only.
+func TestBooksStatusFilterFinishedDismissedIsNotUnread(t *testing.T) {
+	positions := map[string]reading.Position{
+		"books\x00finisheddismissed": {LibraryID: "books", BookID: "finisheddismissed", UpdatedAt: 500, Fraction: 1, Finished: true, Dismissed: true},
+		"books\x00finished":          {LibraryID: "books", BookID: "finished", UpdatedAt: 400, Fraction: 1, Finished: true},
+		"books\x00dismissed":         {LibraryID: "books", BookID: "dismissed", UpdatedAt: 300, Fraction: .25, Dismissed: true},
+		"books\x00opened":            {LibraryID: "books", BookID: "opened", UpdatedAt: 200},
+	}
+	statePath := filepath.Join(t.TempDir(), "reading.json")
+	state, err := json.Marshal(map[string]any{"version": 1, "accounts": map[string]any{"default": positions}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(statePath, state, 0600); err != nil {
+		t.Fatal(err)
+	}
+	ids := []string{"finisheddismissed", "finished", "dismissed", "opened", "untouched"}
+	books := make([]catalog.Book, 0, len(ids))
+	for index, id := range ids {
+		books = append(books, catalog.Book{
+			ID:        id,
+			Path:      id + ".epub",
+			Title:     strings.ToUpper(id[:1]) + id[1:],
+			MediaType: "application/epub+zip",
+			Modified:  time.Unix(int64(10+index), 0),
+		})
+	}
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: statePath},
+		[]Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: books}}},
+		slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		status string
+		want   []string
+	}{
+		{"read", []string{"Finished", "Finisheddismissed"}},
+		{"unread", []string{"Dismissed", "Opened", "Untouched"}},
+	}
+	for _, testCase := range cases {
+		titles, code, _ := statusTitles(t, handler, "status="+testCase.status)
+		if code != http.StatusOK {
+			t.Fatalf("%s: status %d", testCase.status, code)
+		}
+		sort.Strings(titles)
+		if strings.Join(titles, ",") != strings.Join(testCase.want, ",") {
+			t.Fatalf("%s: got %v, want %v", testCase.status, titles, testCase.want)
+		}
 	}
 }
 

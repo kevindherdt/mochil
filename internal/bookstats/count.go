@@ -7,6 +7,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
+	"net/url"
 	"path"
 	"strings"
 	"sync"
@@ -130,8 +131,10 @@ func unescapeHref(href string) string {
 	if i := strings.IndexAny(href, "#?"); i >= 0 {
 		href = href[:i]
 	}
-	replacer := strings.NewReplacer("%20", " ", "%28", "(", "%29", ")", "%27", "'", "%2C", ",", "%26", "&")
-	return replacer.Replace(href)
+	if decoded, err := url.PathUnescape(href); err == nil {
+		return decoded
+	}
+	return href
 }
 
 func decode(entry *zip.File, into any) error {

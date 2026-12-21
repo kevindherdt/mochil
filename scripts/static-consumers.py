@@ -2,11 +2,8 @@
 """Classify every file under internal/web/static by who actually needs it.
 
 A static reference closure is not enough to delete legacy files, and this repo
-has now been bitten twice by trusting one:
+has now been bitten by trusting one:
 
-  * vendor/foliate-js/vendor/pdfjs/pdf.worker.mjs is fetched at runtime from a
-    path assembled in code (vendor/foliate-js/pdf.js:5 builds it with
-    pdfjsPath()), so no reference exists for a closure to find.
   * the Android app's WebView imports /assets/hermes-avatar.js and
     /assets/hermes-scenes.js from the *server* (android .../assets/hermes_avatar.html),
     and the new React app loads /assets/vendor/hls.js/hls.light.min.js at
@@ -34,9 +31,7 @@ MODULE_REF = re.compile(r"""(?:from\s*|import\s*\(?\s*)["']([^"']+)["']""")
 TEXT_EXT = (".js", ".mjs", ".html", ".css", ".webmanifest")
 
 # Paths the server builds at runtime instead of naming in markup.
-RUNTIME = {
-    "vendor/foliate-js/vendor/pdfjs/pdf.worker.mjs": "vendor/foliate-js/pdf.js builds it (pdfjsPath)",
-}
+RUNTIME: dict[str, str] = {}
 
 
 def read(path: str) -> str:
@@ -94,7 +89,7 @@ def main() -> int:
     as_json = "--json" in sys.argv
 
     # Entry pages, and the three the parity doc says may be deleted.
-    live = closure(["reader.html", "reader-readium.html", "login.html", "pair.html",
+    live = closure(["reader-readium.html", "login.html", "pair.html",
                     "404.html", "sw.js", "manifest.webmanifest"])
     legacy = closure(["editor.html", "import.html", "hermes.html"]) - live
 

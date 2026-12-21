@@ -62,6 +62,7 @@ internal sealed interface JellyfinSectionKey {
 
 internal const val JELLYFIN_SECTION_MOVIES = "Movies"
 internal const val JELLYFIN_SECTION_SERIES = "Series"
+internal const val JELLYFIN_SECTION_COLLECTIONS = "Collections"
 
 /**
  * The group a view's `CollectionType` belongs to.
@@ -69,17 +70,15 @@ internal const val JELLYFIN_SECTION_SERIES = "Series"
  * Music, books and photo libraries map to nothing on purpose: their rows would open an empty video grid, which reads
  * as a broken server rather than an unbuilt feature.
  *
- * `boxsets` maps to nothing for the same reason, by a different route. A collection catalog's entries are `BoxSet`
- * items (`contentItemType()`), and the server's `/Items` handler drops every
- * entry whose type is not in the requested set, so the grid's `IncludeItemTypes=Movie` answers with an empty page. A
- * `BoxSet` is a folder, not a playable movie: browsing one means a screen that lists the collection's members
- * (`ParentId=<boxset id>`), which this app does not have yet. Until it does, such a catalog is counted as unsupported
- * (see [jellyfinDroppedLibraries]) instead of being drawn as a heading over an empty grid.
+ * `boxsets` is a real group: its entries are `BoxSet` folders (`contentItemType()`), which the grid lists because its
+ * request asks for them (`JELLYFIN_ITEM_TYPES`). A folder has no stream, so opening one lists its members under
+ * `ParentId=<boxset id>` in the same grid; see [jellyfinCatalogKind] and `VideoViewModel.openCollection`.
  */
 internal fun jellyfinSectionKey(collectionType: String?): JellyfinSectionKey? =
     when (collectionType?.trim()?.lowercase()) {
         "movies" -> JellyfinSectionKey.Group(JELLYFIN_SECTION_MOVIES)
         "tvshows" -> JellyfinSectionKey.Group(JELLYFIN_SECTION_SERIES)
+        "boxsets" -> JellyfinSectionKey.Group(JELLYFIN_SECTION_COLLECTIONS)
         null, "" -> JellyfinSectionKey.OwnName
         else -> null
     }
@@ -87,11 +86,26 @@ internal fun jellyfinSectionKey(collectionType: String?): JellyfinSectionKey? =
 /**
  * The kind a catalog opens with: a series catalog browses shows first, every other catalog is a grid of items.
  *
- * These are two different screens rather than two filters. Only a view that [jellyfinSectionKey] gives a screen
- * reaches this: a `boxsets` catalog is never drawn, so it never picks a kind.
+ * These are two different screens rather than two filters. A `boxsets` catalog lands in the item grid like a films
+ * catalog, which is also the grid a collection's members are listed in; only a view that [jellyfinSectionKey] gives a
+ * screen ever reaches this.
  */
 internal fun jellyfinCatalogKind(collectionType: String?): String =
     if (collectionType?.trim()?.lowercase() == "tvshows") "tv" else "movies"
+
+/**
+ * The grid library id a folder card opens into: the same `jellyfin:<connection>:<view>` shape, with the folder's own
+ * item id as the final segment. That segment is what the item request sends as `ParentId`, and keeping the connection
+ * segment means the member list resolves to the same source as the catalog it was opened from.
+ */
+internal fun jellyfinCollectionLibraryId(catalogLibraryId: String, itemId: String): String {
+    if (itemId.startsWith(JELLYFIN_LIBRARY_PREFIX)) return itemId
+    if (!catalogLibraryId.startsWith(JELLYFIN_LIBRARY_PREFIX)) return itemId
+    val rest = catalogLibraryId.removePrefix(JELLYFIN_LIBRARY_PREFIX)
+    val connectionId = rest.substringBefore(':')
+    if (connectionId.isEmpty()) return itemId
+    return jellyfinLibraryId(connectionId, itemId)
+}
 
 /** How many of a server's views the app has no screen for, so the settings row can say so once. */
 internal fun jellyfinDroppedLibraries(views: List<JellyfinView>): Int =

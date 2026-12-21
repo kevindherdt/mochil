@@ -185,7 +185,15 @@ internal fun TvJellyfinBrowse(
             }
             val found = searching && rows.search.query.trim().length >= 2
             if (found) {
-                tvBrowseSearchItems(rows.search) { shelf -> TvBrowseShelf(shelf, auth, artwork, returnTo, returnFocus, { onOpenCatalog(shelf.catalog) }, { item -> returnTo = item.id; openMovie = item }, { show -> returnTo = show.sourceName; onOpenShow(shelf.catalog, show) }, state = shelfState(shelf.catalog)) }
+                tvBrowseSearchItems(rows.search) { shelf -> TvBrowseShelf(shelf, auth, artwork, returnTo, returnFocus, { onOpenCatalog(shelf.catalog) }, { item ->
+                    if (item.folder) {
+                        onOpenCatalog(shelf.catalog)
+                        actions.openCollection(item)
+                    } else {
+                        returnTo = item.id
+                        openMovie = item
+                    }
+                }, { show -> returnTo = show.sourceName; onOpenShow(shelf.catalog, show) }, state = shelfState(shelf.catalog)) }
             } else {
                 if (resume.isNotEmpty()) {
                     item(key = "continue") { TvContinueShelf(resume, auth, artwork, onPlay = actions.play) }
@@ -199,7 +207,15 @@ internal fun TvJellyfinBrowse(
                             returnKey = returnTo,
                             returnFocus = returnFocus,
                             onSeeAll = { onOpenCatalog(shelf.catalog) },
-                            onOpenItem = { item -> returnTo = item.id; openMovie = item },
+                            onOpenItem = { item ->
+                                if (item.folder) {
+                                    onOpenCatalog(shelf.catalog)
+                                    actions.openCollection(item)
+                                } else {
+                                    returnTo = item.id
+                                    openMovie = item
+                                }
+                            },
                             onOpenShow = { show -> returnTo = show.sourceName; onOpenShow(shelf.catalog, show) },
                             state = shelfState(shelf.catalog),
                         )

@@ -39,6 +39,15 @@ class VideoCaptionTest {
     }
 
     @Test
+    fun aCollectionSaysWhatItIsInsteadOfLookingBroken() {
+        // A BoxSet has no stream, so it would fall through to "Unsupported on this server" and read as a broken file.
+        // It is a folder of titles: the card says so and opening it lists them.
+        val folder = VideoItem("i", "lib", "Alien Collection", "", 0, 0, 0.0, "", "", "", 0.0, emptyList(), folder = true)
+        assertEquals("Collection", folder.caption().text)
+        assertNull(folder.caption().fraction)
+    }
+
+    @Test
     fun showsCountEpisodesUntilStarted() {
         val show = VideoShow("Mouse", "mouse", "m", 20, listOf(1), "")
         assertEquals("20 episodes", show.caption().text)

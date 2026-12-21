@@ -45,6 +45,9 @@ type policyOptions struct {
 	Script []string
 	// BaseSelf lets a page set a <base>, which the reader needs to resolve chapter resources.
 	BaseSelf bool
+	// FramesSelf relaxes frame-ancestors from 'none' to 'self': Readium's chapter frames are blob: documents
+	// that inherit this policy, and WebKit applies frame-ancestors to them too, refusing them when it is 'none'.
+	FramesSelf bool
 }
 
 // documentPolicy is the one policy for a page Mochil serves itself; every page goes through it, so a
@@ -57,9 +60,13 @@ func documentPolicy(inlineHashes []string, options policyOptions) string {
 	if options.BaseSelf {
 		base = "base-uri 'self'"
 	}
+	frames := "frame-ancestors 'none'"
+	if options.FramesSelf {
+		frames = "frame-ancestors 'self'"
+	}
 	return "default-src 'self'; style-src 'self' blob: 'unsafe-inline'; font-src 'self' data: blob:; " +
 		"img-src 'self' data: blob:; media-src 'self' data: blob:; " +
 		"script-src " + strings.Join(script, " ") + "; " +
 		"connect-src 'self'; frame-src 'self' blob: data:; worker-src 'self' blob:; " +
-		"form-action 'self'; frame-ancestors 'none'; " + base + "; object-src 'none'"
+		"form-action 'self'; " + frames + "; " + base + "; object-src 'none'"
 }

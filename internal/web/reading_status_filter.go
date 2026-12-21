@@ -42,8 +42,9 @@ func (m *multiServer) keepByReadingStatus(account, status string) func(libraryID
 			// opened on page one to look at it is not "in progress".
 			return seen && !position.Finished && !position.Dismissed && !position.Parked() && position.Started()
 		default: // unread
-			// Never opened, or opened and then explicitly dismissed. Finished books are not unread.
-			return !seen || position.Dismissed || (!position.Started() && !position.Finished)
+			// Never opened, or opened and then explicitly dismissed. Finished books are not unread, even if
+			// they were dismissed afterwards.
+			return !seen || (!position.Finished && (position.Dismissed || !position.Started()))
 		}
 	}
 }

@@ -7,6 +7,7 @@
 import type { ComponentType } from "react";
 import { Bookmark, Headphones } from "lucide-react";
 import { CoverImage } from "./CoverImage";
+import { NowPlayingBadge, type NowPlayingCardState } from "./NowPlayingBadge";
 import coverStyles from "./CoverImage.module.css";
 import styles from "./BookCard.module.css";
 
@@ -28,6 +29,8 @@ export interface BookCardProps {
   hasAudio?: boolean;
   saved?: boolean;
   onToggleSave?: () => void;
+  /** Present only while this item is the player's current track; draws the interactive badge on the artwork. */
+  nowPlaying?: NowPlayingCardState | undefined;
   onClick?: () => void;
 }
 
@@ -47,6 +50,7 @@ export function BookCard({
   hasAudio,
   saved,
   onToggleSave,
+  nowPlaying,
   onClick,
 }: BookCardProps) {
   return (
@@ -92,6 +96,11 @@ export function BookCard({
               </button>
             )}
           </>
+        }
+        bottomRight={
+          nowPlaying && (
+            <NowPlayingBadge title={title} isPlaying={nowPlaying.isPlaying} onTogglePlay={nowPlaying.onTogglePlay} />
+          )
         }
       />
       <div className={styles.textBlock}>

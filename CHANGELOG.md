@@ -4,6 +4,22 @@ Written for someone upgrading, not for someone reading the diff. The detailed en
 lives in `internal/changelog/changelog.json`; this file is what a user needs to know.
 
 
+## 2026-12-21 — 0.2.25
+
+### Server
+- Faster shelf and reading-history queries on large libraries: cached filtered series and merged multi-library title order, bounded reading-history scans, cached audio group projections, and publication cache entries are touched at most once an hour.
+- The Readium API now serves CBZ comics as fixed-layout publications.
+
+### Web app
+- The web reader is now the Readium reader only. EPUB books and CBZ comics and manga open there (manga shelves turn right to left), and the classic reader is gone. PDF, MOBI, AZW3 and FB2 books are no longer opened in the browser reader; they say so and point to the download instead.
+- Readium gained the features the classic reader had: Mark as finished, full screen, a newer-reading-place prompt when another device or KOReader has a newer position (with Check for updates), and Recent positions that can be restored.
+- The item that is playing is marked on its own card or row across podcasts, audiobooks and music (shelves, group lists and Continue listening). The badge stays visible while paused, and its button pauses or resumes without opening the card.
+- Audio playback position is remembered: pausing, stopping or leaving a podcast episode, audiobook chapter or track and starting it again resumes where you were, from the shelf as well as from Continue listening.
+- Reader and library fixes: Safari/WebKit no longer hangs on chapter frames, WebP comic pages get the image/webp type, percent-escaped EPUB links in book statistics are decoded, and finished or dismissed books no longer appear under Unread.
+
+### Android phone + TV
+- Jellyfin collections can be browsed: collection folders open their member grids and a Collections section is drawn on phone and TV.
+
 ## 2026-12-16 — 0.2.24
 
 ### Server

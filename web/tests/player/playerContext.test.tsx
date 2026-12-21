@@ -113,7 +113,7 @@ describe("PlayerContext", () => {
     expect(player.position).toBe(105);
   });
 
-  it("restarts the same queued track without clearing the duration the element already knows", () => {
+  it("keeps the current time and duration when the same queued track is started again", () => {
     let player!: ReturnType<typeof usePlayer>;
     function Probe() {
       player = usePlayer();
@@ -138,8 +138,8 @@ describe("PlayerContext", () => {
 
     act(() => player.playQueue([a], 0));
     expect(player.duration).toBe(300);
-    expect(audio.currentTime).toBe(0);
-    expect(player.position).toBe(0);
+    expect(audio.currentTime).toBe(120);
+    expect(player.position).toBe(120);
   });
 
   it("keeps the current time and duration when the same standalone track is tapped again", () => {

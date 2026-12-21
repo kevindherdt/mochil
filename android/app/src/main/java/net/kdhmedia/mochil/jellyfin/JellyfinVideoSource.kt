@@ -68,7 +68,9 @@ internal class JellyfinVideoSource(
         val url = if (show != null) {
             jellyfinEpisodesUrl(base, connection.userId, show.itemId, season, offset)
         } else {
-            jellyfinItemsUrl(base, connection.userId, viewId(libraryId), "Movie", query, offset)
+            // `ParentId` is the catalog to browse, or the collection a grid was opened into: a Jellyfin `BoxSet` lists
+            // its films through the same request, so a second level needs no second call shape.
+            jellyfinItemsUrl(base, connection.userId, viewId(libraryId), JELLYFIN_ITEM_TYPES, query, offset)
         }
         val body = read(url)
         val items = jellyfinItems(body).map { jellyfinItem(it, connection, libraryId) }
@@ -83,7 +85,7 @@ internal class JellyfinVideoSource(
     }
 
     override fun browseVideos(libraryId: String, limit: Int, query: String): VideoPage<VideoItem> {
-        val body = read(jellyfinItemsUrl(base, connection.userId, viewId(libraryId), "Movie", query, 0, limit))
+        val body = read(jellyfinItemsUrl(base, connection.userId, viewId(libraryId), JELLYFIN_ITEM_TYPES, query, 0, limit))
         val items = jellyfinItems(body).map { jellyfinItem(it, connection, libraryId) }
         return VideoPage(items, jellyfinNextOffset(body.optInt("TotalRecordCount", 0), 0, items.size))
     }

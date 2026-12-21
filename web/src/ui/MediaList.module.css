@@ -7,6 +7,11 @@
   gap: var(--space-4);
 }
 
+.rowWrap {
+  position: relative;
+  width: 100%;
+}
+
 .row {
   display: flex;
   align-items: center;
@@ -46,6 +51,31 @@
 /* Same height as a cover thumb, so a podcast row and an audiobook row line up in one list. */
 .thumbSquare {
   width: 60px;
+}
+
+/* Sibling overlay, not a child of the row <button>: covers the thumb box exactly (the thumb is 60px tall and
+   vertically centred by the row's `align-items: center`, hence `top: calc(50% - 30px)`). Ignores pointer events so
+   the row stays clickable except on the badge itself. */
+.thumbSlot {
+  position: absolute;
+  top: calc(50% - 30px);
+  left: var(--space-8);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: 40px;
+  height: 60px;
+  padding: var(--space-4);
+  pointer-events: none;
+}
+
+.thumbSlotSquare {
+  width: 60px;
+}
+
+.thumbSlot > button {
+  pointer-events: auto;
 }
 
 /* Resume tiles: one column on a phone, then two and three as the container widens. Each row sits on its own

@@ -69,6 +69,23 @@ export async function resolveRemotePosition({ remote, readingOrder, positions, f
   return nearest ? { locator: nearest, accuracy: 'approximate' } : null
 }
 
+// KOReader stores an EPUB location as a CREngine XPointer whose DocFragment
+// number is the one-based spine item. Readium navigates to the matching
+// reading-order link, starting at its first position.
+export function resolveKoReaderLocator(remote, readingOrder, positions) {
+  const match = String(remote?.progress || '').match(/^\/body\/DocFragment\[(\d+)](?:\.[0-9]+)?(?:\/|$)/)
+  const fragment = Number(match?.[1])
+  if (!Number.isSafeInteger(fragment) || fragment < 1) return null
+  const link = readingOrder?.[fragment - 1]
+  if (!link) return null
+  const inChapter = (positions || []).filter(position => position.href === link.href)
+  const total = Number(inChapter[0]?.locations?.totalProgression)
+  return {
+    locator: { href: link.href, type: link.type, locations: { progression: 0, ...(Number.isFinite(total) ? { totalProgression: total } : {}) } },
+    accuracy: 'chapter',
+  }
+}
+
 // Where the quoted text sits in a chapter, as a 0..1 share of its characters.
 export function findTextRatio(doc, anchor) {
   const exact = canonicalText(anchor?.exact || anchor?.text)

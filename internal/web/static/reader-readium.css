@@ -68,3 +68,10 @@ dialog,dialog header{background:var(--dialog)}
 @media(max-width:400px){.rs-row:has(#reading-font-upload){align-items:stretch;flex-direction:column;gap:5px}.rs-pair{grid-template-columns:minmax(0,1fr)}}
 .rs-note{margin:0;color:var(--muted);font-size:var(--fs-14)}.rs-note:empty{display:none}
 .rs-section[hidden],.rs-field[hidden]{display:none}
+.rs-sync{display:grid;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
+.rs-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.rs-actions button,.rs-sync .finish-book{width:100%;min-height:44px;margin-top:0;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-8);background:transparent;color:var(--text);font:inherit;font-weight:650;cursor:pointer}
+.rs-actions button:hover,.rs-sync .finish-book:hover{border-color:var(--accent);color:var(--accent)}
+.rs-actions button:disabled{cursor:default;opacity:.52}
+.sync-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 32px);padding:8px 8px 8px 16px;border:1px solid var(--line);border-radius:var(--r-12);background:var(--bg);color:var(--text);box-shadow:var(--shadow-4);font:600 var(--fs-14)/1.25 'Source Sans','Segoe UI',sans-serif}
+.sync-toast button{flex:none;min-height:36px;padding:0 14px;border:0;border-radius:var(--r-8);background:var(--accent);color:var(--accent-ink);font:inherit;cursor:pointer}

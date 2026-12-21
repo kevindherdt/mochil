@@ -30,6 +30,78 @@ func titleKeys(matched []matchRef) []string {
 	return keys
 }
 
+// mergedTitleOrder returns the complete title/library/id ordering of a
+// multi-library shelf, built once per index generation and reused for later
+// pages. Only versioned backends are cached: an unversioned library rebuilds
+// its index on every request, so its generation would miss each time.
+func (s *Service) mergedTitleOrder(selected []*libraryIndex) ([]matchRef, bool) {
+	for _, library := range selected {
+		if _, ok := library.library.Store.(catalog.VersionedBackend); !ok {
+			return nil, false
+		}
+	}
+	states := make([]libraryIndexState, len(selected))
+	refreshTitleOrderState(selected, states)
+	if order, ok := s.cachedTitleOrder(selected, states); ok {
+		return order, true
+	}
+	s.titleOrderBuildMu.Lock()
+	defer s.titleOrderBuildMu.Unlock()
+	// Another request may have built the order while this one waited.
+	refreshTitleOrderState(selected, states)
+	if order, ok := s.cachedTitleOrder(selected, states); ok {
+		return order, true
+	}
+	total := 0
+	for index := range states {
+		total += len(states[index].books)
+	}
+	matched := make([]matchRef, 0, total)
+	for index, library := range selected {
+		books := states[index].books
+		for bookIndex := range books {
+			matched = append(matched, matchRef{library: library, indexed: &books[bookIndex]})
+		}
+	}
+	sort.Stable(sortedByTitle(matched))
+	generations := make([]uint64, len(selected))
+	for index := range states {
+		generations[index] = states[index].generation
+	}
+	s.titleOrderMu.Lock()
+	s.titleOrder = matched
+	s.titleOrderLibraries = append([]*libraryIndex(nil), selected...)
+	s.titleOrderGenerations = generations
+	s.titleOrderMu.Unlock()
+	return matched, true
+}
+
+type libraryIndexState struct {
+	books      []indexedBook
+	generation uint64
+}
+
+func refreshTitleOrderState(selected []*libraryIndex, states []libraryIndexState) {
+	for index, library := range selected {
+		books, generation := library.current()
+		states[index] = libraryIndexState{books: books, generation: generation}
+	}
+}
+
+func (s *Service) cachedTitleOrder(selected []*libraryIndex, states []libraryIndexState) ([]matchRef, bool) {
+	s.titleOrderMu.RLock()
+	defer s.titleOrderMu.RUnlock()
+	if len(s.titleOrderLibraries) != len(selected) {
+		return nil, false
+	}
+	for index := range selected {
+		if s.titleOrderLibraries[index] != selected[index] || s.titleOrderGenerations[index] != states[index].generation {
+			return nil, false
+		}
+	}
+	return s.titleOrder, true
+}
+
 // keyedTitleOrder orders by normalized title, then library and id: the same
 // books come out in the same order whichever shelf asks.
 type keyedTitleOrder struct {

@@ -4,23 +4,24 @@ import net.kdhmedia.mochil.video.VideoCatalog
 import net.kdhmedia.mochil.video.VideoSection
 
 /**
- * The rows a connection's browse screen draws: Movies then Series in that fixed order, then every mixed catalog
- * under its own name.
+ * The rows a connection's browse screen draws: Movies, Series then Collections in that fixed order, then every mixed
+ * catalog under its own name.
  *
- * A `boxsets` catalog is not among them: opening one would list nothing, because a collection is a `BoxSet` folder
- * and this app's grid asks for movies (see [jellyfinSectionKey]). It is counted as unsupported instead.
+ * A Collections catalog lists `BoxSet` folders, which the grid shows as tappable covers rather than playable films:
+ * opening one lists its members in the same grid (`ParentId=<boxset id>`). See [jellyfinSectionKey].
  *
  * Inside a group the server's order is kept untouched — it is the order the server exposed its catalogs in, and
  * re-sorting it here would make the same server list differently on two screens. An empty group is not drawn at all.
  */
 internal fun jellyfinVideoSections(connectionId: String, views: List<JellyfinView>): List<VideoSection> {
     val drawable = jellyfinDrawableViews(views)
-    val groups = listOf(JELLYFIN_SECTION_MOVIES, JELLYFIN_SECTION_SERIES).mapNotNull { title ->
-        val catalogs = drawable
-            .filter { jellyfinSectionKey(it.collectionType) == JellyfinSectionKey.Group(title) }
-            .map { it.catalog(connectionId) }
-        catalogs.takeIf { it.isNotEmpty() }?.let { VideoSection(title, it) }
-    }
+    val groups = listOf(JELLYFIN_SECTION_MOVIES, JELLYFIN_SECTION_SERIES, JELLYFIN_SECTION_COLLECTIONS)
+        .mapNotNull { title ->
+            val catalogs = drawable
+                .filter { jellyfinSectionKey(it.collectionType) == JellyfinSectionKey.Group(title) }
+                .map { it.catalog(connectionId) }
+            catalogs.takeIf { it.isNotEmpty() }?.let { VideoSection(title, it) }
+        }
     val ownName = drawable
         .filter { jellyfinSectionKey(it.collectionType) == JellyfinSectionKey.OwnName }
         .map { VideoSection(it.name, listOf(it.catalog(connectionId))) }
@@ -37,7 +38,7 @@ internal fun JellyfinView.catalog(connectionId: String): VideoCatalog = VideoCat
 
 /**
  * The catalogs a connection's browse screen shows under one tab: `Series` is that group, `Movies` is everything else —
- * the film group plus every mixed catalog, since a catalog the server did not type holds films.
+ * the film group, the Collections group and every mixed catalog, since a catalog the server did not type holds films.
  *
  * The server's order is kept. This is the same grouping [jellyfinVideoSections] already sorted the views into, read
  * back as one flat list so the screen can draw a row per catalog instead of a heading per group.

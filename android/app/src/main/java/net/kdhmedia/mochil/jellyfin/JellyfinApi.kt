@@ -21,6 +21,16 @@ internal const val JELLYFIN_CONTINUE_LIMIT = 12
 /** The tallest card artwork this app draws, so the server scales instead of the phone. */
 internal const val JELLYFIN_CARD_ART_HEIGHT = 440
 
+/**
+ * What a catalog grid asks for, in one request for every catalog.
+ *
+ * `BoxSet` is in the list because a `boxsets` view holds collections and `/Items` drops every entry whose type was not
+ * requested, so asking a collection view for films alone answers with an empty page and a zero total (`pageFilter` in
+ * the server's `/Items` handler). The extra type costs a film library nothing: items are scoped by `ParentId`, so no
+ * collection can appear under a films view.
+ */
+internal const val JELLYFIN_ITEM_TYPES = "Movie,BoxSet"
+
 private const val ITEM_FIELDS =
     "Overview,ProductionYear,RunTimeTicks,ChildCount,RecursiveItemCount,RecursiveUnplayedItemCount,UserData," +
         "SeriesInfo,ParentIndexNumber,IndexNumber,MediaSources,ImageTags,BackdropImageTags"

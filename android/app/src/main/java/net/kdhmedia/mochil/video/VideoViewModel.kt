@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.kdhmedia.mochil.auth.DeviceCredential
 import net.kdhmedia.mochil.auth.DeviceCredentialStore
+import net.kdhmedia.mochil.jellyfin.jellyfinCollectionLibraryId
 import net.kdhmedia.mochil.jellyfin.jellyfinIsConnectionLibrary
 import net.kdhmedia.mochil.jellyfin.jellyfinVideoSources
 import net.kdhmedia.mochil.playback.PlaybackQuality
@@ -93,6 +94,40 @@ class VideoViewModel internal constructor(
 
     fun selectSeason(season: Int) = mutableState.value.selectedShow?.let { openShow(it, season) }
     fun closeShow() { mutableState.update { it.copy(selectedShow = null, selectedSeason = null, items = emptyList()) }; loadRoot() }
+
+    /**
+     * Lists a collection's members in the same grid the catalog drew it in.
+     *
+     * The folder becomes the grid's library id (still in the server's own `jellyfin:<connection>:<view>` shape, with
+     * the folder's id as the view segment), and that segment is what the item request sends as `ParentId`, so a second
+     * level needs no new call shape. [VideoState.collection] keeps the catalog the folder came from, so Back returns
+     * there by its own name instead of guessing one from an id.
+     */
+    fun openCollection(item: VideoItem) {
+        if (!item.folder) return
+        val current = mutableState.value
+        val collectionLibraryId = jellyfinCollectionLibraryId(current.libraryId, item.id)
+        mutableState.value = VideoState(
+            libraryId = collectionLibraryId,
+            libraryKind = current.libraryKind,
+            layout = current.layout,
+            versionsAvailable = sources.sourceFor(collectionLibraryId)?.requiresPlaybackPreparation == true,
+            collection = current.collection ?: VideoCollectionEntry(
+                id = item.id,
+                name = item.title,
+                catalogId = current.libraryId,
+                catalogKind = current.libraryKind,
+            ),
+            loading = true,
+        )
+        loadItems(show = null, season = null)
+    }
+
+    /** Leaves a collection's member list for the catalog it was opened from. */
+    fun closeCollection() {
+        val collection = mutableState.value.collection ?: return
+        open(collection.catalogId, collection.catalogKind)
+    }
 
     /**
      * Opens one series from a server's browse row.

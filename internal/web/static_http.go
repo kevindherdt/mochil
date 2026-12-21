@@ -78,16 +78,14 @@ func (m *multiServer) assets(w http.ResponseWriter, r *http.Request) {
 	m.serveStatic(w, r, "static/"+name)
 }
 
+// reader serves the Readium reader page for /reader/<library>/<id>; it is the
+// only web reader for books, so no query parameter selects another engine.
 func (m *multiServer) reader(w http.ResponseWriter, r *http.Request) {
 	if len(strings.Split(strings.Trim(r.URL.Path, "/"), "/")) != 3 {
 		http.NotFound(w, r)
 		return
 	}
-	if r.URL.Query().Get("engine") != "classic" {
-		m.serveStatic(w, r, "static/reader-readium.html")
-		return
-	}
-	m.serveStatic(w, r, "static/reader.html")
+	m.serveStatic(w, r, "static/reader-readium.html")
 }
 
 func (m *multiServer) serveStatic(w http.ResponseWriter, r *http.Request, name string) {
@@ -108,7 +106,7 @@ func (m *multiServer) serveStatic(w http.ResponseWriter, r *http.Request, name s
 		w.Header().Set("Content-Type", asset.contentType)
 	}
 	w.Header().Set("ETag", asset.etag)
-	if strings.HasPrefix(name, "static/") && name != "static/reader.html" && name != "static/reader-readium.html" {
+	if strings.HasPrefix(name, "static/") && name != "static/reader-readium.html" {
 		if path.Ext(name) == ".js" {
 			// ES modules import one another by URL. Revalidate them so a deploy
 			// cannot combine a new parent with an old, immutable dependency.
@@ -125,8 +123,13 @@ func (m *multiServer) serveStatic(w http.ResponseWriter, r *http.Request, name s
 	// directive cannot drift between the pages that carry it.
 	options := policyOptions{}
 	if name == "static/reader-readium.html" {
-		// The Readium navigator renders each chapter in a blob: frame, injects its own blob: scripts and
-		// sets a <base>. Allow exactly that on this page only.
+		// The reader renders chapters in blob: frames that inherit this policy, and WebKit applies
+		// frame-ancestors to them too, refusing them when it is 'none' — so the page needs 'self'.
+		options.FramesSelf = true
+	}
+	if name == "static/reader-readium.html" {
+		// The Readium navigator additionally injects its own blob: scripts and sets a <base>. Allow
+		// exactly that on this page only.
 		options.Script = []string{"blob:"}
 		options.BaseSelf = true
 	}

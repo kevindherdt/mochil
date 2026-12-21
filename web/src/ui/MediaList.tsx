@@ -6,6 +6,7 @@
 // listening"), where one half-heard episode used to be a lone poster beside a page of empty space.
 import type { ComponentType } from "react";
 import { Check } from "lucide-react";
+import { NowPlayingBadge, type NowPlayingCardState } from "./NowPlayingBadge";
 import styles from "./MediaList.module.css";
 
 export interface MediaListItem {
@@ -20,6 +21,8 @@ export interface MediaListItem {
   /** One short trailing line under the bar, e.g. "23 min left". */
   detail?: string | undefined;
   finished?: boolean | undefined;
+  /** Present only while this item is the player's current track; draws the interactive badge on the artwork. */
+  nowPlaying?: NowPlayingCardState | undefined;
   onClick?: () => void;
 }
 
@@ -36,6 +39,9 @@ export function MediaList({ items, tiles = false }: MediaListProps) {
     <div className={tiles ? `${styles.list} ${styles.tiles}` : styles.list} role="list">
       {items.map((item) => (
         <div key={item.id} role="listitem" style={{ display: "contents" }}>
+        {/* The row stays a real <button> (a sibling overlay holds the now-playing <button>, since one <button>
+            cannot contain another) so its inherited UA button metrics do not change. */}
+        <div className={styles.rowWrap}>
         <button type="button" className={styles.row} onClick={item.onClick}>
           <span className={item.square ? `${styles.thumb} ${styles.thumbSquare}` : styles.thumb}>
             <img className={styles.thumbImage} src={item.coverUrl} alt="" loading="lazy" />
@@ -56,6 +62,16 @@ export function MediaList({ items, tiles = false }: MediaListProps) {
             </span>
           )}
         </button>
+        {item.nowPlaying && (
+          <span className={item.square ? `${styles.thumbSlot} ${styles.thumbSlotSquare}` : styles.thumbSlot}>
+            <NowPlayingBadge
+              title={item.title}
+              isPlaying={item.nowPlaying.isPlaying}
+              onTogglePlay={item.nowPlaying.onTogglePlay}
+            />
+          </span>
+        )}
+        </div>
         </div>
       ))}
     </div>

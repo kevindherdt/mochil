@@ -14,6 +14,9 @@ export interface CoverImageProps {
   alt: string;
   ratio?: "2x3" | "1x1";
   topRight?: ReactNode | undefined;
+  /** Bottom-right slot on the artwork, opposite the finished badge — the now-playing control lives here so it
+      never covers the cover's printed title. */
+  bottomRight?: ReactNode | undefined;
   /** What kind of item this is (book / audiobook / manga / …), as a small glyph in the cover's top-left corner.
       Kevin's ruling: a card carries no tag pill under the title — an icon on the artwork says the same thing
       without adding a line of text to every card in a row. */
@@ -29,7 +32,7 @@ export interface CoverImageProps {
   radius?: "8" | "12";
 }
 
-export function CoverImage({ src, alt, ratio = "2x3", topRight, kindIcon: KindIcon, progress, finished, formatLabel, radius = "12" }: CoverImageProps) {
+export function CoverImage({ src, alt, ratio = "2x3", topRight, bottomRight, kindIcon: KindIcon, progress, finished, formatLabel, radius = "12" }: CoverImageProps) {
   const radiusClass = radius === "8" ? styles.radius8 : styles.radius12;
   // Images arrive over the network and can render top-to-bottom for a moment on a slow connection or a large
   // cover (Kevin, 22 Nov 2026: "I can literally sometimes see the cover loading like it's a static page line by
@@ -97,6 +100,7 @@ export function CoverImage({ src, alt, ratio = "2x3", topRight, kindIcon: KindIc
           <Check size={13} strokeWidth={3} />
         </div>
       )}
+      {bottomRight && <div className={styles.bottomRight}>{bottomRight}</div>}
     </div>
   );
 }

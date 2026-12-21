@@ -4,7 +4,7 @@ const escapeHTML = (documentRef, value) => {
   return span.innerHTML
 }
 
-export function createReaderPositionHistory({ $, endpoint, deviceID, readingSync, goToPosition, currentPosition, renderLocation, fetchImpl = fetch, documentRef = document }) {
+export function createReaderPositionHistory({ $, endpoint, deviceID, readingSync, goToPosition, currentPosition, renderLocation, closeSettings = () => $('#reading-options')?.close(), fetchImpl = fetch, documentRef = document }) {
   const describe = position => ({
     percentage: `${Math.round(Number(position.fraction || 0) * 100)}%`,
     device: position.device_name || (position.device_id === deviceID ? 'This browser' : position.device_id) || 'Unknown device',
@@ -30,7 +30,7 @@ export function createReaderPositionHistory({ $, endpoint, deviceID, readingSync
         if (accepted) readingSync.acceptRemote(accepted)
         dialog.close()
         $('#position-history').close()
-        $('#reading-options').close()
+        closeSettings()
         renderLocation('Restored')
       } catch (error) {
         $('#restore-detail').textContent = `${error.message}. Try again.`

@@ -49,6 +49,21 @@ func TestAnEPUBIsCountedFromTheTextOfItsReadingOrderOnly(t *testing.T) {
 	}
 }
 
+func TestSpineHrefsDecodeAnyPercentEscape(t *testing.T) {
+	book := epub(t, map[string]string{
+		"META-INF/container.xml": container,
+		"OEBPS/content.opf":      `<package><manifest><item id="a" href="caf%C3%A9.xhtml"/></manifest><spine><itemref idref="a"/></spine></package>`,
+		"OEBPS/café.xhtml":       `<html><body><p>One two three four five.</p></body></html>`,
+	})
+	stats, err := Count(book, "epub", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Words != 5 {
+		t.Fatalf("words = %d, want 5", stats.Words)
+	}
+}
+
 func TestPagesAreEstimatedAtTwoHundredFiftyWordsAndRoundUp(t *testing.T) {
 	for words, want := range map[int]int{0: 0, 1: 1, 250: 1, 251: 2, 500: 2, 501: 3} {
 		if got := pagesFor(words); got != want {

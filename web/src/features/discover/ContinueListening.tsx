@@ -7,6 +7,8 @@
 //
 // A tap resumes at the saved position. It used to start from 0:00 while the card claimed the episode was half heard.
 import type { NowPlayingTrack } from "../player/PlayerContext";
+import { usePlayerStatus } from "../player/PlayerContext";
+import { nowPlayingStateFor } from "../player/nowPlaying";
 import { MediaList } from "../../ui/MediaList";
 import { formatRemaining } from "../../ui/formatTime";
 import type { ContinueAudio } from "./api/progress";
@@ -17,6 +19,7 @@ export interface ContinueListeningProps {
 }
 
 export function ContinueListening({ items, onPlay }: ContinueListeningProps) {
+  const status = usePlayerStatus();
   return (
     <MediaList
       tiles
@@ -29,6 +32,7 @@ export function ContinueListening({ items, onPlay }: ContinueListeningProps) {
         square: item.kind === "podcasts",
         progress: item.fraction > 0 ? item.fraction : undefined,
         detail: item.durationSeconds > 0 ? formatRemaining(item.durationSeconds - item.positionSeconds) : undefined,
+        nowPlaying: nowPlayingStateFor(status, { id: item.id, libraryId: item.libraryId }),
         onClick: () => {
           if (item.streamUrl === undefined) return;
           onPlay({

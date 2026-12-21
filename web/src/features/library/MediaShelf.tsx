@@ -20,7 +20,8 @@ import { kindMeta } from "./kinds";
 import type { ShelfSource } from "./kinds";
 import type { ShelfItem } from "./api/media";
 import { useShelfMedia, type ShelfAudioFilter } from "./useShelfMedia";
-import { usePlayerActions } from "../player/PlayerContext";
+import { usePlayerActions, usePlayerStatus } from "../player/PlayerContext";
+import { nowPlayingStateFor } from "../player/nowPlaying";
 
 export interface MediaShelfProps {
   libraryId: string;
@@ -42,6 +43,7 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
   const icon = kindMeta(kind).icon;
   const navigate = useNavigate();
   const player = usePlayerActions();
+  const status = usePlayerStatus();
 
   // Audio plays the *shelf* from the tapped track, not the track alone. Playing a single item left the queue empty,
   // so "ended" had nowhere to go and the shelf could never advance by itself — the one thing a music library is
@@ -59,6 +61,7 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
               coverUrl: entry.coverUrl,
               formatLabel: entry.formatLabel,
               streamUrl: entry.streamUrl,
+              startAt: entry.positionSeconds,
             },
           ],
     );
@@ -97,6 +100,7 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
                   // A podcast episode is long-form and is resumed like a book, so the list shows the same bar.
                   progress: item.progress,
                   finished: item.finished,
+                  nowPlaying: source === "audio" ? nowPlayingStateFor(status, { id: item.id, libraryId }) : undefined,
                   onClick: () => open(item, index, items),
                 }))}
               />
@@ -110,6 +114,7 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
                     artist={item.subtitle || "Unknown artist"}
                     coverUrl={item.coverUrl}
                     kindIcon={icon}
+                    nowPlaying={source === "audio" ? nowPlayingStateFor(status, { id: item.id, libraryId }) : undefined}
                     onClick={() => open(item, index, items)}
                   />
                 ))}
@@ -124,6 +129,7 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
                 coverUrl: item.coverUrl,
                 progress: item.progress,
                 finished: item.finished,
+                nowPlaying: source === "audio" ? nowPlayingStateFor(status, { id: item.id, libraryId }) : undefined,
                 onClick: () => open(item, index, items),
               }))}
             />
@@ -141,6 +147,7 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
                   formatLabel={item.formatLabel}
                   progress={item.progress}
                   finished={item.finished}
+                  nowPlaying={source === "audio" ? nowPlayingStateFor(status, { id: item.id, libraryId }) : undefined}
                   onClick={() => open(item, index, items)}
                 />
               ))}

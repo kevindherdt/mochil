@@ -65,6 +65,27 @@ class JellyfinLibraryDirectoryTest {
     }
 
     @Test
+    fun `a collection folder opens under the same connection with its item id as the view`() {
+        assertEquals("jellyfin:abc:b1", jellyfinCollectionLibraryId("jellyfin:abc:bundles", "b1"))
+        assertEquals("jellyfin:abc:b1", jellyfinCollectionLibraryId("jellyfin:abc", "b1"))
+        assertEquals("b1", jellyfinCollectionLibraryId("local-library", "b1"))
+    }
+
+    @Test
+    fun `a collection catalog is a screen rather than something to drop`() {
+        // A `boxsets` view holds `BoxSet` folders the grid lists and opens, so discounting it would hide exactly the
+        // catalogs a collections-heavy server has most of.
+        val views = listOf(
+            JellyfinView("bundles", "Bundles", "boxsets"),
+            JellyfinView("music", "Music", "music"),
+        )
+
+        assertEquals(1, jellyfinDroppedLibraries(views))
+        assertEquals(listOf("bundles"), jellyfinDrawableViews(views).map { it.id })
+        assertEquals(1, jellyfinLibraries(connection, views).single().count)
+    }
+
+    @Test
     fun `a server is one rail entry named after the connection`() {
         val libraries = jellyfinLibraries(
             connection,

@@ -164,7 +164,7 @@ internal fun TvPublicationGrid(state: LibraryState, auth: String?, bookArt: (Boo
 }
 
 @Composable
-internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, onSeason: (Int) -> Unit, onDetails: (VideoShow?, VideoItem?) -> Unit = { _, _ -> }, onVersions: (VideoItem) -> Unit = {}, openMovie: VideoItem? = null, onOpenMovie: (VideoItem?) -> Unit = {}, seasonFocus: FocusRequester? = null, takePageFocus: Boolean = true) {
+internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, onSeason: (Int) -> Unit, onDetails: (VideoShow?, VideoItem?) -> Unit = { _, _ -> }, onVersions: (VideoItem) -> Unit = {}, openMovie: VideoItem? = null, onOpenMovie: (VideoItem?) -> Unit = {}, seasonFocus: FocusRequester? = null, takePageFocus: Boolean = true, onOpenCollection: (VideoItem) -> Unit = {}) {
     state.selectedShow?.let { show ->
         TvShowDetail(show, state, auth, artwork, onSeason, onVideo, onSetWatched, onMore, onFocus, onDetails, onVersions, seasonFocus = seasonFocus, takePageFocus = takePageFocus)
         return
@@ -188,7 +188,7 @@ internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> 
         TvMovieDetail(movie, auth, artwork(movie.artworkPath), movie.backdropPath.takeIf(String::isNotBlank)?.let(artwork).orEmpty(), { onVideo(movie) }, { onSetWatched(movie, it) }, details = state.details["item:${movie.id}"], onDetails = { onDetails(null, movie) }, artwork = artwork, onVersions = { onVersions(movie) }.takeIf { state.versionsAvailable })
         return
     }
-    TvVideoPosters(state, auth, artwork, onShow, onVideo, onSetWatched, onMore, onFocus, positionKey, positions) { onOpenMovie(it) }
+    TvVideoPosters(state, auth, artwork, onShow, onVideo, onSetWatched, onMore, onFocus, positionKey, positions, onOpenCollection) { onOpenMovie(it) }
 }
 
 
@@ -216,7 +216,7 @@ internal fun tvCardWidth(widthDp: Float, columns: Int, spacingDp: Float = 16f, c
     (widthDp - contentPaddingDp - spacingDp * (columns - 1)) / columns
 
 @Composable
-private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, onOpenMovie: (VideoItem) -> Unit) {
+private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, onOpenCollection: (VideoItem) -> Unit, onOpenMovie: (VideoItem) -> Unit) {
     val paging = TvPagingState(state.nextOffset != null && state.pagingError == null, state.loadingMore, onMore, state.pagingError, onMore)
     // The library level is always a poster wall like Plex and Emby, matched or not; the episodes inside a show stay wide stills.
     val posterShelf = state.selectedShow == null
@@ -237,7 +237,7 @@ private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -
                     listOfNotNull(value.show.takeIf { it.isNotBlank() && state.selectedShow == null }, value.episode.takeIf { it > 0 }?.let { "S${value.season} · E$it" }, value.year.takeIf { it > 0 && posterShelf && value.episode <= 0 }?.toString()).joinToString(" · "),
                     artwork(value.artworkPath), auth,
                     ratio,
-                    { if (state.libraryKind == "movies") onOpenMovie(value) else onVideo(value) },
+                    { when { value.folder -> onOpenCollection(value); state.libraryKind == "movies" -> onOpenMovie(value); else -> onVideo(value) } },
                     progress = value.progressFraction,
                     completed = value.finished,
                     onLongClick = { menu = true },

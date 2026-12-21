@@ -86,6 +86,7 @@ internal fun TvLibraryRoute(
         selectSeason = videoViewModel::selectSeason,
         loadMore = videoViewModel::loadMore,
         loadDetails = videoViewModel::loadDetails,
+        openCollection = videoViewModel::openCollection,
     )
     val basePodcastActions = TvPodcastActions(
         openShow = podcastViewModel::openShow,
@@ -118,6 +119,8 @@ internal fun TvLibraryRoute(
             val browseSeries = browseSeriesTab(tabSeries, hasMovies, hasSeries)
             val back = {
                 when {
+                    // A collection's members sit one level below its catalog, so back leaves the members first.
+                    video.collection != null -> videoViewModel.closeCollection()
                     catalog != null -> openCatalog = null
                     video.selectedShow != null -> videoViewModel.closeShow()
                     else -> onHome()
@@ -186,7 +189,9 @@ internal fun TvLibraryRoute(
                     library.copy(
                         selected = selected.copy(
                             id = catalog.libraryId,
-                            name = catalog.name,
+                            // Inside a collection the header names the collection: two grids of covers under the same
+                            // title would otherwise be indistinguishable.
+                            name = video.collection?.name?.takeIf { it.isNotBlank() } ?: catalog.name,
                             kind = catalog.kind,
                             count = catalog.count,
                         ),

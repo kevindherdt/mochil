@@ -133,6 +133,8 @@ internal fun MobileLibraryRoute(
             openVersions = videoViewModel::openVersions,
             pickVersion = videoViewModel::playVersion,
             closeVersions = videoViewModel::closeVersions,
+            openCollection = videoViewModel::openCollection,
+            closeCollection = videoViewModel::closeCollection,
         ),
         wiki = WikiBindings(wikiState, wikiViewModel::open, wikiViewModel::refresh, wikiViewModel::search, wikiViewModel::toggle, wikiViewModel::select, wikiViewModel::edit, wikiViewModel::draft, wikiViewModel::save, wikiViewModel::toggleTask, wikiViewModel::closePage, wikiViewModel::create, wikiViewModel::move, wikiViewModel::openLink, wikiViewModel::dismissMissingLink, wikiViewModel::createMissingLink, wikiViewModel::consumeNavigationHeading, wikiViewModel::trash, wikiViewModel::saveOffline, wikiViewModel::assetUrl, libraryViewModel.authorizationHeader(), wikiViewModel::cancelAttachment),
         coverUrl = libraryViewModel::coverUrl,

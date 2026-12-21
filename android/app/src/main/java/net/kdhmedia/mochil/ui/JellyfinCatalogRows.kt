@@ -67,7 +67,13 @@ internal fun rememberJellyfinSections(libraryId: String?): List<VideoSection> {
  * discover the system gesture to leave one catalog.
  */
 @Composable
-internal fun CatalogBackBar(name: String, modifier: Modifier = Modifier, onBack: () -> Unit) {
+internal fun CatalogBackBar(
+    name: String,
+    details: String? = null,
+    backLabel: String = "Back to catalogs",
+    modifier: Modifier = Modifier,
+    onBack: () -> Unit,
+) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -76,14 +82,27 @@ internal fun CatalogBackBar(name: String, modifier: Modifier = Modifier, onBack:
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to catalogs")
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = backLabel)
         }
-        Text(
-            name,
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            // Where this catalog came from, when it is a collection opened from one: the collection's own name alone
+            // would leave the viewer on a page that looks like a library with no way to tell which library it is.
+            if (details != null) {
+                Text(
+                    details,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 

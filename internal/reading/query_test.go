@@ -2,6 +2,7 @@ package reading
 
 import (
 	"fmt"
+	"reflect"
 	"testing"
 )
 
@@ -33,6 +34,99 @@ func TestListLibraryLimitFiltersBeforeApplyingLimit(t *testing.T) {
 	positions := store.ListLibraryLimit("reader", false, "books", 2)
 	if len(positions) != 2 || positions[0].BookID != "new" || positions[1].BookID != "old" {
 		t.Fatalf("library positions = %+v", positions)
+	}
+}
+
+func TestListLimitBoundedTopKMatchesFullSort(t *testing.T) {
+	store, _ := Open("")
+	positions := make(map[string]Position)
+	for index := range 40 {
+		libraryID := "books"
+		if index%3 == 0 {
+			libraryID = "audio"
+		}
+		id := fmt.Sprintf("book-%02d", index)
+		position := Position{
+			LibraryID: libraryID,
+			BookID:    id,
+			UpdatedAt: int64(index / 4), // heavy ties across libraries and ids
+			Fraction:  0.5,
+		}
+		if index%2 == 0 {
+			position.Finished = true
+		}
+		if index%5 == 0 {
+			position.Dismissed = true
+		}
+		positions[readingKey(libraryID, id)] = position
+	}
+	store.data.Accounts["reader"] = positions
+
+	for _, libraryID := range []string{"", "books", "audio"} {
+		for _, limit := range []int{1, 2, 7, 16, 50, 1000} {
+			all := store.ListLibraryLimit("reader", false, libraryID, 0)
+			want := all
+			if len(want) > limit {
+				want = want[:limit]
+			}
+			got := store.ListLibraryLimit("reader", false, libraryID, limit)
+			if len(got) != len(want) {
+				t.Fatalf("library=%q limit=%d len=%d want %d", libraryID, limit, len(got), len(want))
+			}
+			for index := range want {
+				if !reflect.DeepEqual(got[index], want[index]) {
+					t.Fatalf("library=%q limit=%d index=%d got=%+v want=%+v", libraryID, limit, index, got[index], want[index])
+				}
+			}
+		}
+	}
+}
+
+func TestListContinueLimitMatchesBoundedTopKOrderingAndFilters(t *testing.T) {
+	store, _ := Open("")
+	positions := make(map[string]Position)
+	for index := range 30 {
+		id := fmt.Sprintf("book-%02d", index)
+		position := Position{
+			LibraryID: "books",
+			BookID:    id,
+			UpdatedAt: int64(index / 3), // ties around the limit cutoff
+			Fraction:  0.5,
+		}
+		switch {
+		case index%7 == 0:
+			position.Fraction = 0 // not started
+		case index%7 == 1:
+			position.Finished = true
+		case index%7 == 2:
+			position.Dismissed = true
+		case index%7 == 3:
+			position.Status = StatusOnHold
+		case index%7 == 4:
+			position.Status = StatusDropped
+		}
+		positions[readingKey("books", id)] = position
+	}
+	store.data.Accounts["reader"] = positions
+
+	all := store.ListContinue("reader", "books", 0)
+	if len(all) == 0 {
+		t.Fatal("fixture has no continue candidates")
+	}
+	for _, limit := range []int{1, 2, 5, len(all), len(all) + 10} {
+		want := all
+		if len(want) > limit {
+			want = want[:limit]
+		}
+		got := store.ListContinue("reader", "books", limit)
+		if len(got) != len(want) {
+			t.Fatalf("limit=%d len=%d want %d", limit, len(got), len(want))
+		}
+		for index := range want {
+			if !reflect.DeepEqual(got[index], want[index]) {
+				t.Fatalf("limit=%d index=%d got=%+v want=%+v", limit, index, got[index], want[index])
+			}
+		}
 	}
 }
 

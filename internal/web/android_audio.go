@@ -50,37 +50,7 @@ func (m *multiServer) androidAudioGroups(w http.ResponseWriter, r *http.Request)
 
 // Shared by grouped browsing and its A–Z offsets; identities and filters must agree.
 func buildAudioGroups(items []audio.Item, libraryID, groupType, query string) []androidAudioGroup {
-	groups := make(map[string]*androidAudioGroup)
-	matching := make(map[string]bool)
-	for _, item := range items {
-		name, subtitle := androidAudioGroupIdentity(item, groupType)
-		if name == "" {
-			continue
-		}
-		key := audioGroupItemID(libraryID, groupType, item)
-		if query != "" && strings.Contains(strings.ToLower(name+" "+subtitle), query) {
-			matching[key] = true
-		}
-		group := groups[key]
-		if group == nil {
-			group = &androidAudioGroup{ID: key, Name: name, Subtitle: subtitle, ArtworkItemID: item.ID, ArtworkLibraryID: libraryID}
-			groups[key] = group
-		} else if groupType == "albums" && !strings.EqualFold(group.Subtitle, subtitle) {
-			group.Subtitle = "Various artists"
-		}
-		group.Count++
-	}
-	out := make([]androidAudioGroup, 0, len(groups))
-	for key, group := range groups {
-		// Search selects complete groups, never a subset of their tracks. Keep
-		// contributor matches as well as the final displayed compilation label.
-		if query != "" && !matching[key] && !strings.Contains(strings.ToLower(group.Name+" "+group.Subtitle), query) {
-			continue
-		}
-		out = append(out, *group)
-	}
-	sortAudioGroups(out)
-	return out
+	return audioGroupProjections.get(items, libraryID, groupType).filter(query)
 }
 
 func (m *multiServer) androidAudioGroupTracks(w http.ResponseWriter, r *http.Request) {

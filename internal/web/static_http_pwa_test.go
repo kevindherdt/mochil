@@ -45,19 +45,18 @@ func TestInstallableAppFilesAreServedFromTheRoot(t *testing.T) {
 
 func TestReadiumPreviewPageGetsOnlyTheScriptAndBaseRelaxations(t *testing.T) {
 	m := &multiServer{}
-	classic := httptest.NewRecorder()
-	m.reader(classic, httptest.NewRequest(http.MethodGet, "/reader/books/abc?engine=classic", nil))
-	policy := classic.Header().Get("Content-Security-Policy")
-	if !strings.Contains(policy, "script-src 'self';") || !strings.Contains(policy, "base-uri 'none'") {
-		t.Fatalf("the classic reader keeps the strict policy, got %q", policy)
-	}
-	preview := httptest.NewRecorder()
-	m.reader(preview, httptest.NewRequest(http.MethodGet, "/reader/books/abc?engine=readium", nil))
-	relaxed := preview.Header().Get("Content-Security-Policy")
-	if preview.Code != http.StatusOK || !strings.Contains(relaxed, "script-src 'self' blob:;") || !strings.Contains(relaxed, "base-uri 'self'") {
-		t.Fatalf("readium preview: %d %q", preview.Code, relaxed)
-	}
-	if strings.Contains(relaxed, "unsafe-eval") || !strings.Contains(relaxed, "connect-src 'self';") {
-		t.Fatalf("nothing else may loosen: %q", relaxed)
+	for _, target := range []string{"/reader/books/abc", "/reader/books/abc?engine=classic", "/reader/books/abc?engine=readium"} {
+		page := httptest.NewRecorder()
+		m.reader(page, httptest.NewRequest(http.MethodGet, target, nil))
+		policy := page.Header().Get("Content-Security-Policy")
+		if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), `id="readium-host"`) {
+			t.Fatalf("%s must serve the Readium reader page: %d", target, page.Code)
+		}
+		if !strings.Contains(policy, "script-src 'self' blob:;") || !strings.Contains(policy, "base-uri 'self'") {
+			t.Fatalf("%s policy %q", target, policy)
+		}
+		if strings.Contains(policy, "unsafe-eval") || !strings.Contains(policy, "connect-src 'self';") {
+			t.Fatalf("%s loosened beyond the Readium reader: %q", target, policy)
+		}
 	}
 }

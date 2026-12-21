@@ -6,7 +6,8 @@
 import { BookCard, MediaGrid, MediaList, MusicCard, Async, Inline, Button, Text } from "../../ui";
 import { kindMeta } from "./kinds";
 import { useAudioGroupTracks } from "./useMediaDetail";
-import { usePlayerActions, type NowPlayingTrack } from "../player/PlayerContext";
+import { usePlayerActions, usePlayerStatus, type NowPlayingTrack } from "../player/PlayerContext";
+import { nowPlayingStateFor } from "../player/nowPlaying";
 import type { AudioGroupKind } from "./api/audioGroups";
 
 export interface AudioGroupTracksProps {
@@ -22,12 +23,13 @@ export interface AudioGroupTracksProps {
 export function AudioGroupTracks({ libraryId, kind, groupType, groupId, layout, onBack, groupName }: AudioGroupTracksProps) {
   const query = useAudioGroupTracks(libraryId, groupType, groupId);
   const player = usePlayerActions();
+  const status = usePlayerStatus();
   const icon = kindMeta(kind).icon;
   const music = groupType === "albums" || groupType === "artists";
 
-  const toTrack = (item: { id: string; title: string; subtitle: string; coverUrl: string; formatLabel?: string | undefined; streamUrl?: string | undefined }): NowPlayingTrack | undefined => {
+  const toTrack = (item: { id: string; title: string; subtitle: string; coverUrl: string; formatLabel?: string | undefined; streamUrl?: string | undefined; positionSeconds?: number | undefined }): NowPlayingTrack | undefined => {
     if (item.streamUrl === undefined || libraryId === undefined) return undefined;
-    return { id: item.id, libraryId, title: item.title, subtitle: item.subtitle, coverUrl: item.coverUrl, formatLabel: item.formatLabel, streamUrl: item.streamUrl };
+    return { id: item.id, libraryId, title: item.title, subtitle: item.subtitle, coverUrl: item.coverUrl, formatLabel: item.formatLabel, streamUrl: item.streamUrl, startAt: item.positionSeconds };
   };
 
   const play = (item: Parameters<typeof toTrack>[0]) => {
@@ -69,6 +71,7 @@ export function AudioGroupTracks({ libraryId, kind, groupType, groupId, layout, 
                   artist={item.subtitle || "Unknown artist"}
                   coverUrl={item.coverUrl}
                   kindIcon={icon}
+                  nowPlaying={nowPlayingStateFor(status, { id: item.id, libraryId })}
                   onClick={() => play(item)}
                 />
               ))}
@@ -80,6 +83,7 @@ export function AudioGroupTracks({ libraryId, kind, groupType, groupId, layout, 
                 title: item.title,
                 subtitle: item.subtitle,
                 coverUrl: item.coverUrl,
+                nowPlaying: nowPlayingStateFor(status, { id: item.id, libraryId }),
                 onClick: () => play(item),
               }))}
             />
@@ -92,6 +96,7 @@ export function AudioGroupTracks({ libraryId, kind, groupType, groupId, layout, 
                   author={item.subtitle}
                   coverUrl={item.coverUrl}
                   kindIcon={icon}
+                  nowPlaying={nowPlayingStateFor(status, { id: item.id, libraryId })}
                   onClick={() => play(item)}
                 />
               ))}

@@ -20,6 +20,8 @@ read-along button; this module is for every other book.
   the next three while the current one plays, and plays them back to back.
 - Speed in the reader changes playback speed; the voice changes the speaker.
   Both are remembered in the browser.
+- A sleep timer pauses narration after a chosen number of minutes or at the
+  end of the chapter.
 - Requests are limited to about 1,500 characters, at most 8 wait at once, and
   only the built-in preset voices can be asked for.
 
@@ -108,4 +110,4 @@ few seconds longer because the model has to load. With 2 threads it is about
 
 ## Not yet
 
-A sleep timer, narration in the classic reader, and reading documents aloud.
+Reading documents aloud (PDFs and other non-EPUB documents).

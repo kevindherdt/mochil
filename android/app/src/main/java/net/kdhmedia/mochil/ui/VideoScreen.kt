@@ -101,6 +101,9 @@ fun VideoScreen(
     onVersions: (VideoItem) -> Unit = {},
     onPickVersion: (net.kdhmedia.mochil.video.source.VideoPlaybackVersion) -> Unit = {},
     onCloseVersions: () -> Unit = {},
+    // Kept last so the positional call sites above them keep their meaning: a folder card opens a second level.
+    onOpenCollection: (VideoItem) -> Unit = {},
+    onCloseCollection: () -> Unit = {},
 ) {
     // One dialog for the whole screen, driven by the ViewModel's single chooser state: the version list is not part of
     // the movie's own state, so it survives the detail page being rebuilt and closes the same way from anywhere.
@@ -153,7 +156,12 @@ fun VideoScreen(
         return
     }
     val openOrPlay: (VideoItem) -> Unit = { item ->
-        if (state.libraryKind == "movies" && state.selectedShow == null) selectedMovieKey = videoMovieSelectionKey(item) else onPlay(item)
+        when {
+            // A folder (a Jellyfin `BoxSet`) has nothing to play: opening it lists what is inside, in this same grid.
+            item.folder -> onOpenCollection(item)
+            state.libraryKind == "movies" && state.selectedShow == null -> selectedMovieKey = videoMovieSelectionKey(item)
+            else -> onPlay(item)
+        }
     }
     val openShowWithoutHiddenSearch: (VideoShow) -> Unit = { show ->
         if (state.query.isNotBlank()) onSearch("")
@@ -173,10 +181,10 @@ fun VideoScreen(
                     VideoRoot(state.copy(selectedShow = null, selectedSeason = null, items = emptyList(), continueWatching = emptyList(), loading = false, error = null), artworkUrl, authorizationHeader, openShowWithoutHiddenSearch, onPlay, onDismissContinueWatching, onSetWatched, onLoadMoreShows, onLoadMoreItems)
                 }
                 VerticalDivider()
-                Box(Modifier.weight(.57f)) { VideoSinglePane(state, artworkUrl, authorizationHeader, onOpenShow, onCloseShow, onSeason, onLayout, onSearchOpen, onSearch, onPlay, onDismissContinueWatching, onSetWatched, onLoadMoreShows, onLoadMoreItems, onRetry) }
+                Box(Modifier.weight(.57f)) { VideoSinglePane(state, artworkUrl, authorizationHeader, onOpenShow, onCloseShow, onSeason, onLayout, onSearchOpen, onSearch, openOrPlay, onDismissContinueWatching, onSetWatched, onLoadMoreShows, onLoadMoreItems, onRetry, openOrPlay, onCloseCollection) }
             }
         } else {
-            VideoSinglePane(state, artworkUrl, authorizationHeader, openShowWithoutHiddenSearch, onCloseShow, onSeason, onLayout, onSearchOpen, onSearch, openOrPlay, onDismissContinueWatching, onSetWatched, onLoadMoreShows, onLoadMoreItems, onRetry, onPlay)
+            VideoSinglePane(state, artworkUrl, authorizationHeader, openShowWithoutHiddenSearch, onCloseShow, onSeason, onLayout, onSearchOpen, onSearch, openOrPlay, onDismissContinueWatching, onSetWatched, onLoadMoreShows, onLoadMoreItems, onRetry, openOrPlay, onCloseCollection)
         }
     }
 }
@@ -199,6 +207,7 @@ private fun VideoSinglePane(
     onLoadMoreItems: () -> Unit,
     onRetry: () -> Unit,
     onContinuePlay: (VideoItem) -> Unit = onPlay,
+    onCloseCollection: () -> Unit = {},
 ) {
     state.selectedShow?.let { show ->
         BackHandler(onBack = onCloseShow)
@@ -207,6 +216,10 @@ private fun VideoSinglePane(
     }
     Column(Modifier.fillMaxSize()) {
         VideoToolbar(state, onLayout, onSearchOpen, onSearch)
+        // A collection's member list is a level below its catalog, so system back returns to the catalog. The crumb
+        // above the grid is drawn by the host, which owns the catalog's own bar, so a collection is one crumb rather
+        // than a second bar stacked under the first.
+        state.collection?.let { BackHandler(onBack = onCloseCollection) }
         // Returning to the app re-reads progress behind whatever is on screen, so a refresh can arrive with the
         // shelf already populated. Only an actually empty screen is a load in progress (or a failure worth owning
         // the whole screen): otherwise the viewer keeps the grid they were on instead of a spinner and a reset scroll.
@@ -362,12 +375,15 @@ private fun VideoShowList(state: VideoState, artworkUrl: (String) -> String, aut
 
 @Composable
 private fun VideoItems(state: VideoState, artworkUrl: (String) -> String, authorizationHeader: String?, onPlay: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onLoadMore: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    // A card opens when there is a second level to it: a film's details, or a folder's contents. A folder is opened
+    // whatever the library kind is, because it has no stream of its own to play.
+    val opensDetails = state.libraryKind == "movies" && state.selectedShow == null
     if (state.layout == VideoLayout.List) {
         VideoItemList(state, artworkUrl, authorizationHeader, onPlay, onSetWatched, onLoadMore, onRetry, modifier)
     } else {
         LazyVerticalGrid(GridCells.Adaptive(132.dp), modifier.fillMaxSize().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             items(state.items, key = { catalogueItemIdentityKey(it.libraryId, it.id) }) { item ->
-                VideoItemActionSurface(item, onPlay, onSetWatched, openDetails = state.libraryKind == "movies" && state.selectedShow == null) { actionModifier ->
+                VideoItemActionSurface(item, onPlay, onSetWatched, openDetails = item.folder || opensDetails) { actionModifier ->
                     VideoCard(
                         art = { AuthenticatedArtwork(artworkUrl(item.artworkPath), authorizationHeader, item.displayTitle, it) },
                         aspect = if (item.episode > 0) 16f / 9f else 2f / 3f,
@@ -390,7 +406,7 @@ private fun VideoItemList(state: VideoState, artworkUrl: (String) -> String, aut
             val height = if (episode) 45.dp else 60.dp
             val code = if (episode) "S${item.season.toString().padStart(2, '0')}E${item.episode.toString().padStart(2, '0')}" else null
             val caption = item.caption().let { c -> if (code == null) c else c.copy(text = listOf(code, c.text.removePrefix("Episode ${item.episode}").trim(' ', '·')).filter(String::isNotBlank).joinToString(" · ")) }
-            VideoItemActionSurface(item, onPlay, onSetWatched, openDetails = state.libraryKind == "movies" && state.selectedShow == null) { actionModifier ->
+            VideoItemActionSurface(item, onPlay, onSetWatched, openDetails = item.folder || (state.libraryKind == "movies" && state.selectedShow == null)) { actionModifier ->
                 VideoListRow(
                     art = { AuthenticatedArtwork(artworkUrl(item.artworkPath), authorizationHeader, item.displayTitle, Modifier.size(width, height)) },
                     artWidth = width, artHeight = height, title = item.displayTitle, caption = caption, modifier = actionModifier,

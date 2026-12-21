@@ -1,6 +1,35 @@
 /* MusicCard — deliberately different from Book/VideoCard (artwork scarcity: many tracks have no real album art,
    so the artwork is square and plainer, no bookmark/progress chrome). Same bordered surface card as the other
    families so a mixed shelf reads as one library. Tokens only (L3). */
+
+/* Wrapper only positions the sibling badge over the artwork; the card element itself remains the same <button>
+   the gallery baselines were shot against, so nothing here may add layout of its own. */
+.cardWrap {
+  position: relative;
+  width: 100%;
+}
+
+/* Same box as CoverImage's artwork inside the card: the card's 1px border + --space-8 padding inset, then a 1:1
+   square. The badge lives in the slot's bottom-right corner with the same --space-8 inset CoverImage uses, and the
+   slot ignores pointer events so the card underneath stays clickable everywhere except on the badge itself. */
+.badgeSlot {
+  position: absolute;
+  top: calc(var(--space-8) + 1px);
+  left: calc(var(--space-8) + 1px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: calc(100% - var(--space-8) * 2 - 2px);
+  aspect-ratio: 1 / 1;
+  padding: var(--space-8);
+  pointer-events: none;
+}
+
+.badgeSlot > button {
+  pointer-events: auto;
+}
+
 .card {
   display: flex;
   flex-direction: column;

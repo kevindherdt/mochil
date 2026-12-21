@@ -41,9 +41,16 @@ data class VideoItem(
     val videoHeight: Int? = null,
     /** The file plays as it is, so the card can say so instead of offering a guess. */
     val directPlay: Boolean = false,
+    /**
+     * A folder of titles rather than one: a Jellyfin `BoxSet`, whose members are listed in this same grid.
+     *
+     * A folder has no stream — the server has no `/Videos/{id}/stream` for one — so it is never played and never
+     * offers Play; opening it lists what is inside instead.
+     */
+    val folder: Boolean = false,
 ) {
     val displayTitle: String get() = episodeTitle.ifBlank { title }
-    val playable: Boolean get() = streamPath.isNotBlank() || hlsPath.isNotBlank()
+    val playable: Boolean get() = !folder && (streamPath.isNotBlank() || hlsPath.isNotBlank())
     val progressFraction: Float get() = if (durationSeconds > 0) (resumeSeconds / durationSeconds).toFloat().coerceIn(0f, 1f) else 0f
 }
 
@@ -81,6 +88,14 @@ data class VideoState(
     val shows: List<VideoShow> = emptyList(),
     val selectedShow: VideoShow? = null,
     val selectedSeason: Int? = null,
+    /**
+     * The collection this grid is a member list of, or null on an ordinary grid.
+     *
+     * Opening a folder ([VideoItem.folder]) lists its members in this same grid under the folder's own id, which is
+     * what `ParentId` becomes. This field is the catalog the folder was opened from, so Back returns there with the
+     * name it had rather than guessing one from an id.
+     */
+    val collection: VideoCollectionEntry? = null,
     val continueWatching: List<VideoItem> = emptyList(),
     val query: String = "",
     val searchOpen: Boolean = false,
@@ -109,6 +124,19 @@ data class VideoCatalog(
     val name: String,
     val kind: String,
     val count: Int = 0,
+)
+
+/**
+ * A collection whose members a grid is listing, and the catalog the folder was opened from.
+ *
+ * [id] is the folder's own item id and what the member request sends as `ParentId`; [name] is the folder's title; the
+ * catalog fields are where Back goes.
+ */
+data class VideoCollectionEntry(
+    val id: String,
+    val name: String,
+    val catalogId: String,
+    val catalogKind: String,
 )
 
 /** A named group of catalogs on a server's browse screen, drawn in the order the list arrives in. */

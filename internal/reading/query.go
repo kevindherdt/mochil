@@ -134,20 +134,17 @@ func (s *Store) ListContinue(account string, libraryID string, limit int) []Posi
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	source := s.data.Accounts[account]
+	filter := positionFilter{libraryID: libraryID, continueOnly: true}
+	if limit > 0 {
+		return listTopK(source, limit, filter)
+	}
 	candidates := make([]Position, 0, len(source))
 	for _, position := range source {
-		if position.Finished || position.Dismissed || position.Parked() || !position.Started() {
-			continue
+		if filter.matches(&position) {
+			candidates = append(candidates, position)
 		}
-		if libraryID != "" && position.LibraryID != libraryID {
-			continue
-		}
-		candidates = append(candidates, position)
 	}
 	sort.SliceStable(candidates, func(i, j int) bool { return positionBefore(candidates[i], candidates[j]) })
-	if limit > 0 && len(candidates) > limit {
-		candidates = candidates[:limit]
-	}
 	for index := range candidates {
 		candidates[index] = clonePosition(candidates[index])
 	}
@@ -172,25 +169,109 @@ func (s *Store) Has(account string, finished bool) bool {
 }
 
 func listPositions(source map[string]Position, finished bool, limit int, libraryID string) []Position {
+	filter := positionFilter{finished: finished, libraryID: libraryID}
+	if limit > 0 {
+		return listTopK(source, limit, filter)
+	}
 	// Collect first, then sort once. The old insert-in-place loop copied the
 	// matched slice per match, so an unbounded list (limit 0, which the KOReader
 	// statistics and matching paths ask for) was quadratic in a large history
 	// while holding the store's read lock.
 	positions := make([]Position, 0, len(source))
 	for _, position := range source {
-		if position.Finished != finished || position.Dismissed || libraryID != "" && position.LibraryID != libraryID {
+		if !filter.matches(&position) {
 			continue
 		}
 		positions = append(positions, position)
 	}
 	sort.Slice(positions, func(left, right int) bool { return positionBefore(positions[left], positions[right]) })
-	if limit > 0 && len(positions) > limit {
-		positions = positions[:limit]
-	}
 	for index := range positions {
 		positions[index] = clonePosition(positions[index])
 	}
 	return positions
+}
+
+// positionFilter describes the rows a list query keeps while scanning.
+type positionFilter struct {
+	finished     bool
+	libraryID    string
+	continueOnly bool
+}
+
+func (f positionFilter) matches(position *Position) bool {
+	if f.continueOnly {
+		if position.Finished || position.Dismissed || position.Parked() || !position.Started() {
+			return false
+		}
+	} else if position.Finished != f.finished || position.Dismissed {
+		return false
+	}
+	return f.libraryID == "" || position.LibraryID == f.libraryID
+}
+
+// listTopK scans source once and keeps only the best limit matches in a
+// bounded max-heap whose root is the worst retained position. Full histories
+// no longer allocate and sort a clone-sized slice just to return a handful of
+// newest rows; only the final limit positions are cloned.
+func listTopK(source map[string]Position, limit int, filter positionFilter) []Position {
+	capacity := limit
+	if capacity > len(source) {
+		capacity = len(source)
+	}
+	positions := make([]Position, 0, capacity)
+	for _, position := range source {
+		if !filter.matches(&position) {
+			continue
+		}
+		if len(positions) < limit {
+			positions = append(positions, position)
+			siftUpWorst(positions, len(positions)-1)
+			continue
+		}
+		worst := &positions[0]
+		if position.UpdatedAt > worst.UpdatedAt ||
+			position.UpdatedAt == worst.UpdatedAt && (position.LibraryID < worst.LibraryID ||
+				position.LibraryID == worst.LibraryID && position.BookID < worst.BookID) {
+			*worst = position
+			siftDownWorst(positions, 0)
+		}
+	}
+	sort.Slice(positions, func(i, j int) bool { return positionBefore(positions[i], positions[j]) })
+	for index := range positions {
+		positions[index] = clonePosition(positions[index])
+	}
+	return positions
+}
+
+// siftUpWorst restores the heap where every parent is no better than its
+// children, so positions[0] is the worst retained match.
+func siftUpWorst(heap []Position, index int) {
+	for index > 0 {
+		parent := (index - 1) / 2
+		if !positionBefore(heap[parent], heap[index]) {
+			break
+		}
+		heap[parent], heap[index] = heap[index], heap[parent]
+		index = parent
+	}
+}
+
+func siftDownWorst(heap []Position, index int) {
+	for {
+		left := 2*index + 1
+		if left >= len(heap) {
+			return
+		}
+		worst := left
+		if right := left + 1; right < len(heap) && positionBefore(heap[left], heap[right]) {
+			worst = right
+		}
+		if !positionBefore(heap[index], heap[worst]) {
+			return
+		}
+		heap[index], heap[worst] = heap[worst], heap[index]
+		index = worst
+	}
 }
 
 func positionBefore(left, right Position) bool {

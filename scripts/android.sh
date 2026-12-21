@@ -18,6 +18,20 @@ args="$*"
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root/android"
 
+# Gradle needs the SDK location. Non-interactive shells do not always export ANDROID_HOME or
+# ANDROID_SDK_ROOT, and local.properties is gitignored, so fall back to the standard install
+# locations instead of failing the gate with "SDK location not found".
+if [ -z "${ANDROID_HOME:-}" ] && [ -z "${ANDROID_SDK_ROOT:-}" ]; then
+  for sdk_root in /opt/android-sdk /opt/android /usr/local/lib/android/sdk "$HOME/Android/Sdk"; do
+    if [ -d "$sdk_root/platforms" ] || [ -d "$sdk_root/build-tools" ]; then
+      ANDROID_HOME="$sdk_root"
+      ANDROID_SDK_ROOT="$sdk_root"
+      export ANDROID_HOME ANDROID_SDK_ROOT
+      break
+    fi
+  done
+fi
+
 # A release keystore, when one is present, signs local builds too. Without this the same build made
 # here and made in CI would carry different keys, and an APK from either would refuse to install over
 # the other. The file is gitignored; CI gets the same key from repository secrets.

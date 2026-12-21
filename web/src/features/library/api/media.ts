@@ -21,6 +21,8 @@ export interface ShelfItem {
   /** 0..1, only when the shelf has real progress for the item. */
   progress?: number | undefined;
   finished?: boolean | undefined;
+  /** Audio only: the saved playback position in seconds (so a tap can resume where listening stopped). */
+  positionSeconds?: number | undefined;
   /** Resolution ("1080p") or container ("FLAC") printed on the artwork. */
   formatLabel?: string | undefined;
   /** Audio only: present so a tap can hand this straight to the global player (features/player/PlayerContext)
@@ -111,6 +113,7 @@ export function toShelfAudioItem(item: z.infer<typeof audioItemSchema>): ShelfIt
   const position = item.progress?.position_seconds ?? 0;
   const duration = item.progress?.duration_seconds ?? item.duration_seconds ?? 0;
   const fraction = duration > 0 ? position / duration : 0;
+  const finished = item.progress?.finished === true || fraction >= 0.98;
   return {
     id: item.id,
     title: item.title,
@@ -123,7 +126,9 @@ export function toShelfAudioItem(item: z.infer<typeof audioItemSchema>): ShelfIt
     // Same two thresholds the catalogue uses: a few seconds in is not progress, and 98% is finished. Kept
     // consistent so a half-heard podcast episode draws the same bar a half-read book does.
     progress: fraction > 0.001 && fraction < 0.98 ? fraction : undefined,
-    finished: item.progress?.finished === true || fraction >= 0.98,
+    finished,
+    // Resume position travels with the shelf item; a finished item starts over instead of resuming in its tail.
+    positionSeconds: position > 0 && !finished ? position : undefined,
   };
 }
 

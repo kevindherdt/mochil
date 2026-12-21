@@ -5,11 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
   <title>Reader (Readium preview) · Mochil</title>
-  <script src="/assets/reader-readium-engine.js"></script>
   <link rel="icon" type="image/png" href="/assets/icons/favicon-32.png" />
   <link rel="stylesheet" href="/assets/design-tokens.css?v=8">
   <link rel="stylesheet" href="/assets/reader.css?v=15">
-  <link rel="stylesheet" href="/assets/reader-readium.css?v=17">
+  <link rel="stylesheet" href="/assets/reader-readium.css?v=19">
   <link rel="stylesheet" href="/assets/motion.css?v=4">
 </head>
 <body class="controls-visible">
@@ -23,6 +22,7 @@
     <button class="reader-button" id="read-along-speed" hidden aria-label="Narration speed">1×</button>
     <button class="reader-button" id="narrate" hidden aria-pressed="false" aria-label="Read aloud" title="Read aloud"><svg class="ra-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Zm12.5 3a3.5 3.5 0 0 0-2-3.15v6.3a3.5 3.5 0 0 0 2-3.15Z"/></svg><svg class="ra-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
     <button class="reader-button" id="settings-open" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg></button>
+    <button class="reader-button" id="fullscreen" aria-label="Enter full screen" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M8 21H3v-5m13 5h5v-5"/></svg></button>
     <button class="reader-button" id="search-open" aria-label="Search in this book" title="Search (Ctrl+F)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></button>
   </header>
   <nav id="controls" aria-label="Reading controls">
@@ -73,6 +73,16 @@
         <label class="rs-row"><span>Page margins</span><select id="reading-margin"><option value="16">Minimal</option><option value="24">Narrow</option><option value="40">Comfortable</option><option value="64">Wide</option></select></label>
         <label class="rs-row"><span>Tap zones</span><select id="tap-zones-select"><option value="edges">Edges</option><option value="one hand">One hand</option><option value="off">Off</option></select></label>
         <p class="rs-note">Text, layout and theme settings apply to reflowable EPUBs; fixed-layout books may not change.</p>
+        <div class="rs-sync">
+          <h3>Reading &amp; sync</h3>
+          <p class="rs-note">Mochil follows your other readers when you open a book and checks every 30 seconds while you read, asking before it moves you.</p>
+          <div class="rs-actions">
+            <button type="button" id="sync-now">Check for updates</button>
+            <button type="button" id="reading-history">Recent positions</button>
+          </div>
+          <button type="button" class="finish-book" id="mark-finished">Mark as finished</button>
+          <p class="rs-note" id="sync-status" role="status" aria-live="polite"></p>
+        </div>
       </section>
     </div>
   </dialog>
@@ -82,7 +92,19 @@
     <p id="book-search-status" role="status"></p>
     <div id="book-search-results"></div>
   </dialog>
-  <script type="module" src="/assets/reader-readium.js?v=58"></script>
+  <dialog id="sync-position" aria-labelledby="sync-position-title">
+    <header><h2 id="sync-position-title">Newer reading place</h2></header>
+    <div class="sync-body"><p id="sync-detail"></p><div class="dialog-actions"><button id="sync-stay">Stay here</button><button class="primary" id="sync-open">Go there</button></div></div>
+  </dialog>
+  <dialog id="position-history" aria-labelledby="position-history-title">
+    <header><h2 id="position-history-title">Recent positions</h2><button class="reader-button" id="close-history" aria-label="Close position history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+    <div id="history-list" class="history-list"></div>
+  </dialog>
+  <dialog id="restore-position" aria-labelledby="restore-position-title">
+    <header><h2 id="restore-position-title">Restore this place?</h2></header>
+    <div class="sync-body"><p id="restore-detail"></p><div class="dialog-actions"><button id="restore-cancel">Cancel</button><button class="primary" id="restore-confirm">Restore</button></div></div>
+  </dialog>
+  <script type="module" src="/assets/reader-readium.js?v=62"></script>
   <script type="module" src="/assets/readium-warm-filter.js?v=2"></script>
 </body>
 </html>

@@ -74,6 +74,8 @@ data class VideoBindings(
     val pickVersion: (net.kdhmedia.mochil.video.source.VideoPlaybackVersion) -> Unit = {},
     val closeVersions: () -> Unit = {},
     val openCatalogShow: (VideoCatalog, VideoShow) -> Unit = { _, _ -> },
+    val openCollection: (VideoItem) -> Unit = {},
+    val closeCollection: () -> Unit = {},
 )
 
 @Composable
@@ -182,6 +184,7 @@ fun LibraryScreen(
                         VideoScreen(
                             videos.state, videos.artworkUrl, videos.authorizationHeader, videos.openShow, videos.closeShow,
                             videos.selectSeason, videos.setLayout, videos.setSearchOpen, videos.search, videos.play, videos.dismissContinueWatching, videos.setWatched, videos.loadMoreShows, videos.loadMoreItems, videos.retry, videos.loadMovieDetails, videos.openVersions, videos.pickVersion, videos.closeVersions,
+                            onOpenCollection = videos.openCollection, onCloseCollection = videos.closeCollection,
                         )
                     }
                     if (sections.isEmpty()) grid() else {

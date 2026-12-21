@@ -25,7 +25,7 @@ test('Readium dialogs expose their visible titles to assistive technology', asyn
       try {
         await page.goto(`http://127.0.0.1:${server.address().port}/`)
         const cdp = await page.context().newCDPSession(page)
-        for (const [id, title] of [['contents', 'Contents'], ['reader-settings', 'Settings'], ['book-search', 'Search']]) {
+        for (const [id, title] of [['contents', 'Contents'], ['reader-settings', 'Settings'], ['book-search', 'Search'], ['sync-position', 'Newer reading place'], ['position-history', 'Recent positions'], ['restore-position', 'Restore this place?']]) {
           await page.locator(`#${id}`).evaluate(dialog => dialog.showModal())
           const tree = await cdp.send('Accessibility.getFullAXTree')
           const dialogs = tree.nodes.filter(node => node.role?.value === 'dialog' && !node.ignored)

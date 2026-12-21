@@ -46,6 +46,10 @@ internal fun jellyfinItem(json: JSONObject, connection: JellyfinConnection, libr
     val type = json.optString("Type")
     val name = json.optString("Name")
     val isEpisode = type == "Episode"
+    // A `BoxSet` is a folder of titles, not a title: it has no stream to play, and its members are listed in the grid
+    // that shows it. Giving it the `/Videos/{id}/stream` URL every other mapped item gets would offer a Play button
+    // that answers 404 — the server has no such path for a folder.
+    val isFolder = type == "BoxSet"
     val series = json.optString("SeriesName").ifBlank { name }
     val userData = json.optJSONObject("UserData") ?: JSONObject()
     val primaryTag = json.optJSONObject("ImageTags")?.optString("Primary").orEmpty()
@@ -59,10 +63,10 @@ internal fun jellyfinItem(json: JSONObject, connection: JellyfinConnection, libr
         episode = if (isEpisode) json.optInt("IndexNumber", 0) else 0,
         durationSeconds = json.optLong("RunTimeTicks", 0L) / TICKS_PER_SECOND,
         artworkPath = if (id.isBlank()) "" else jellyfinImageUrl(base, id, primaryTag, JELLYFIN_CARD_ART_HEIGHT),
-        streamPath = jellyfinStreamUrl(base, id),
+        streamPath = if (isFolder) "" else jellyfinStreamUrl(base, id),
         hlsPath = "",
         resumeSeconds = userData.optLong("PlaybackPositionTicks", 0L) / TICKS_PER_SECOND,
-        subtitles = jellyfinSubtitles(json, base, id),
+        subtitles = if (isFolder) emptyList() else jellyfinSubtitles(json, base, id),
         finished = userData.optBoolean("Played", false),
         episodeTitle = if (isEpisode) name else "",
         revision = json.optString("Etag"),
@@ -70,8 +74,9 @@ internal fun jellyfinItem(json: JSONObject, connection: JellyfinConnection, libr
         overview = json.optString("Overview"),
         backdropPath = if (id.isBlank()) "" else jellyfinBackdropUrl(base, id, backdropTag, BACKDROP_MAX_WIDTH),
         videoHeight = jellyfinVideoHeight(json),
-        // A static stream is the file as it is: the card may say "Direct Play" without a guess.
-        directPlay = true,
+        // A static stream is the file as it is: the card may say "Direct Play" without a guess. A folder has no file.
+        directPlay = !isFolder,
+        folder = isFolder,
     )
 }
 

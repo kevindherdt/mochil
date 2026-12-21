@@ -63,6 +63,8 @@ internal data class TvVideoActions(
     val selectSeason: (Int) -> Unit = {},
     val loadMore: () -> Unit = {},
     val loadDetails: (VideoShow?, VideoItem?) -> Unit = { _, _ -> },
+    // A collection's members are a level below its catalog, so a folder card opens the grid again rather than playing.
+    val openCollection: (VideoItem) -> Unit = {},
 )
 
 internal data class TvPodcastActions(

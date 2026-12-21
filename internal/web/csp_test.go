@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -33,12 +34,12 @@ func TestPolicyOmitsTheHashWhenThereIsNoInlineScript(t *testing.T) {
 	}
 }
 
-// The reader ships and draws covers as data: and blob: images — the foliate build paints stand-in covers and scene
+// The reader ships and draws covers as data: and blob: images — the navigator paints stand-in covers and scene
 // backgrounds that way, and a policy of img-src 'self' alone renders them blank.
 func TestTheReaderStillAllowsGeneratedCovers(t *testing.T) {
 	server := &multiServer{}
 	response := httptest.NewRecorder()
-	server.serveStatic(response, httptest.NewRequest(http.MethodGet, "/reader", nil), "static/reader.html")
+	server.serveStatic(response, httptest.NewRequest(http.MethodGet, "/reader", nil), "static/reader-readium.html")
 	if response.Code != http.StatusOK {
 		t.Fatalf("status=%d", response.Code)
 	}
@@ -46,6 +47,48 @@ func TestTheReaderStillAllowsGeneratedCovers(t *testing.T) {
 	for _, directive := range []string{"img-src 'self' data: blob:", "media-src 'self' data: blob:"} {
 		if !strings.Contains(policy, directive) {
 			t.Fatalf("policy %q dropped %q", policy, directive)
+		}
+	}
+}
+
+// The Readium reader renders chapters in blob: frames that inherit the reader's policy, and WebKit
+// refuses them when frame-ancestors is 'none'. The reader route must allow its own frames; every
+// other page keeps 'none'.
+func TestTheReaderAllowsItsOwnBlobFrames(t *testing.T) {
+	server := &multiServer{}
+	response := httptest.NewRecorder()
+	server.reader(response, httptest.NewRequest(http.MethodGet, "/reader/library/book", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("status=%d", response.Code)
+	}
+	policy := response.Header().Get("Content-Security-Policy")
+	if !strings.Contains(policy, "frame-ancestors 'self'") || strings.Contains(policy, "frame-ancestors 'none'") {
+		t.Fatalf("reader policy %q must allow frame-ancestors 'self' and not 'none'", policy)
+	}
+}
+
+func TestEveryOtherPageKeepsFrameAncestorsNone(t *testing.T) {
+	themes := openThemeStore(filepath.Join(t.TempDir(), "theme.json"), func() string { return "" })
+	server := &multiServer{themes: themes, androidPairings: newAndroidPairingStore()}
+
+	shell := httptest.NewRecorder()
+	server.writeNextShell(shell, httptest.NewRequest(http.MethodGet, "/", nil), []byte(`<!doctype html><html><head></head><body></body></html>`))
+
+	auth := newSessionAuth("someone", "a-password")
+	login := httptest.NewRecorder()
+	auth.loginPage(login, httptest.NewRequest(http.MethodGet, "/login", nil), http.StatusOK, "")
+	setup := httptest.NewRecorder()
+	auth.setupPage(setup, httptest.NewRequest(http.MethodGet, "/setup", nil), http.StatusOK, "")
+	pairing := httptest.NewRecorder()
+	server.androidPairingPage(pairing, httptest.NewRequest(http.MethodGet, "/pair", nil))
+
+	pages := map[string]*httptest.ResponseRecorder{
+		"shell": shell, "login": login, "setup": setup, "pairing": pairing,
+	}
+	for name, response := range pages {
+		policy := response.Header().Get("Content-Security-Policy")
+		if !strings.Contains(policy, "frame-ancestors 'none'") || strings.Contains(policy, "frame-ancestors 'self'") {
+			t.Errorf("%s policy %q must keep frame-ancestors 'none'", name, policy)
 		}
 	}
 }

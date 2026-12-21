@@ -114,6 +114,8 @@ func pageMediaType(name string) string {
 		return "image/png"
 	case ".gif":
 		return "image/gif"
+	case ".webp":
+		return "image/webp"
 	default:
 		return ""
 	}

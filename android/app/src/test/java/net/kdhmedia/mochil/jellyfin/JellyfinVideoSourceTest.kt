@@ -97,6 +97,22 @@ class JellyfinVideoSourceTest {
     }
 
     @Test
+    fun `an item listing asks for collections as well as films`() {
+        // A `boxsets` view holds BoxSet folders, and `/Items` drops every entry whose type was not requested, so a
+        // films-only request would answer a collection catalog empty and its grid would never open. A films view
+        // cannot return a BoxSet instead: items are scoped by ParentId.
+        val transport = RecordingTransport { JellyfinResponse(200, moviePage(it)) }
+        source(transport).videos(libraryId)
+        source(transport).browseVideos(libraryId, limit = 20)
+
+        transport.urls.forEach { url ->
+            val query = java.net.URI(url).rawQuery.orEmpty()
+            assertEquals("Movie,BoxSet", java.net.URLDecoder.decode(Regex("IncludeItemTypes=([^&]*)").find(query)!!.groupValues[1], "UTF-8"))
+            assertEquals("v1", java.net.URLDecoder.decode(Regex("ParentId=([^&]*)").find(query)!!.groupValues[1], "UTF-8"))
+        }
+    }
+
+    @Test
     fun `a series listing asks for series, not episodes`() {
         val body = JSONObject()
             .put("Items", JSONArray().put(JSONObject().put("Id", "s1").put("Name", "The Wire").put("ChildCount", 5).put("RecursiveItemCount", 60)))

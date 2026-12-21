@@ -94,12 +94,34 @@ func (s *Service) Books(request BooksRequest) BooksResult {
 		return BooksResult{Items: items, Total: total, AnchorFound: anchorFound, HasMore: anchorFound && start+len(items) < total}
 	}
 
-	matched := make([]matchRef, 0, 1024)
-	for _, library := range selected {
-		books := library.snapshot()
-		for index := range books {
-			if matches(library.library.ID, books[index]) {
-				matched = append(matched, matchRef{library: library, indexed: &books[index]})
+	// A title shelf that spans libraries can reuse the merged title/library/id
+	// order instead of copying and sorting every book on every page. Filtered
+	// requests still walk that same pre-sorted order and keep the matched
+	// subset, so the result is identical to sorting the matches from scratch.
+	var matched []matchRef
+	orderReady := false
+	if len(selected) > 1 && request.Sort == "" && request.Series == nil && !request.Standalone {
+		if order, ok := s.mergedTitleOrder(selected); ok {
+			orderReady = true
+			if query == "" && bucket == "" && request.Author == nil && request.Keep == nil {
+				matched = order
+			} else {
+				for _, item := range order {
+					if matches(item.libraryID(), *item.indexed) {
+						matched = append(matched, item)
+					}
+				}
+			}
+		}
+	}
+	if !orderReady {
+		matched = make([]matchRef, 0, 1024)
+		for _, library := range selected {
+			books := library.snapshot()
+			for index := range books {
+				if matches(library.library.ID, books[index]) {
+					matched = append(matched, matchRef{library: library, indexed: &books[index]})
+				}
 			}
 		}
 	}
@@ -123,7 +145,7 @@ func (s *Service) Books(request BooksRequest) BooksResult {
 		sortBooksByName(matched, request.Sort)
 	} else if request.Series != nil || request.Standalone {
 		sort.Stable(sortedBySeriesTitle(matched))
-	} else if len(selected) > 1 {
+	} else if len(selected) > 1 && !orderReady {
 		// The per-library index already sorts titles naturally; this keeps an
 		// all-libraries shelf in the same order one library shows.
 		sort.Stable(sortedByTitle(matched))

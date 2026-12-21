@@ -69,6 +69,34 @@ class JellyfinMappingTest {
     }
 
     @Test
+    fun `a boxset is a folder, so it is tappable but offers nothing to play`() {
+        // A collection is a folder of titles. The server has no /Videos/{id}/stream for it, so a stream path here would
+        // be a Play button that answers 404; the card opens the members instead (VideoScreen's openOrPlay).
+        val boxset = JSONObject(
+            """
+            {"Id":"b1","Name":"Alien Collection","Type":"BoxSet","ChildCount":4,"ImageTags":{"Primary":"btag"},
+             "MediaSources":[{"MediaStreams":[{"Type":"Video","Height":1080}]}]}
+            """.trimIndent(),
+        )
+        val item = jellyfinItem(boxset, connection, libraryId)
+
+        assertEquals("Alien Collection", item.title)
+        assertTrue("a folder is opened, and only [folder] decides that", item.folder)
+        assertFalse("a folder has no file, so there is nothing to play", item.playable)
+        assertEquals("", item.streamPath)
+        assertTrue(item.subtitles.isEmpty())
+        assertFalse(item.directPlay)
+        assertTrue("the poster still loads", item.artworkPath.contains("/Items/b1/Images/Primary"))
+    }
+
+    @Test
+    fun `an ordinary movie is not a folder`() {
+        val item = jellyfinItem(movie(), connection, libraryId)
+        assertFalse(item.folder)
+        assertTrue(item.playable)
+    }
+
+    @Test
     fun `a played movie is finished`() {
         assertTrue(jellyfinItem(movie(played = true), connection, libraryId).finished)
     }
