@@ -168,6 +168,31 @@ describe("PlayerContext", () => {
     expect(audio.currentTime).toBe(120);
   });
 
+  it("keeps a same-id track from another library in the queue as a distinct entry", () => {
+    let player!: ReturnType<typeof usePlayer>;
+    function Probe() {
+      player = usePlayer();
+      return null;
+    }
+    const { container } = render(
+      <PlayerProvider>
+        <Probe />
+      </PlayerProvider>,
+    );
+    const a: NowPlayingTrack = { id: "shared", libraryId: "lib-a", title: "A", subtitle: "", coverUrl: "", streamUrl: "/a" };
+    const b: NowPlayingTrack = { id: "shared", libraryId: "lib-b", title: "B", subtitle: "", coverUrl: "", streamUrl: "/b" };
+    act(() => player.play(a));
+    act(() => player.enqueue(b));
+    expect(player.queue.map((item) => item.libraryId)).toEqual(["lib-a", "lib-b"]);
+    expect(player.hasNext).toBe(true);
+
+    const audio = container.querySelector("audio")!;
+    act(() => {
+      audio.dispatchEvent(new Event("ended"));
+    });
+    expect(player.track?.libraryId).toBe("lib-b");
+  });
+
   it("does not seek to a saved position at the very end, which would only finish the track again", () => {
     let player!: ReturnType<typeof usePlayer>;
     function Probe() {

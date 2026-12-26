@@ -7,14 +7,11 @@ import (
 	"strings"
 	"time"
 
+	"mochil/internal/jellyfinsource"
 	"mochil/internal/video"
 )
 
 func (m *multiServer) apiVideoMetadata(w http.ResponseWriter, r *http.Request) {
-	if m.videoMetadata == nil {
-		http.Error(w, "Video metadata storage is unavailable", http.StatusServiceUnavailable)
-		return
-	}
 	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/video-metadata/"), "/"), "/")
 	if len(parts) != 2 {
 		http.NotFound(w, r)
@@ -22,8 +19,16 @@ func (m *multiServer) apiVideoMetadata(w http.ResponseWriter, r *http.Request) {
 	}
 	libraryID, libraryErr := url.PathUnescape(parts[0])
 	itemID, itemErr := url.PathUnescape(parts[1])
+	if libraryErr != nil || itemErr != nil || jellyfinsource.IsLibraryID(libraryID) {
+		http.NotFound(w, r)
+		return
+	}
+	if m.videoMetadata == nil {
+		http.Error(w, "Video metadata storage is unavailable", http.StatusServiceUnavailable)
+		return
+	}
 	library, ok := m.library(libraryID)
-	if libraryErr != nil || itemErr != nil || !ok || library.Video == nil || library.MetadataProvider != "tmdb" {
+	if !ok || library.Video == nil || library.MetadataProvider != "tmdb" {
 		http.NotFound(w, r)
 		return
 	}
@@ -58,14 +63,18 @@ func (m *multiServer) apiVideoMetadata(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *multiServer) apiVideoShowMetadata(w http.ResponseWriter, r *http.Request) {
+	libraryID, err := url.PathUnescape(strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/video-show-metadata/"), "/"))
+	if err != nil || jellyfinsource.IsLibraryID(libraryID) {
+		http.NotFound(w, r)
+		return
+	}
 	if m.videoMetadata == nil {
 		http.Error(w, "Video metadata storage is unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	libraryID, err := url.PathUnescape(strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/video-show-metadata/"), "/"))
 	show := strings.TrimSpace(r.URL.Query().Get("show"))
 	library, ok := m.library(libraryID)
-	if err != nil || !ok || library.Video == nil || (library.Kind != "tv" && library.Kind != "anime") || library.MetadataProvider != "tmdb" || show == "" {
+	if !ok || library.Video == nil || (library.Kind != "tv" && library.Kind != "anime") || library.MetadataProvider != "tmdb" || show == "" {
 		http.NotFound(w, r)
 		return
 	}

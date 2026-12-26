@@ -1,16 +1,84 @@
-/* SeekSlider — the native range, tinted with the accent. Layout (flex, width) is the caller's. */
-.slider {
-  min-width: 0;
-  height: var(--space-16);
-  margin: 0;
-  accent-color: var(--color-accent);
-  cursor: pointer;
+/* SeekSlider — a slim 4px drawn track with an accent fill and thumb, under a full 44px touch-height native range
+   (audit W9: the hit area is 44px while the drawn bar stays slim). Layout (flex, width) is the caller's. Tokens
+   only (L3). */
+.wrap {
+  --seek-fraction: 0%;
 
-  /* A horizontal drag on a touch screen is a scrub, not a page scroll. */
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--chrome-touch-min);
+}
+
+.track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-line);
+  overflow: hidden;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  width: var(--seek-fraction, 0%);
+  background: var(--color-accent);
+}
+
+.slider {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
   touch-action: none;
+}
+
+.slider:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset);
 }
 
 .slider:disabled {
   cursor: default;
   opacity: 0.5;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 100%;
+  background: transparent;
+}
+
+.slider::-webkit-slider-thumb {
+  width: var(--space-16);
+  height: var(--space-16);
+  margin-top: calc((var(--chrome-touch-min) - var(--space-16)) / 2);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  appearance: none;
+}
+
+.slider::-moz-range-track {
+  height: 100%;
+  background: transparent;
+}
+
+.slider::-moz-range-thumb {
+  width: var(--space-16);
+  height: var(--space-16);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
 }

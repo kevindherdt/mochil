@@ -76,6 +76,7 @@ func tasksByTool(t *testing.T, server *multiServer, library string) map[string]e
 // The panel is a list of what the tools could do here, so every tool has a row whether it has run or not.
 // A tool that is missing reads as a tool that does not exist.
 func TestThePanelAlwaysListsEveryToolInOrder(t *testing.T) {
+	t.Parallel()
 	server := taskServer(t)
 	seedTaskResults(t, server)
 	tasks := listTasks(t, server, "books")
@@ -116,6 +117,7 @@ func TestThePanelAlwaysListsEveryToolInOrder(t *testing.T) {
 // Discarding one tool's results hides them from that tool only. This is the bug the per-tool store exists
 // for: the per-book list hid the same book from the ISBNs, the matches and the cleanup at once.
 func TestDiscardingOneToolsResultsLeavesTheOtherToolsAlone(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct {
 		tool string
 		book string
@@ -163,6 +165,7 @@ func TestDiscardingOneToolsResultsLeavesTheOtherToolsAlone(t *testing.T) {
 // An empty list means "everything this tool found", filled from the tool's own results — not every book in
 // the library, which would hide results the tool never had.
 func TestDismissingEverythingTakesOnlyWhatTheToolFound(t *testing.T) {
+	t.Parallel()
 	for _, tool := range []string{editorToolISBN, editorToolMatch} {
 		t.Run(tool, func(t *testing.T) {
 			server := taskServer(t)
@@ -186,6 +189,7 @@ func TestDismissingEverythingTakesOnlyWhatTheToolFound(t *testing.T) {
 // The panel needs the actual ids, not only the count: localStorage can be empty on another browser or after a clear,
 // and staging by ids is how a dismissed book stays out of the next Review everywhere.
 func TestTasksReturnTheDismissedBookIDsAndKeepThemOnDisk(t *testing.T) {
+	t.Parallel()
 	for _, tool := range []string{editorToolISBN, editorToolMatch} {
 		t.Run(tool, func(t *testing.T) {
 			server := taskServer(t)
@@ -227,6 +231,7 @@ func TestTasksReturnTheDismissedBookIDsAndKeepThemOnDisk(t *testing.T) {
 // Re-running a tool must not silently clear the books the person already dismissed for it: they are answers about the
 // same books, not a property of the previous run.
 func TestReRunningAToolKeepsItsDismissedBooks(t *testing.T) {
+	t.Parallel()
 	server := taskServer(t)
 	seedTaskResults(t, server)
 	if response := editorCall(server, http.MethodPost, "/api/metadata/editor/tasks/isbn/dismiss", `{"library":"books","books":[]}`); response.Code != http.StatusNoContent {
@@ -250,6 +255,7 @@ func TestReRunningAToolKeepsItsDismissedBooks(t *testing.T) {
 
 // A discard that could not be undone would be a trap, so clearing the set is part of the contract.
 func TestClearingADiscardBringsTheResultsBack(t *testing.T) {
+	t.Parallel()
 	for _, tool := range editorTaskOrder {
 		t.Run(tool, func(t *testing.T) {
 			server := taskServer(t)
@@ -279,6 +285,7 @@ func TestClearingADiscardBringsTheResultsBack(t *testing.T) {
 // The tool name is part of the path, so a name that is not one of the three has to be refused before
 // anything is read or written; a plain 400 says which part was wrong.
 func TestAnUnknownToolIsRefused(t *testing.T) {
+	t.Parallel()
 	for _, path := range []string{
 		"/api/metadata/editor/tasks/ask/dismiss",
 		"/api/metadata/editor/tasks/ISBN/dismiss",
@@ -300,6 +307,7 @@ func TestAnUnknownToolIsRefused(t *testing.T) {
 // Library ids and book ids are not unique across libraries: the same book can be in a books library and in
 // a comics library, and discarding it in one must not discard it in the other.
 func TestDismissalsAreKeptPerLibrary(t *testing.T) {
+	t.Parallel()
 	server := taskServer(t)
 	seedTaskResults(t, server)
 	server.libraries = append(server.libraries, Library{
@@ -323,6 +331,7 @@ func TestDismissalsAreKeptPerLibrary(t *testing.T) {
 // A run under way reads as running, and once it ends the row says when. Stopping it counts as ending: the
 // work is over and what it found is kept.
 func TestTheRowSaysWhenTheRunIsUnderWayAndWhenItEnded(t *testing.T) {
+	t.Parallel()
 	server := taskServer(t)
 	opening := make(chan struct{}, 1)
 	server.libraries[0].Store = server.metadataOverrides.Wrap("books", stuckBackend{staticBackend: staticBackend{books: server.libraries[0].Store.Books()}, opening: opening})
@@ -331,7 +340,7 @@ func TestTheRowSaysWhenTheRunIsUnderWayAndWhenItEnded(t *testing.T) {
 	}
 	select {
 	case <-opening:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testWaitLimit):
 		t.Fatal("the ISBN search never started")
 	}
 	running := tasksByTool(t, server, "books")[editorToolISBN]
@@ -351,6 +360,7 @@ func TestTheRowSaysWhenTheRunIsUnderWayAndWhenItEnded(t *testing.T) {
 // An answer that has been written is not work left to do. Staging skips a book that already carries the value, so a
 // count that ignored it never fell: the row kept offering 1080 ISBNs after every one of them had been applied.
 func TestAResultThatHasBeenWrittenStopsCountingAsWorkLeft(t *testing.T) {
+	t.Parallel()
 	server := taskServer(t)
 	seedTaskResults(t, server)
 	if found := tasksByTool(t, server, "books")["isbn"].Found; found != 2 {
@@ -370,6 +380,7 @@ func TestAResultThatHasBeenWrittenStopsCountingAsWorkLeft(t *testing.T) {
 }
 
 func TestAnIdentifierListIsReadByScheme(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct {
 		identifiers map[string]string
 		scheme      string

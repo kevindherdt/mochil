@@ -6,6 +6,7 @@ import (
 )
 
 func TestEditorRefusesMetadataCalibreOwns(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	server.libraries[0].SourceType = "calibre"
 
@@ -29,6 +30,7 @@ func TestEditorRefusesMetadataCalibreOwns(t *testing.T) {
 }
 
 func TestEditorStillEditsMetadataInANonCalibreLibrary(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	edit := editorCall(server, http.MethodPost, "/api/metadata/editor/edit",
 		`{"library":"books","changes":{"a1":{"title":"A title Mochil owns"}}}`)
@@ -40,6 +42,7 @@ func TestEditorStillEditsMetadataInANonCalibreLibrary(t *testing.T) {
 // The guard must cover the fields Calibre's own database holds, not the narrower list a Hardcover lookup is built from:
 // the series was refused while the volume number beside it (and the sort keys) walked through and shadowed Calibre.
 func TestEditorRefusesEveryCalibreOwnedFieldNotJustTheLookupInputs(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	server.libraries[0].SourceType = "calibre"
 	for _, field := range []struct{ name, body string }{

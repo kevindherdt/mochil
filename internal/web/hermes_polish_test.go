@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"mochil/internal/appconfig"
 	"mochil/internal/document"
@@ -72,16 +71,15 @@ func polishAndWait(t *testing.T, m *multiServer, page string) (int, map[string]a
 	if code != http.StatusAccepted {
 		return code, state
 	}
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-		if code, state = polishCall(m, http.MethodGet, page); state["status"] != "running" {
-			return code, state
-		}
-	}
-	t.Fatal("polish did not finish")
-	return 0, nil
+	waitForCondition(t, "polish to finish", func() bool {
+		code, state = polishCall(m, http.MethodGet, page)
+		return state["status"] != "running"
+	})
+	return code, state
 }
 
 func TestHermesPolishProposesWithoutSavingAndKeepsFrontMatter(t *testing.T) {
+	t.Parallel()
 	note := "---\ntags: [linux]\n---\nkeys\nsee [[Server]]\nrestart: sudo systemctl restart x\n"
 	reply := "# Keys\n\n- See [[Server]]\n- Restart: `sudo systemctl restart x`"
 	m, page, sent, path := polishServer(t, note, reply, nil)
@@ -106,6 +104,7 @@ func TestHermesPolishProposesWithoutSavingAndKeepsFrontMatter(t *testing.T) {
 }
 
 func TestHermesPolishReportsWhatTheProposalLost(t *testing.T) {
+	t.Parallel()
 	note := "keys\nsee [[Server]]\ntoken eyJhbGciOiJIUzI1NiJ9.abcdefghijklmnopqrstuvwxyz0123\n"
 	reply := "# Keys\n\nSee the server page.\nToken: eyJhbGciOiJ..."
 	m, page, _, _ := polishServer(t, note, reply, nil)
@@ -120,6 +119,7 @@ func TestHermesPolishReportsWhatTheProposalLost(t *testing.T) {
 }
 
 func TestHermesPolishRefusesAnAnswerThatIsNotTheNoteAndHonoursTheSwitch(t *testing.T) {
+	t.Parallel()
 	note := strings.Repeat("a line of the note\n", 20)
 	m, page, _, _ := polishServer(t, note, "Sorry, I can't help with that.", nil)
 	if _, state := polishAndWait(t, m, page); state["status"] != "failed" || state["result"] != nil {
@@ -132,6 +132,7 @@ func TestHermesPolishRefusesAnAnswerThatIsNotTheNoteAndHonoursTheSwitch(t *testi
 }
 
 func TestPolishRunsOnAfterTheRequestAndCanBePickedUpOrStopped(t *testing.T) {
+	t.Parallel()
 	note := strings.Repeat("a line of the note\n", 20)
 	m, page, _, _ := polishServer(t, note, note, nil)
 	release := make(chan struct{})
@@ -161,11 +162,9 @@ func TestPolishRunsOnAfterTheRequestAndCanBePickedUpOrStopped(t *testing.T) {
 	if _, state = polishCall(m, http.MethodGet, page); state["status"] != "idle" {
 		t.Fatalf("after Stop = %v", state)
 	}
-	for deadline := time.Now().Add(2 * time.Second); !m.tryHermesTurn(); time.Sleep(10 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("Hermes was not freed after Stop")
-		}
-	}
+	waitForCondition(t, "Hermes to be freed after Stop", func() bool {
+		return m.tryHermesTurn()
+	})
 	// While Hermes is busy with something else, a new request is told so.
 	if code, _ = polishCall(m, http.MethodPost, page); code != http.StatusTooManyRequests {
 		t.Fatalf("busy = %d", code)

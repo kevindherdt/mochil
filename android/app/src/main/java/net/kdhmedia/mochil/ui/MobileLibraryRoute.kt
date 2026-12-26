@@ -111,6 +111,8 @@ internal fun MobileLibraryRoute(
         videos = VideoBindings(
             state = videoState,
             open = videoViewModel::open,
+            openRoot = videoViewModel::openRoot,
+            clearLibrary = videoViewModel::clearLibrary,
             artworkUrl = videoViewModel::artworkUrl,
             authorizationHeader = videoViewModel.authorizationHeader(),
             openShow = { show -> videoViewModel.openShow(show); videoViewModel.loadDetails(show, null) },

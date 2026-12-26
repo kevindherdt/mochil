@@ -20,6 +20,7 @@ func seriesPage(t *testing.T, server *multiServer, token, path string) koReaderS
 }
 
 func TestKoReaderSeriesOffersTheSurroundingVolumes(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 
 	first := seriesPage(t, server, token, "/api/koreader/v1/series/books/a1")
@@ -45,6 +46,7 @@ func TestKoReaderSeriesOffersTheSurroundingVolumes(t *testing.T) {
 // A standalone book is a valid question with an empty answer: the plugin asks only for books that
 // carry a series, so reaching this route without one means the catalogue changed under the dialog.
 func TestKoReaderSeriesOutsideASeriesHasNoNeighbours(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	page := seriesPage(t, server, token, "/api/koreader/v1/series/books/n1")
 	if page.Series != "" || page.Previous != nil || page.Next != nil {
@@ -53,6 +55,7 @@ func TestKoReaderSeriesOutsideASeriesHasNoNeighbours(t *testing.T) {
 }
 
 func TestKoReaderSeriesIsDeviceGatedAndKnowsMissingBooks(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	if response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/series/books/a1", ""); response.Code != http.StatusUnauthorized {
 		t.Fatalf("without a token = %d, want 401", response.Code)

@@ -112,7 +112,7 @@ describe("CopyPanel", () => {
     await screen.findByText("1 ready, 0 with a problem.");
     screen.getByRole("button", { name: "Copy 1 book" }).click();
 
-    const writeButton = await screen.findByRole("button", { name: "Write metadata.opf beside the copied books" });
+    const writeButton = await screen.findByRole("button", { name: "Sidecar: write metadata.opf beside the copied books" });
     const embedButton = screen.getByRole("button", { name: "Embed the metadata into the copied EPUBs" });
     expect(writeButton).toBeTruthy();
     expect(embedButton).toBeTruthy();
@@ -123,10 +123,10 @@ describe("CopyPanel", () => {
         <CopyPanel entries={[]} metadata={{}} onCopied={view.onCopied} />
       </QueryClientProvider>,
     );
-    expect(screen.getByRole("button", { name: "Write metadata.opf beside the copied books" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sidecar: write metadata.opf beside the copied books" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Embed the metadata into the copied EPUBs" })).toBeTruthy();
 
-    screen.getByRole("button", { name: "Write metadata.opf beside the copied books" }).click();
+    screen.getByRole("button", { name: "Sidecar: write metadata.opf beside the copied books" }).click();
     await waitFor(() => expect(calls.some((call) => call.url.includes("/managed-ingest/sidecars"))).toBe(true));
     const sidecar = calls.find((call) => call.url.includes("/managed-ingest/sidecars"));
     expect(sidecar?.body).toEqual({

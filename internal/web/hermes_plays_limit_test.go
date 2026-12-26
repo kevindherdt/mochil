@@ -11,6 +11,7 @@ import (
 )
 
 func TestHermesMessageCountRejectsOversizedBody(t *testing.T) {
+	t.Parallel()
 	chunk := make([]byte, 1<<20)
 	for i := range chunk {
 		chunk[i] = 'x'

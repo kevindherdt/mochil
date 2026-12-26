@@ -12,6 +12,7 @@ const readingItemSchema = z.object({
   library_id: z.string(),
   library_kind: z.string(),
   cover_url: z.string(),
+  read_url: z.optional(z.string()),
   fraction: z.number(),
   updated_at: z.number(),
 });

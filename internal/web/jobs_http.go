@@ -33,8 +33,9 @@ func (m *multiServer) apiJobs(w http.ResponseWriter, r *http.Request) {
 	if m.podcastDownloads != nil {
 		result = appendJobViews(result, "podcast-downloads", m.podcastDownloads.Jobs())
 	}
-	if m.hls != nil {
-		result = appendJobViews(result, "video-transcoding", m.hls.Jobs())
+	hls := m.videoState().HLS
+	if hls != nil {
+		result = appendJobViews(result, "video-transcoding", hls.Jobs())
 	}
 	if m.audioHLS != nil {
 		result = appendJobViews(result, "audio-transcoding", m.audioHLS.Jobs())

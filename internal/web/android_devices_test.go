@@ -6,6 +6,7 @@ import (
 )
 
 func TestAndroidDeviceTokenIsPersistentHashedAndBounded(t *testing.T) {
+	t.Parallel()
 	path := t.TempDir() + "/android-devices.json"
 	store, err := newAndroidDeviceStore(path)
 	if err != nil {
@@ -51,6 +52,7 @@ func TestAndroidDeviceTokenIsPersistentHashedAndBounded(t *testing.T) {
 }
 
 func TestAndroidDeviceCanRevokeItself(t *testing.T) {
+	t.Parallel()
 	store, err := newAndroidDeviceStore(t.TempDir() + "/android-devices.json")
 	if err != nil {
 		t.Fatal(err)
@@ -68,6 +70,7 @@ func TestAndroidDeviceCanRevokeItself(t *testing.T) {
 }
 
 func TestFailedRevocationKeepsEveryDeviceInOrder(t *testing.T) {
+	t.Parallel()
 	for _, target := range []int{0, 1, 2} {
 		store, err := newAndroidDeviceStore(t.TempDir() + "/android-devices.json")
 		if err != nil {

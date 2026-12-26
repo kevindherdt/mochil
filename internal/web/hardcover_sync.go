@@ -23,6 +23,9 @@ type hardcoverJob struct {
 	// isRating is set for a job that sends the reader's rating of the book, in stars (0 takes it off).
 	isRating bool
 	stars    float64
+	// done is closed by the worker after this job has been handled, so tests can wait for
+	// already-queued work to drain instead of sleeping for a fixed time.
+	done chan struct{}
 }
 
 // hardcoverStores is the process-wide Hardcover state shared by handler generations across live reloads.
@@ -220,6 +223,9 @@ func (m *multiServer) startHardcoverSync(linksPath string) error {
 					time.Sleep(hardcoverTimings().requestGap) // Hardcover allows about sixty requests a minute
 				}
 			})
+			if job.done != nil {
+				close(job.done)
+			}
 		}
 	}()
 	m.hardcoverWorkers.Add(1)

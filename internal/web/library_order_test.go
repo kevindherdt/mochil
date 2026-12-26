@@ -21,6 +21,7 @@ import (
 // If someone later "tidies" the list by sorting it, the drag ordering would silently stop doing
 // anything while the settings screen still claimed to have saved it.
 func TestLibrariesAreListedInTheConfiguredOrder(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	// Deliberately not alphabetical, and not the order a scan would produce.
@@ -64,6 +65,7 @@ func TestLibrariesAreListedInTheConfiguredOrder(t *testing.T) {
 // set, because they were appended after the publications rather than listed with them. The drag
 // worked, the save worked, and the shelf still sat at the bottom.
 func TestAnAudioLibraryKeepsItsPlaceAmongTheBookLibraries(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "Track.mp3"), []byte("synthetic audio"), 0o600); err != nil {

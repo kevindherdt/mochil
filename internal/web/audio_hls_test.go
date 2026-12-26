@@ -16,6 +16,7 @@ import (
 )
 
 func TestAudioCompatibilityHLSIsAdvertisedAndServed(t *testing.T) {
+	t.Parallel()
 	ffmpeg, err := exec.LookPath("ffmpeg")
 	if err != nil {
 		t.Skip("ffmpeg unavailable")
@@ -80,6 +81,7 @@ func TestAudioCompatibilityHLSIsAdvertisedAndServed(t *testing.T) {
 // timeout and failed with 503 instead of starting an encoder at that point of
 // the track. A short track hides this because it is fully encoded in seconds.
 func TestAudioHLSDistantSegmentIsPreparedOnDemand(t *testing.T) {
+	t.Parallel()
 	ffmpeg, err := exec.LookPath("ffmpeg")
 	if err != nil {
 		t.Skip("ffmpeg unavailable")

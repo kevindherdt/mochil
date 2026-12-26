@@ -9,6 +9,7 @@ import (
 // account has to queue behind that, or both the bump and the sweep can land between the check and the issue and the
 // sign-in ends with a session for credentials that were just revoked.
 func TestRevokingWaitsForASignInThatIsIssuingASession(t *testing.T) {
+	t.Parallel()
 	auth := newSessionAuth("reader", "secret")
 	for name, revoke := range map[string]func(){
 		"revokeAccount":     func() { _ = auth.revokeAccount("someone") },
@@ -18,6 +19,8 @@ func TestRevokingWaitsForASignInThatIsIssuingASession(t *testing.T) {
 		before := auth.credentialGeneration.Load()
 		done := make(chan struct{})
 		go func() { revoke(); close(done) }()
+		// Deliberate observation window: revoke must stay blocked while the sign-in
+		// holds transitionMu. A slow host only makes this pass too early, not fail.
 		select {
 		case <-done:
 			auth.transitionMu.Unlock()
@@ -31,7 +34,7 @@ func TestRevokingWaitsForASignInThatIsIssuingASession(t *testing.T) {
 		auth.transitionMu.Unlock()
 		select {
 		case <-done:
-		case <-time.After(2 * time.Second):
+		case <-time.After(testWaitLimit):
 			t.Fatalf("%s never finished once the sign-in released the lock", name)
 		}
 	}

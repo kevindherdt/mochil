@@ -8,6 +8,7 @@ import (
 )
 
 func TestJavaScriptAssetsAlwaysRevalidate(t *testing.T) {
+	t.Parallel()
 	server := &multiServer{}
 	request := httptest.NewRequest(http.MethodGet, "/assets/reader-readium.js?v=1", nil)
 	response := httptest.NewRecorder()
@@ -33,6 +34,7 @@ func TestJavaScriptAssetsAlwaysRevalidate(t *testing.T) {
 }
 
 func TestVersionedStylesRemainImmutable(t *testing.T) {
+	t.Parallel()
 	server := &multiServer{}
 	request := httptest.NewRequest(http.MethodGet, "/assets/app.css?v=3", nil)
 	response := httptest.NewRecorder()

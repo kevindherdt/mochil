@@ -34,6 +34,25 @@ export default tseslint.config(
     },
   },
 
+  // One icon module: no screen, primitive or test imports lucide directly. Every meaning lives in src/ui/icons.tsx.
+  {
+    files: ["**/*.{ts,tsx}"],
+    ignores: ["src/ui/icons.tsx"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["lucide-react", "lucide-react/*"],
+              message: "Import a meaning from ui/ (Icon / IconName), not a glyph from lucide-react; add it to src/ui/icons.tsx if it is missing.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // L1: viewport reads belong only in shell/ and lib/useVisibleViewport.ts.
   {
     files: ["**/*.{ts,tsx}"],
@@ -66,6 +85,10 @@ export default tseslint.config(
         "error",
         {
           patterns: [
+            {
+              group: ["lucide-react", "lucide-react/*"],
+              message: "Import a meaning from ui/ (Icon / IconName), not a glyph from lucide-react; add it to src/ui/icons.tsx if it is missing.",
+            },
             {
               group: ["*.module.css"],
               message: "L2: screens own no layout. Extend or add a primitive in ui/ instead of a screen-owned CSS module.",

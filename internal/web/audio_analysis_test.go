@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"mochil/internal/audio"
 )
@@ -23,6 +22,7 @@ func (webAnalysisStub) Analyze(_ context.Context, file *os.File) (audio.Analysis
 }
 
 func TestAudioAnalysisEndpointQueuesAndPersistsMissingResults(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "track.flac"), []byte("audio"), 0o600); err != nil {
 		t.Fatal(err)
@@ -50,13 +50,9 @@ func TestAudioAnalysisEndpointQueuesAndPersistsMissingResults(t *testing.T) {
 	if response.Code != http.StatusAccepted {
 		t.Fatalf("post = %d %s", response.Code, response.Body.String())
 	}
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		if len(store.MissingAnalysis()) == 0 {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	waitForCondition(t, "audio analysis to finish", func() bool {
+		return len(store.MissingAnalysis()) == 0
+	})
 	if len(store.MissingAnalysis()) != 0 {
 		t.Fatal("analysis did not finish")
 	}

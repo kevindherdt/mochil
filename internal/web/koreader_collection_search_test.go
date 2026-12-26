@@ -8,6 +8,7 @@ import (
 )
 
 func TestKoReaderCollectionSearchFiltersBeforePaging(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	collection, err := server.collections.create("reader", "Picks", "books", nil)
 	if err != nil {

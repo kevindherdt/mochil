@@ -6,53 +6,58 @@ Reference theme: **dusk** (every other theme matches its style with its own colo
 ## Scale
 
 - **Radius:** 4=4, 6=6, 8=8, 10=10, 12=12, 16=16, 24=24, 28=28, pill=999
-- **Font size:** 10=10px, 11=11.5px, 12=12.5px, 13=13px, 14=14px, 16=16px, 18=18px, 22=22px, 26=26px, 30=30px
+- **Font size:** 10=10px, 11=11.5px, 12=12.5px, 13=13px, 14=14px, 15=15px, 16=16px, 18=18px, 20=20px, 22=22px, 26=26px, 30=30px, 36=36px, 44=44px
 - **Space:** 4px, 8px, 12px, 16px, 24px, 32px, 48px
 - **Chrome:** header 62px desktop / 56px phone, dock
-  66px / 54px phone, sidebar 196px,
+  66px / 54px phone, sidebar 232px,
   mini player 96px, touch target min 44px
+
+Derived web-only roles (computed per theme by the generator, never exported to Android): `--color-surface-lift`,
+`--color-underlay`, `--color-line-strong`, `--color-divider` (decorative only — a faint mix of text into the
+background; control edges keep `line`) and `--color-nav` (the sidebar and dock surface: explicit per theme where
+tokens.json gives one, otherwise the derived bg/surface mix).
 
 ## Themes
 
 ### Ember (`mochil`)
 
-Warm near-black default. Follows light/dark.
+Ember: the warm brown default — a deep brown ground with a bright amber accent. Follows light/dark.
 
-- **Dark:** bg=#443c34, surface=#5a524b, raised=#625a54, line=#aca194, text=#f9f4ec, muted=#dfd4c7, accent=#ffa06b, accentInk=#26150b, wash=#a33c12, error=#ff8a6b, success=#5fd98a, warning=#f2c14e, accentVideo=#b470f0, accentMusic=#70f0b8, accentPodcast=#f070a5, accentComics=#f0e770
-- **Light:** bg=#f9edde, surface=#fffaf3, raised=#f6e2cd, line=#a28461, text=#241608, muted=#6f5540, accent=#b8420a, accentInk=#fff6ec, wash=#f7d7bb, error=#a3260b, success=#1f7d45, warning=#8a5a00, accentVideo=#62229b, accentMusic=#1b7e58, accentPodcast=#9b2266, accentComics=#79731a
+- **Dark:** bg=#3b1b10, surface=#4c271c, raised=#5b3427, line=#9b766b, text=#fbf1ee, muted=#d3bfb9, accent=#ff9a5c, accentInk=#30130a, wash=#743d2c, nav=#331107, error=#ff8a6b, success=#5fd98a, warning=#f2c14e, accentVideo=#b470f0, accentMusic=#70f0b8, accentPodcast=#f070a5, accentComics=#f0e770
+- **Light:** bg=#fcf1df, surface=#fffbf6, raised=#f7e6ca, line=#a28461, text=#241608, muted=#6f5540, accent=#b8420a, accentInk=#fff6ec, wash=#f7d7bb, nav=#faeacf, error=#a3260b, success=#1f7d45, warning=#8a5a00, accentVideo=#62229b, accentMusic=#1b7e58, accentPodcast=#9b2266, accentComics=#79731a
 
 ### Deep Teal (Tide) (`kiln`)
 
-The reference theme (plan §4.1): every other theme matches its style, not its colours. Nearly-black teal ground, cards a shade above it, a cyan accent that glows against both.
+The reference theme (plan §4.1): every other theme matches its style, not its colours. Deep teal ground, cards a shade above it, a cyan accent that glows against both.
 
-- **Dark:** bg=#0b2b2c, surface=#2e4a4b, raised=#3a5555, line=#749696, text=#e7f6f3, muted=#adcac5, accent=#38e0c6, accentInk=#04211f, wash=#0d4a4a, error=#ff8f9e, success=#4ce0a0, warning=#f5c451, accentVideo=#c084fc, accentMusic=#fbbf24, accentPodcast=#fb7185, accentComics=#a3e635
-- **Light:** bg=#e6f3f3, surface=#f9fdfd, raised=#d8eeef, line=#679294, text=#0d2426, muted=#4c6e72, accent=#0a7278, accentInk=#ffffff, wash=#c9e9ea, error=#a3123a, success=#0e7a52, warning=#8a6400, accentVideo=#6d28d9, accentMusic=#a16207, accentPodcast=#9f1239, accentComics=#4d7c0f
+- **Dark:** bg=#013133, surface=#024143, raised=#034f53, line=#588a8d, text=#ebf6f7, muted=#b1cacb, accent=#3fe0c8, accentInk=#012224, wash=#066064, nav=#022729, error=#ff8f9e, success=#4ce0a0, warning=#f5c451, accentVideo=#c084fc, accentMusic=#fbbf24, accentPodcast=#fb7185, accentComics=#a3e635
+- **Light:** bg=#e5f7f6, surface=#f8fdfd, raised=#d4efee, line=#679294, text=#0d2426, muted=#4c6e72, accent=#0a7278, accentInk=#ffffff, wash=#c9e9ea, nav=#d8f2f1, error=#a3123a, success=#0e7a52, warning=#8a6400, accentVideo=#6d28d9, accentMusic=#a16207, accentPodcast=#9f1239, accentComics=#4d7c0f
 
 ### Magenta Cream (`magenta-cream`)
 
-The brand mark's own colours (field #ff2e7e, pack #fff3e9, lid #8c003b), used as a real theme.
+Magenta Cream: a berry ground with bright pink accents, drawn from the brand mark's own colours. Follows light/dark.
 
-- **Dark:** bg=#2e2735, surface=#4b4551, raised=#55505b, line=#9c8f9b, text=#fdf1e9, muted=#d1c3cb, accent=#ff5c96, accentInk=#2a0f1a, wash=#8c003b, error=#ff5f7e, success=#5fe0a0, warning=#f6c453, accentVideo=#7a5cff, accentMusic=#30e0a0, accentPodcast=#ffb020, accentComics=#30c7f0
-- **Light:** bg=#faece2, surface=#fffaf5, raised=#ffe8da, line=#a9806e, text=#2a0f1a, muted=#7a5a60, accent=#c81a5e, accentInk=#fff3e9, wash=#ffd3e4, error=#a3003a, success=#117a4e, warning=#8a5a00, accentVideo=#5a3fc0, accentMusic=#0e8f5f, accentPodcast=#b06d00, accentComics=#0e7fa0
+- **Dark:** bg=#480923, surface=#5b1630, raised=#6c233d, line=#ab6a7c, text=#fbf0f3, muted=#ddb9c2, accent=#ff6fa3, accentInk=#2f121b, wash=#8a214a, nav=#3e011b, error=#ff5f7e, success=#5fe0a0, warning=#f6c453, accentVideo=#7a5cff, accentMusic=#30e0a0, accentPodcast=#ffb020, accentComics=#30c7f0
+- **Light:** bg=#feeeef, surface=#fffbfb, raised=#fee0e3, line=#a9806e, text=#2a0f1a, muted=#7a5a60, accent=#c81a5e, accentInk=#fff3e9, wash=#ffd3e4, nav=#ffe4e7, error=#a3003a, success=#117a4e, warning=#8a5a00, accentVideo=#5a3fc0, accentMusic=#0e8f5f, accentPodcast=#b06d00, accentComics=#0e7fa0
 
 ### Dusk (`dusk`)
 
-Sunset key lights over a plum night — indigo sky, pink horizon, peach accent. Follows light/dark.
+Dusk: a deep plum ground with a warm peach accent. Follows light/dark.
 
-- **Dark:** bg=#2b1e3a, surface=#36274b, raised=#453563, line=#7e6b9c, text=#fbf3ef, muted=#dcc9de, accent=#f9b78a, accentInk=#2b1e3a, wash=#5e4c8a, error=#ff9a9a, success=#7fdcae, warning=#f6c86a, accentVideo=#a99ced, accentMusic=#7fdcae, accentPodcast=#f39cc0, accentComics=#f2d97e
-- **Light:** bg=#f7e9e6, surface=#fffdfb, raised=#f1dfe3, line=#97657f, text=#2b1e3a, muted=#63485f, accent=#a82f58, accentInk=#fff6f2, wash=#f6d6dd, error=#a3243f, success=#1e7a52, warning=#8a5a00, accentVideo=#5b3fa8, accentMusic=#1e7a52, accentPodcast=#a8305f, accentComics=#7a6a12
+- **Dark:** bg=#351845, surface=#452557, raised=#533167, line=#9073a2, text=#f6f1f9, muted=#ccbdd7, accent=#ffb385, accentInk=#25152e, wash=#683883, nav=#2d0e3d, error=#ff9a9a, success=#7fdcae, warning=#f6c86a, accentVideo=#a99ced, accentMusic=#7fdcae, accentPodcast=#f39cc0, accentComics=#f2d97e
+- **Light:** bg=#f6effe, surface=#fdfbfe, raised=#efe3fb, line=#97657f, text=#2b1e3a, muted=#63485f, accent=#a82f58, accentInk=#fff6f2, wash=#f6d6dd, nav=#f2e6fd, error=#a3243f, success=#1e7a52, warning=#8a5a00, accentVideo=#5b3fa8, accentMusic=#1e7a52, accentPodcast=#a8305f, accentComics=#7a6a12
 
 ### Mocha (`mocha`)
 
-Mocha: Catppuccin's original dark flavour — a cosy near-black ground with pastel mauve accents.
+Mocha: Catppuccin's original dark flavour — a cosy slate-blue ground with pastel mauve accents. Dark mode only.
 
-- **Dark:** bg=#1e1e2e, surface=#3f4153, raised=#4f5165, line=#868ca4, text=#cdd6f4, muted=#c1c7da, accent=#cba6f7, accentInk=#11111b, wash=#554a6e, error=#f38ba8, success=#a6e3a1, warning=#f9e2af, accentVideo=#74c7ec, accentMusic=#94e2d5, accentPodcast=#f5c2e7, accentComics=#a6e3a1
+- **Dark:** bg=#22243a, surface=#2f324a, raised=#3b3f59, line=#7b7f96, text=#f1f3fc, muted=#c1c3d0, accent=#cba6f7, accentInk=#181a34, wash=#484c71, nav=#191c32, error=#f38ba8, success=#a6e3a1, warning=#f9e2af, accentVideo=#74c7ec, accentMusic=#94e2d5, accentPodcast=#f5c2e7, accentComics=#a6e3a1
 
 ### Latte (`latte`)
 
-Latte: Catppuccin's light flavour — soft cream paper with muted mauve and rose. Light mode only.
+Latte: Catppuccin's light flavour — soft pale-blue paper with muted mauve and violet. Light mode only.
 
-- **Light:** bg=#e8ebf0, surface=#eff1f5, raised=#dcdfe6, line=#838599, text=#4c4f69, muted=#5f6076, accent=#8839ef, accentInk=#ffffff, wash=#dcd0f4, error=#d20f39, success=#378a25, warning=#aa6c16, accentVideo=#1e66f5, accentMusic=#179097, accentPodcast=#c061a6, accentComics=#3b9428
+- **Light:** bg=#eff2f9, surface=#fbfcfe, raised=#e3e9f4, line=#838599, text=#4c4f69, muted=#5f6076, accent=#8839ef, accentInk=#ffffff, wash=#dcd0f4, nav=#e7ecf6, error=#d20f39, success=#378a25, warning=#aa6c16, accentVideo=#1e66f5, accentMusic=#179097, accentPodcast=#c061a6, accentComics=#3b9428
 
 ### E-ink (`eink`)
 

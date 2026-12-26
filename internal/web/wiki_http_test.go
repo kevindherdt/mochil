@@ -12,6 +12,7 @@ import (
 )
 
 func TestWikiAPIConflictTrashHistoryAndExport(t *testing.T) {
+	t.Parallel()
 	store, err := wiki.Open(filepath.Join(t.TempDir(), "wiki.json"))
 	if err != nil {
 		t.Fatal(err)

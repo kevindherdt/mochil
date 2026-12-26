@@ -14,6 +14,7 @@ import (
 )
 
 func TestAnnotationAPIAppliesAndPullsIncrementalChanges(t *testing.T) {
+	t.Parallel()
 	book := catalog.Book{ID: "one", Title: "One", Path: "one.epub"}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -39,6 +40,7 @@ func TestAnnotationAPIAppliesAndPullsIncrementalChanges(t *testing.T) {
 }
 
 func TestAnnotationAPIExportsAndRequiresExplicitDeletionConfirmation(t *testing.T) {
+	t.Parallel()
 	book := catalog.Book{ID: "one", Title: "One", Path: "one.epub"}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -77,6 +79,7 @@ func TestAnnotationAPIExportsAndRequiresExplicitDeletionConfirmation(t *testing.
 }
 
 func TestAnnotationAPICreatesExplicitWikiNote(t *testing.T) {
+	t.Parallel()
 	index := 3.0
 	book := catalog.Book{ID: "one", Title: "One", Authors: []string{"A. Writer"}, Series: "Saga", SeriesIndex: &index, Path: "one.epub"}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -102,6 +105,7 @@ func TestAnnotationAPICreatesExplicitWikiNote(t *testing.T) {
 }
 
 func TestAnnotationAPINotesExportRejectsEmptyAndMissingPublications(t *testing.T) {
+	t.Parallel()
 	book := catalog.Book{ID: "one", Title: "One", Path: "one.epub"}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {

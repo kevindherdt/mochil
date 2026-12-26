@@ -156,20 +156,30 @@ internal fun TvNavRailHost(
 internal fun rememberTvVideoRows(libraryViewModel: LibraryViewModel): List<VideoShelfRequest> {
     val flow = remember(libraryViewModel) { libraryViewModel.state.map { it.shellProjection() }.distinctUntilChanged() }
     val shell by flow.collectAsStateWithLifecycle(initialValue = LibraryShellProjection())
+    val sourceFlow = remember(libraryViewModel) {
+        libraryViewModel.state.map { it.visibleSourceLibraries.ifEmpty { it.allLibraries } }.distinctUntilChanged()
+    }
+    val sourceLibraries by sourceFlow.collectAsStateWithLifecycle(initialValue = emptyList<LibrarySummary>())
     val registry = rememberJellyfinRegistry()
     val ordered = shell.libraries.inTvOrder()
-    return remember(ordered, registry) {
+    return remember(ordered, registry, sourceLibraries) {
         ordered
             .filter { LibraryKind.fromWire(it.kind).category == LibraryCategory.Video }
             .flatMap { library ->
-                // A video server's rail entry is not a catalog: its Home rows are the catalogs inside it, so a server
-                // signed in with three libraries still fills three rows. Anything else is its own row.
-                if (jellyfinIsConnectionLibrary(library.id)) {
-                    registry.sections(jellyfinConnectionIdOf(library.id)).flatMap { section ->
-                        section.catalogs.map { VideoShelfRequest(it.libraryId, it.name) }
+                val connectedConnection = net.kdhmedia.mochil.catalogue.connectedConnectionIdOf(library.id)
+                when {
+                    // A connected connection is a hub, not a catalog: its Home rows are the catalogs inside it.
+                    connectedConnection != null -> sourceLibraries
+                        .filter { it.jellyfinConnectionId == connectedConnection }
+                        .map { VideoShelfRequest(it.id, it.name) }
+                    // A video server's rail entry is not a catalog: its Home rows are the catalogs inside it, so a server
+                    // signed in with three libraries still fills three rows. Anything else is its own row.
+                    jellyfinIsConnectionLibrary(library.id) -> {
+                        registry.sections(jellyfinConnectionIdOf(library.id)).flatMap { section ->
+                            section.catalogs.map { VideoShelfRequest(it.libraryId, it.name) }
+                        }
                     }
-                } else {
-                    listOf(VideoShelfRequest(library.id, library.name))
+                    else -> listOf(VideoShelfRequest(library.id, library.name))
                 }
             }
     }

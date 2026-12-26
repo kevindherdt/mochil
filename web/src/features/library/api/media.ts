@@ -155,11 +155,12 @@ function posterUrl(item: { artwork_url?: string | undefined }): string {
 
 export async function fetchVideoItems(
   libraryId: string,
-  options: { q?: string; offset?: number; limit?: number } = {},
+  options: { q?: string | undefined; offset?: number | undefined; limit?: number | undefined; played?: "unplayed" | undefined } = {},
 ): Promise<ShelfPage> {
-  const { q, offset = 0, limit = 120 } = options;
+  const { q, offset = 0, limit = 120, played } = options;
   const params = new URLSearchParams({ library: libraryId, limit: String(limit), offset: String(offset) });
   if (q !== undefined && q !== "") params.set("q", q);
+  if (played !== undefined) params.set("played", played);
   const envelope = await requestEnvelope<unknown>(`/api/videos?${params}`);
   const items = z.array(videoItemSchema).parse(envelope.data).map((item): ShelfItem => {
     const duration = item.progress?.duration_seconds ?? item.duration_seconds ?? 0;
@@ -181,11 +182,12 @@ export async function fetchVideoItems(
 
 export async function fetchShows(
   libraryId: string,
-  options: { q?: string; offset?: number; limit?: number } = {},
+  options: { q?: string | undefined; offset?: number | undefined; limit?: number | undefined; played?: "unplayed" | undefined } = {},
 ): Promise<ShelfPage> {
-  const { q, offset = 0, limit = 120 } = options;
+  const { q, offset = 0, limit = 120, played } = options;
   const params = new URLSearchParams({ library: libraryId, limit: String(limit), offset: String(offset) });
   if (q !== undefined && q !== "") params.set("q", q);
+  if (played !== undefined) params.set("played", played);
   const envelope = await requestEnvelope<unknown>(`/api/video-shows?${params}`);
   const items = z.array(showSchema).parse(envelope.data).map((show): ShelfItem => {
     const seasons = show.seasons.length;

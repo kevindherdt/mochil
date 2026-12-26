@@ -6,6 +6,7 @@ import "testing"
 // image.tmdb.org URL renders a broken poster with no error the person can see. Kevin hit exactly that: "The movies
 // and anime and tv series media doesnt show cover anymore on the build".
 func TestPortraitProxyURLRewritesTMDBStillsOnly(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		in   string

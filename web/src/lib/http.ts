@@ -16,6 +16,8 @@ export interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   signal?: AbortSignal;
+  /** Let a final write survive the page being backgrounded or unloaded (iOS cancels an ordinary fetch). */
+  keepalive?: boolean;
   /** Extra request headers. The audio-playlist endpoints are revision-guarded, so `If-Match` has to travel with the
    *  write — without this the only way to send it would be a second fetch wrapper, which is the thing this module
    *  exists to prevent. */
@@ -83,6 +85,9 @@ async function rawRequest(path: string, options: RequestOptions = {}): Promise<{
   }
   if (options.signal !== undefined) {
     init.signal = options.signal;
+  }
+  if (options.keepalive === true) {
+    init.keepalive = true;
   }
 
   const response = await fetch(path, init);

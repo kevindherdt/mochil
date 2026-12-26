@@ -4,11 +4,8 @@
    with 600 labels, then 30px, then 26px with 11.5px labels and a hairline outline that read as "harsher" than the
    sheet. The mock-up's idle pills are a soft ghost: dark fill, faint outline, medium-weight light text.
 
-   The pills scroll. The right-edge fade used to be unconditional, which made a row that fits look clipped; it is
-   now applied only while something is genuinely hidden (`.fading`, set by PillRow from scrollWidth vs clientWidth),
-   and it fades *both* edges once you are scrolled away from the start so the first visible pill is not sliced
-   either. Both `-webkit-mask-image` and `mask-image` are set: Chrome for Android only recently began honouring the
-   unprefixed property.
+   The pills scroll and the row has NO edge fade/mask: a pill cut cleanly at the scroll edge is the cue that there
+   is more to scroll, and the mask used to wash the last pill out before the pinned `trailing` control.
 
    `cursor: grab` is honest here: the row really is drag-scrollable with a mouse, and that plus the wheel handler in
    PillRow.tsx is what makes a 30-pill voice list reachable without a trackpad. */
@@ -24,6 +21,7 @@
   align-items: center;
   gap: var(--space-8);
   min-width: 0;
+  min-height: var(--chrome-touch-min);
   overflow: auto hidden;
   scrollbar-width: none;
   padding-right: var(--space-4);
@@ -31,13 +29,7 @@
   overscroll-behavior-x: contain;
 }
 
-/* Fade only while there is more to the right. 44px is long enough that a pill dissolves rather than ending in a
-   visible sliver next to a pinned `trailing` control. */
-.fading {
-  /* stylelint-disable-next-line property-no-vendor-prefix -- Chrome for Android still paints only the prefixed form */
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent 100%);
-  mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent 100%);
-}
+/* No fade class: the scroll box clips the next pill cleanly at its edge, which is the "more to the right" cue. */
 
 /* Opt-in wrapping for pickers (see PillRowProps.wrap). No scroll box, no fade: every option is visible at once. */
 .wrap {
@@ -45,6 +37,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-8);
+  row-gap: calc(var(--chrome-touch-min) - var(--chrome-pill-height) + var(--space-8));
   min-width: 0;
 }
 
@@ -57,10 +50,13 @@
 }
 
 .pill {
+  position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   flex-shrink: 0;
   gap: var(--space-4);
+  min-width: var(--chrome-touch-min);
   height: var(--chrome-pill-height);
   padding: 0 var(--space-8);
   border: 1px solid var(--color-line);
@@ -72,6 +68,23 @@
   font-family: inherit;
   cursor: pointer;
   white-space: nowrap;
+}
+
+/* The visible pill stays slim; the hit area is 44px tall and at least 44px wide through the pseudo-element, inside
+   the row's 44px height so it is not clipped by the horizontal scroller. */
+.pill::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: var(--chrome-touch-min);
+  transform: translate(-50%, -50%);
+}
+
+.pill:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset);
 }
 
 /* The active pill carries no border: a border around the accent fill reads as an outline on a solid pill and makes

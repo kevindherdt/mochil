@@ -30,6 +30,7 @@ func vaultLibrary(t *testing.T, id, name string) Library {
 }
 
 func TestKoReaderHomeListsVaultLibrariesButNotInTheBookShelf(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	server.libraries = append(server.libraries, vaultLibrary(t, "wiki", "wiki"))
 	response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/home", token)
@@ -48,6 +49,7 @@ func TestKoReaderHomeListsVaultLibrariesButNotInTheBookShelf(t *testing.T) {
 }
 
 func TestKoReaderVaultHTMLRendersMarkdownNotesButSkipsNonMarkdownFiles(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	server.libraries = append(server.libraries, vaultLibrary(t, "wiki", "My notes"))
 	response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/vault/wiki.html", token)
@@ -70,6 +72,7 @@ func TestKoReaderVaultHTMLRendersMarkdownNotesButSkipsNonMarkdownFiles(t *testin
 }
 
 func TestKoReaderVaultHTMLRejectsAnUnknownOrNonVaultLibrary(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	if response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/vault/does-not-exist.html", token); response.Code != http.StatusNotFound {
 		t.Fatalf("unknown vault = %d", response.Code)

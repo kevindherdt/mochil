@@ -39,6 +39,7 @@ func jellyfinLogin(t *testing.T, handler http.Handler, username, password string
 }
 
 func TestJellyfinLoginBrowseAndRangeStream(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "Film.mp4"), []byte("0123456789"), 0o640); err != nil {
 		t.Fatal(err)
@@ -71,6 +72,7 @@ func TestJellyfinLoginBrowseAndRangeStream(t *testing.T) {
 }
 
 func TestJellyfinRejectsMochilBasicPasswordAsToken(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{PublicURL: "https://media.example", Username: "reader", Password: "secret"}, []Library{{ID: "movies", Name: "Movies", Kind: "movies", Video: video.NewStore("movies", t.TempDir(), "")}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -85,6 +87,7 @@ func TestJellyfinRejectsMochilBasicPasswordAsToken(t *testing.T) {
 }
 
 func TestJellyfinTokensBindProgressToStableAccounts(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	accountsPath := filepath.Join(directory, "accounts.json")
 	accountStore, err := accounts.Open(accountsPath, "owner", "owner password")
@@ -140,6 +143,7 @@ func TestJellyfinTokensBindProgressToStableAccounts(t *testing.T) {
 }
 
 func TestJellyfinTokenStopsWhenAccountIsDisabled(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	accountStore, err := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "owner password")
 	if err != nil {
@@ -173,6 +177,7 @@ func TestJellyfinTokenStopsWhenAccountIsDisabled(t *testing.T) {
 }
 
 func TestJellyfinTVLibraryExposesSeriesAndSeasons(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	episode := filepath.Join(root, "Example Show", "Season 01", "Example.Show.S01E02.mp4")
 	if err := os.MkdirAll(filepath.Dir(episode), 0o750); err != nil {
@@ -216,6 +221,7 @@ func TestJellyfinTVLibraryExposesSeriesAndSeasons(t *testing.T) {
 // never carried it back, so a half-watched film started over in the client and a
 // finished one was never ticked as watched.
 func TestJellyfinItemsCarryWhereTheReaderStopped(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	for _, name := range []string{"Alpha.mp4", "Omega.mp4"} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte("0123456789"), 0o640); err != nil {

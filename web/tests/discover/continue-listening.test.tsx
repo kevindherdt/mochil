@@ -18,14 +18,19 @@ const episode: ContinueAudio = {
   durationSeconds: 3600,
 };
 
-// The rail drew one 206×266 poster beside a page of empty space when a single episode was half heard, and the
-// podcast card had no progress at all. Rows say what "continue" needs: what it is, how far, how long is left.
-it("draws each item as a row with its progress and the time left", () => {
-  render(<ContinueListening items={[episode]} onPlay={() => {}} />);
+// Continue listening shares the wide 16:9 rail and WideCard with Continue watching (Kevin, 24 Dec 2026),
+// replacing the 7 Dec boxed resume rows. The audio cover is shown whole, never cropped into the wide frame.
+it("draws each item on the wide rail with its progress, time left and whole artwork", () => {
+  render(<ContinueListening items={[episode, { ...episode, id: "book1", kind: "audiobooks", title: "Dune", coverUrl: "/art/book1" }]} onPlay={() => {}} />);
+  const rail = screen.getByRole("list", { name: "Continue listening" });
+  expect(rail.getAttribute("data-variant")).toBe("wide");
   const row = screen.getByRole("button", { name: /Merlin: Call of the Wyllt/ });
   expect(row.textContent).toContain("Myths and Legends");
   expect(row.textContent).toContain("45 min left");
   expect(row.querySelector("[data-progress]")).not.toBeNull();
+  expect(row.querySelector("[data-artwork-whole]")).not.toBeNull();
+  const audiobook = screen.getByRole("button", { name: /Dune/ });
+  expect(audiobook.querySelector("[data-artwork-whole]")).not.toBeNull();
 });
 
 it("resumes at the saved position", () => {

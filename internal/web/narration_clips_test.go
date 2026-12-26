@@ -10,11 +10,15 @@ import (
 )
 
 func TestTwoRequestsForOneSentenceShareTheWork(t *testing.T) {
+	t.Parallel()
 	clips := newNarrationClips(1 << 20)
 	var made atomic.Int32
 	release := make(chan struct{})
+	entered := make(chan struct{})
+	var enteredOnce sync.Once
 	speak := func(context.Context) ([]byte, error) {
 		made.Add(1)
+		enteredOnce.Do(func() { close(entered) })
 		<-release
 		return []byte("audio"), nil
 	}
@@ -31,7 +35,14 @@ func TestTwoRequestsForOneSentenceShareTheWork(t *testing.T) {
 			results[i] = string(wav)
 		}()
 	}
-	time.Sleep(50 * time.Millisecond)
+	// Wait for the shared work to have started before releasing it, so the other
+	// requests arrive while it is in progress; a fixed sleep could release too
+	// early or be far longer than needed on a busy host.
+	select {
+	case <-entered:
+	case <-time.After(testWaitLimit):
+		t.Fatal("the sentence work never started")
+	}
 	close(release)
 	wait.Wait()
 	if made.Load() != 1 {
@@ -49,6 +60,7 @@ func TestTwoRequestsForOneSentenceShareTheWork(t *testing.T) {
 }
 
 func TestAFailedSentenceIsTriedAgainNextTime(t *testing.T) {
+	t.Parallel()
 	clips := newNarrationClips(1 << 20)
 	calls := 0
 	speak := func(context.Context) ([]byte, error) {
@@ -70,6 +82,7 @@ func TestAFailedSentenceIsTriedAgainNextTime(t *testing.T) {
 }
 
 func TestTheOldestClipsAreForgottenWhenTheCacheIsFull(t *testing.T) {
+	t.Parallel()
 	clips := newNarrationClips(25)
 	make10 := func(context.Context) ([]byte, error) { return make([]byte, 10), nil }
 	for _, key := range []string{"a", "b", "c"} {
@@ -78,16 +91,16 @@ func TestTheOldestClipsAreForgottenWhenTheCacheIsFull(t *testing.T) {
 		}
 	}
 	// The cleanup runs just after the answer is handed out.
-	deadline := time.Now().Add(time.Second)
-	for clips.has("a") && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
+	waitForCondition(t, "oldest clip to be evicted", func() bool {
+		return !clips.has("a")
+	})
 	if clips.has("a") || !clips.has("b") || !clips.has("c") {
 		t.Fatalf("kept: a=%v b=%v c=%v", clips.has("a"), clips.has("b"), clips.has("c"))
 	}
 }
 
 func TestOnlySomanySentencesAreMadeAtOnce(t *testing.T) {
+	t.Parallel()
 	clips := newNarrationClips(1 << 20)
 	hold := make(chan struct{})
 	defer close(hold)
@@ -103,6 +116,7 @@ func TestOnlySomanySentencesAreMadeAtOnce(t *testing.T) {
 }
 
 func TestACallerThatGivesUpDoesNotCancelTheWork(t *testing.T) {
+	t.Parallel()
 	clips := newNarrationClips(1 << 20)
 	release := make(chan struct{})
 	speak := func(context.Context) ([]byte, error) { <-release; return []byte("late"), nil }
@@ -118,9 +132,10 @@ func TestACallerThatGivesUpDoesNotCancelTheWork(t *testing.T) {
 }
 
 func TestAPanickingVoiceFailsTheClipInsteadOfHangingIt(t *testing.T) {
+	t.Parallel()
 	clips := newNarrationClips(1 << 20)
 	explode := func(context.Context) ([]byte, error) { panic("voice engine bug") }
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testWaitLimit)
 	defer cancel()
 	if _, err := clips.get(ctx, "a", explode); err == nil || errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("a panic should fail the clip at once, got %v", err)
@@ -132,6 +147,7 @@ func TestAPanickingVoiceFailsTheClipInsteadOfHangingIt(t *testing.T) {
 }
 
 func TestContainedSwallowsAPanicAndReturns(t *testing.T) {
+	t.Parallel()
 	ran := false
 	contained("test", func() { panic("boom") })
 	contained("test", func() { ran = true })

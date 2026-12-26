@@ -8,7 +8,7 @@
 // Deliberately a Settings panel, not a sixth dock place: it is something a person opens when something looks stuck,
 // like Diagnostics next to it, not somewhere they browse.
 import { useQuery } from "@tanstack/react-query";
-import { Page, Stack, Inline, Heading, Text, Card, Async } from "../../../ui";
+import { Async, Group, Heading, Inline, Page, PageTitle, ProgressBar, Row, Stack, Text } from "../../../ui";
 import { fetchJobs, isActive, jobProgress, type Job } from "../api/jobs";
 
 /** Server time strings are RFC3339; `undefined` for a job that has not started. */
@@ -21,7 +21,7 @@ function when(value: string | undefined): string {
 
 function QueueGroup({ queue, jobs }: { queue: string; jobs: Job[] }) {
   return (
-    <Card>
+    <Row>
       <Stack gap={12}>
         <Inline justify="space-between" align="center">
           <Text size="14">{queue}</Text>
@@ -29,43 +29,35 @@ function QueueGroup({ queue, jobs }: { queue: string; jobs: Job[] }) {
             {jobs.length === 1 ? "1 job" : `${jobs.length} jobs`}
           </Text>
         </Inline>
-        <Stack gap={8}>
+        <Group>
           {jobs.map((job) => {
             const progress = jobProgress(job);
             return (
-              <Stack key={`${job.queue}:${job.key}`} gap={4}>
-                <Inline justify="space-between" align="center" gap={8}>
-                  <Text size="13">{job.progress_message !== undefined && job.progress_message !== "" ? job.progress_message : job.key}</Text>
+              <Row key={`${job.queue}:${job.key}`}>
+                <Stack gap={4}>
+                  <Inline justify="space-between" align="center" gap={8}>
+                    <Text size="13">{job.progress_message !== undefined && job.progress_message !== "" ? job.progress_message : job.key}</Text>
+                    <Text size="11" muted>
+                      {job.status}
+                    </Text>
+                  </Inline>
+                  {progress !== undefined && <ProgressBar value={progress} label={`${job.key} progress`} />}
+                  {job.error !== undefined && job.error !== "" && (
+                    <Text size="11" tone="error">
+                      {job.error}
+                    </Text>
+                  )}
                   <Text size="11" muted>
-                    {job.status}
+                    {job.started_at !== undefined ? `started ${when(job.started_at)}` : `queued ${when(job.queued_at)}`}
+                    {job.finished_at !== undefined ? ` · finished ${when(job.finished_at)}` : ""}
                   </Text>
-                </Inline>
-                {progress !== undefined && (
-                  <div
-                    role="progressbar"
-                    aria-valuenow={Math.round(progress * 100)}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    style={{ height: 4, borderRadius: "var(--radius-pill)", background: "var(--color-line)", overflow: "hidden" }}
-                  >
-                    <div style={{ width: `${Math.round(progress * 100)}%`, height: "100%", background: "var(--color-accent)" }} />
-                  </div>
-                )}
-                {job.error !== undefined && job.error !== "" && (
-                  <Text size="11" tone="error">
-                    {job.error}
-                  </Text>
-                )}
-                <Text size="11" muted>
-                  {job.started_at !== undefined ? `started ${when(job.started_at)}` : `queued ${when(job.queued_at)}`}
-                  {job.finished_at !== undefined ? ` · finished ${when(job.finished_at)}` : ""}
-                </Text>
-              </Stack>
+                </Stack>
+              </Row>
             );
           })}
-        </Stack>
+        </Group>
       </Stack>
-    </Card>
+    </Row>
   );
 }
 
@@ -83,12 +75,14 @@ export function ActivityScreen() {
 
   return (
     <Page>
-      <Stack gap={16}>
-        <Heading level={1}>Activity</Heading>
-        <Text size="13" muted>
-          Scans, downloads, transcoding and analysis, as the server reports them. A book or episode that has not
-          appeared yet is usually sitting in one of these.
-        </Text>
+      <Stack gap={24}>
+        <Stack gap={8}>
+          <PageTitle>Activity</PageTitle>
+          <Text size="13" muted>
+            Scans, downloads, transcoding and analysis, as the server reports them. A book or episode that has not
+            appeared yet is usually sitting in one of these.
+          </Text>
+        </Stack>
         <Async query={query} empty={(jobs) => jobs.length === 0} emptyMessage="Nothing has run on this server yet.">
           {(jobs) => {
             const active = jobs.filter(isActive);
@@ -110,31 +104,39 @@ export function ActivityScreen() {
                     <Text size="13" tone="error">
                       Failed
                     </Text>
-                    {groups(failed).map(([queue, list]) => (
-                      <QueueGroup key={queue} queue={queue} jobs={list} />
-                    ))}
+                    <Group>
+                      {groups(failed).map(([queue, list]) => (
+                        <QueueGroup key={queue} queue={queue} jobs={list} />
+                      ))}
+                    </Group>
                   </Stack>
                 )}
                 <Stack gap={8}>
-                  <Text size="13" muted>
+                  <Heading level={2} variant="eyebrow">
                     Running
-                  </Text>
+                  </Heading>
                   {active.length === 0 ? (
                     <Text size="13" muted>
                       Idle — nothing is running right now.
                     </Text>
                   ) : (
-                    groups(active).map(([queue, list]) => <QueueGroup key={queue} queue={queue} jobs={list} />)
+                    <Group>
+                      {groups(active).map(([queue, list]) => (
+                        <QueueGroup key={queue} queue={queue} jobs={list} />
+                      ))}
+                    </Group>
                   )}
                 </Stack>
                 {finished.length > 0 && (
                   <Stack gap={8}>
-                    <Text size="13" muted>
+                    <Heading level={2} variant="eyebrow">
                       Recently finished
-                    </Text>
-                    {groups(finished.slice(-12)).map(([queue, list]) => (
-                      <QueueGroup key={queue} queue={queue} jobs={list} />
-                    ))}
+                    </Heading>
+                    <Group>
+                      {groups(finished.slice(-12)).map(([queue, list]) => (
+                        <QueueGroup key={queue} queue={queue} jobs={list} />
+                      ))}
+                    </Group>
                   </Stack>
                 )}
               </Stack>

@@ -8,6 +8,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import type { AsyncQueryLike } from "../../ui";
 import { fetchAudioItems, fetchShows, fetchVideoItems, type ShelfItem } from "./api/media";
 import type { ShelfSource } from "./kinds";
+import { fetchAfterVideoPreferenceWrites } from "../../lib/videoPreferenceRefresh";
 
 export const MEDIA_PAGE_SIZE = 120;
 
@@ -16,6 +17,8 @@ export interface ShelfMediaState {
   hasMore: boolean;
   loadMore: () => void;
   isLoadingMore: boolean;
+  /** True when fetching the next page failed; the pages already loaded are still good. */
+  loadMoreError: boolean;
 }
 
 /** Audio-only ordering/filtering. Both are the server's parameters, so they are part of the query key — changing
@@ -27,25 +30,33 @@ export interface ShelfAudioFilter {
   feed?: string | undefined;
 }
 
+/** Video shelves have the same server-side played filter: All omits it, Unwatched sends played=unplayed. */
+export interface ShelfVideoFilter {
+  played?: "unplayed" | undefined;
+}
+
 export function useShelfMedia(
   libraryId: string | undefined,
   source: Exclude<ShelfSource, "catalogue">,
   q = "",
   audio: ShelfAudioFilter = {},
+  video: ShelfVideoFilter = {},
 ): ShelfMediaState {
   const sort = audio.sort ?? "title";
   const played = audio.played;
   const feed = audio.feed;
+  const videoPlayed = video.played;
   const query = useInfiniteQuery({
-    queryKey: ["library", "media", libraryId, source, q, sort, played ?? "", feed ?? ""],
+    queryKey: ["library", "media", libraryId, source, q, sort, played ?? "", feed ?? "", videoPlayed ?? ""],
     queryFn: ({ pageParam }) => {
       if (source === "audio") {
         const cursor = typeof pageParam === "string" ? pageParam : undefined;
         return fetchAudioItems(libraryId!, { q, cursor, limit: MEDIA_PAGE_SIZE, sort, played, feed });
       }
       const offset = typeof pageParam === "number" ? pageParam : 0;
-      const options = { q, offset, limit: MEDIA_PAGE_SIZE };
-      return source === "shows" ? fetchShows(libraryId!, options) : fetchVideoItems(libraryId!, options);
+      const options = { q, offset, limit: MEDIA_PAGE_SIZE, played: videoPlayed };
+      if (source === "shows") return fetchShows(libraryId!, options);
+      return fetchAfterVideoPreferenceWrites(() => fetchVideoItems(libraryId!, options));
     },
     initialPageParam: (source === "audio" ? null : 0) as string | number | null,
     // Audio pages follow the server's cursor, so a track added or removed between pages cannot duplicate/skip
@@ -59,6 +70,9 @@ export function useShelfMedia(
     },
     enabled: libraryId !== undefined,
     staleTime: 60_000,
+    structuralSharing: false,
+    // Keep loaded pages through a trip to a detail screen so Back returns to the same shelf, not page one.
+    gcTime: 30 * 60_000,
   });
 
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
@@ -74,5 +88,6 @@ export function useShelfMedia(
     hasMore: query.hasNextPage,
     loadMore: () => void query.fetchNextPage(),
     isLoadingMore: query.isFetchingNextPage,
+    loadMoreError: query.isFetchNextPageError,
   };
 }

@@ -15,6 +15,7 @@ import (
 // It lives in the app at /import now, and the old /legacy/editor/import address forwards there, so both have to
 // keep working without the editor module — a redirect is the reachable answer for the old one.
 func TestEditorImportPageIsReachableWithoutTheEditorModule(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, Modules: map[string]bool{"editor": false}}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -44,6 +45,7 @@ func TestEditorImportPageIsReachableWithoutTheEditorModule(t *testing.T) {
 // The Import page is useless if the API it calls is still behind the same gate its
 // HTML page was freed from — that half-fix is exactly what shipped once already.
 func TestEditorImportAPIsAreReachableWithoutTheEditorModule(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, Modules: map[string]bool{}}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)

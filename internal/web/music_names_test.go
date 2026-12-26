@@ -14,6 +14,7 @@ import (
 )
 
 func TestMusicNamesSuggestsFromTagsAndNeverTouchesAFile(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	files := map[string]string{"dl/a1.flac": "one", "dl/a2.flac": "two", "dl/02 - Second.flac": "blocker"}
 	for relative, body := range files {
@@ -111,6 +112,7 @@ func postJSON(m *multiServer, target, body string) (int, map[string]any) {
 }
 
 func TestApplyRenamesCarriesHistoryToTheNewIdsAndUndoBringsItAllBack(t *testing.T) {
+	t.Parallel()
 	m, root, groupID, firstID := renameFixture(t)
 	newID, _ := audio.Identify("music", "dl/01 - First.flac", 3, time.Now())
 	_ = m.audioPlaylists.Put("kevin", "Mix", []audio.QueueEntry{{LibraryID: "music", ItemID: firstID}})
@@ -159,6 +161,7 @@ func TestApplyRenamesCarriesHistoryToTheNewIdsAndUndoBringsItAllBack(t *testing.
 }
 
 func TestApplyRefusesNamesThatAreNotSafeAndTracksFromOtherAlbums(t *testing.T) {
+	t.Parallel()
 	m, root, groupID, firstID := renameFixture(t)
 	for _, to := range []string{"other/01.flac", "../x.flac", "dl/a2.flac", "dl/01 - First.mp3", "dl/a:b.flac"} {
 		code, _ := postJSON(m, "/api/hermes/music-names/apply", `{"library":"music","group_id":"`+groupID+`","names":[{"id":"`+firstID+`","to":"`+to+`"}]}`)
@@ -177,6 +180,7 @@ func TestApplyRefusesNamesThatAreNotSafeAndTracksFromOtherAlbums(t *testing.T) {
 }
 
 func TestTidyWorksWithoutAModelAndAModelNeverInventsWords(t *testing.T) {
+	t.Parallel()
 	m, _, groupID, _ := renameFixture(t)
 	plan := func() (int, string) {
 		response := httptest.NewRecorder()

@@ -13,6 +13,7 @@ import (
 // The website refuses server-wide changes to ordinary accounts; the Android routes reach the same handlers and must refuse
 // them in the same way, not only the Hermes ones.
 func TestAndroidDevicesOfOrdinaryAccountsCannotChangeServerWideSettings(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	store, err := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "owner password")
 	if err != nil {

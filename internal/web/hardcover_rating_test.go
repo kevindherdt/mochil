@@ -6,7 +6,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"mochil/internal/enrichment"
 )
@@ -52,6 +51,7 @@ func ratingServer(t *testing.T) (*multiServer, *shelfRecorder) {
 }
 
 func TestRatingABookInTheEditorReachesItsHardcoverShelfEntry(t *testing.T) {
+	t.Parallel()
 	server, recorder := ratingServer(t)
 	if response := editorCall(server, http.MethodPost, "/api/metadata/editor/edit", `{"library":"books","changes":{"a1":{"rating":"4.5"}}}`); response.Code != http.StatusOK {
 		t.Fatalf("edit: %d %s", response.Code, response.Body)
@@ -63,25 +63,28 @@ func TestRatingABookInTheEditorReachesItsHardcoverShelfEntry(t *testing.T) {
 }
 
 func TestOnlyBooksMatchedWithHardcoverAreRated(t *testing.T) {
+	t.Parallel()
 	server, recorder := ratingServer(t)
 	editorCall(server, http.MethodPost, "/api/metadata/editor/edit", `{"library":"books","changes":{"a2":{"rating":"5"},"a1":{"title":"Dune (renamed)"}}}`)
-	time.Sleep(300 * time.Millisecond)
+	waitHardcoverIdle(t, server)
 	if got := recorder.got(); len(got) != 0 {
 		t.Fatalf("a book with no stored match, and a title edit, must send nothing; sent %v", got)
 	}
 }
 
 func TestRatingsStayHomeWhenTheModuleIsOff(t *testing.T) {
+	t.Parallel()
 	server, recorder := ratingServer(t)
 	server.cfg.Modules = map[string]bool{"hardcover": true, "hardcover_ratings": false}
 	editorCall(server, http.MethodPost, "/api/metadata/editor/edit", `{"library":"books","changes":{"a1":{"rating":"4"}}}`)
-	time.Sleep(300 * time.Millisecond)
+	waitHardcoverIdle(t, server)
 	if got := recorder.got(); len(got) != 0 {
 		t.Fatalf("module off but sent %v", got)
 	}
 }
 
 func TestUndoingARatingTakesItOffHardcoverAgain(t *testing.T) {
+	t.Parallel()
 	server, recorder := ratingServer(t)
 	response := editorCall(server, http.MethodPost, "/api/metadata/editor/edit", `{"library":"books","changes":{"a1":{"rating":"4.5"}}}`)
 	token := strings.TrimSpace(strings.SplitN(strings.SplitN(response.Body.String(), `"undo":"`, 2)[1], `"`, 2)[0])
@@ -96,6 +99,7 @@ func TestUndoingARatingTakesItOffHardcoverAgain(t *testing.T) {
 }
 
 func TestRatedBooksNamesEveryBookWhoseRatingAnEditTouched(t *testing.T) {
+	t.Parallel()
 	apply := map[string]map[string]string{"a": {"rating": "3"}, "b": {"title": "x"}}
 	resets := map[string][]string{"c": {"rating"}, "d": {"series"}}
 	got := ratedBooks(apply, resets, []string{"e"})

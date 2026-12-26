@@ -6,6 +6,7 @@ import "testing"
 // clock must not make a save look older than the one already stored: the device
 // would be told it saved while GET kept returning the previous position.
 func TestKoSyncProgressStaysMonotonicWhenTheClockRepeats(t *testing.T) {
+	t.Parallel()
 	store, err := newKoSyncStore("", false)
 	if err != nil {
 		t.Fatal(err)

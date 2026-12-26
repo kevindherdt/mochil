@@ -8,6 +8,7 @@ import (
 )
 
 func TestMatchLocalPodcastEpisodesUsesUniqueNormalizedShowAndTitle(t *testing.T) {
+	t.Parallel()
 	items := []audio.Item{{ID: "local", Album: "The History of Egypt Podcast", Title: "06c - Khufu & the Magicians (Westcar Papyrus)"}}
 	episodes := []podcast.Episode{{ID: "rss", FeedTitle: "The History of Egypt Podcast", Title: "06c: Khufu & the Magicians (Westcar Papyrus)"}}
 	matched := matchLocalPodcastEpisodes(items, episodes)
@@ -17,6 +18,7 @@ func TestMatchLocalPodcastEpisodesUsesUniqueNormalizedShowAndTitle(t *testing.T)
 }
 
 func TestMatchLocalPodcastEpisodesRejectsAmbiguousAndWrongShowFiles(t *testing.T) {
+	t.Parallel()
 	items := []audio.Item{
 		{ID: "one", Album: "Show", Title: "Episode 1"},
 		{ID: "two", Album: "Show", Title: "Episode 1"},

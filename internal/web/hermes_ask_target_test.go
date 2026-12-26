@@ -10,6 +10,7 @@ import (
 // gateway itself so it follows the profile's default model. Getting this wrong is invisible — the tool simply answers
 // "Hermes did not answer" — so the resolution is pinned here rather than left to configuration.
 func TestHelperTargetPrefersTheHelperThenTheGateway(t *testing.T) {
+	t.Parallel()
 	gateway := appconfig.Hermes{URL: "http://192.0.2.13:8642/p/companion/", Model: "companion", Key: "gateway-key"}
 	cases := []struct {
 		name   string

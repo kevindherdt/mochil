@@ -29,6 +29,7 @@ func serve(t *testing.T, contentType string, header http.Header, body string) *h
 }
 
 func TestCompressGzipsTextAndJSON(t *testing.T) {
+	t.Parallel()
 	body := strings.Repeat(`{"title":"book"}`, 200)
 	for _, contentType := range []string{"application/json", "text/css; charset=utf-8", "text/javascript; charset=utf-8", "application/atom+xml;profile=opds-catalog"} {
 		recorder := serve(t, contentType, nil, body)
@@ -47,6 +48,7 @@ func TestCompressGzipsTextAndJSON(t *testing.T) {
 }
 
 func TestCompressLeavesMediaRangesAndEncodedAlone(t *testing.T) {
+	t.Parallel()
 	for name, test := range map[string]struct {
 		contentType string
 		header      http.Header
@@ -65,6 +67,7 @@ func TestCompressLeavesMediaRangesAndEncodedAlone(t *testing.T) {
 }
 
 func TestCompressSkipsClientsWithoutGzip(t *testing.T) {
+	t.Parallel()
 	handler := Compress(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, "{}")
@@ -77,6 +80,7 @@ func TestCompressSkipsClientsWithoutGzip(t *testing.T) {
 }
 
 func TestCompressRestoresStrongETagForConditionalRequests(t *testing.T) {
+	t.Parallel()
 	var seen string
 	handler := Compress(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen = r.Header.Get("If-None-Match")

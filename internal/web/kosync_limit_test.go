@@ -12,6 +12,7 @@ import (
 // real account's key as often as it liked. Every attempt below is made at the same instant, so nothing
 // has expired and the eviction has to fall back to dropping the oldest entry.
 func TestKoSyncFailureLimitStillCountsWhenTheTableIsFull(t *testing.T) {
+	t.Parallel()
 	store := &koSyncStore{}
 	moment := time.Unix(1_700_000_000, 0)
 	store.now = func() time.Time { return moment }

@@ -4,8 +4,7 @@
 import { useState } from "react";
 import { canonicalThemes, fontSizeKeys, radiusKeys, spaceKeys, themeLabels, themeModes } from "../lib/tokenMeta";
 import { useTheme } from "../lib/useTheme";
-import { Page, Stack, Inline, Text, Heading, Button, Card, Skeleton, EmptyState, ErrorState, Async, MediaGrid, BookCard, VideoCard, MusicCard, TextField, PillRow, FilterChips, Menu, GroupCard, Switch, type AsyncQueryLike } from "../ui";
-import { BookOpen, Headphones, Clapperboard, Music2, BookImage, MoreHorizontal, Layers, UserRound, LayoutList } from "lucide-react";
+import { Page, Stack, Inline, Text, Heading, Button, Card, Skeleton, EmptyState, ErrorState, Async, MediaGrid, BookCard, VideoCard, MusicCard, TextField, PillRow, FilterChips, PageTitle, Menu, GroupCard, Switch, Icon, IconButton, DetailHeader, DetailHeaderSkeleton, EpisodeList, SectionHeading, ICON_NAMES, ICON_SIZES, ICON_STROKE_WIDTH, type AsyncQueryLike } from "../ui";
 
 /** A deterministic, offline placeholder cover — no network dependency, no asset pipeline needed yet, same output
     every render so Playwright screenshots of /__gallery don't flake on a CDN. Real screens read real cover URLs
@@ -65,11 +64,11 @@ export function GalleryPage() {
   ];
 
   const pillItems = [
-    { id: "books", label: "Books", icon: BookOpen },
-    { id: "audiobooks", label: "Audiobooks", icon: Headphones },
-    { id: "video", label: "TV & Movies", icon: Clapperboard },
-    { id: "music", label: "Music", icon: Music2 },
-    { id: "manga", label: "Manga", icon: BookImage },
+    { id: "books", label: "Books", icon: "book" as const },
+    { id: "audiobooks", label: "Audiobooks", icon: "audiobook" as const },
+    { id: "video", label: "TV & Movies", icon: "video" as const },
+    { id: "music", label: "Music", icon: "music" as const },
+    { id: "manga", label: "Manga", icon: "comics" as const },
   ];
   const chipItems = [
     { id: "all", label: "All" },
@@ -169,6 +168,42 @@ export function GalleryPage() {
             </Inline>
           </section>
 
+          <section data-gallery-section="icons">
+            <Heading level={2}>Icons — one meaning, one glyph</Heading>
+            <Text size="12" muted>
+              Sizes: inline {ICON_SIZES.inline}, controls {ICON_SIZES.control}, primary {ICON_SIZES.primary},
+              dock {ICON_SIZES.dock}; one stroke width ({ICON_STROKE_WIDTH}) everywhere.
+            </Text>
+            <Inline gap={16} align="center">
+              <Inline gap={8} align="center"><Icon name="play" size="inline" /><Text size="11">inline</Text></Inline>
+              <Inline gap={8} align="center"><Icon name="play" size="control" /><Text size="11">control</Text></Inline>
+              <Inline gap={8} align="center"><Icon name="play" size="primary" /><Text size="11">primary</Text></Inline>
+              <Inline gap={8} align="center"><Icon name="play" size="dock" /><Text size="11">dock</Text></Inline>
+            </Inline>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(118px, 1fr))", gap: "var(--space-8)" }}>
+              {ICON_NAMES.map((name) => (
+                <Inline key={name} gap={8} align="center">
+                  <Icon name={name} size="control" />
+                  <Text size="11" muted>{name}</Text>
+                </Inline>
+              ))}
+            </div>
+          </section>
+
+          <section data-gallery-section="icon-buttons">
+            <Heading level={2}>IconButton — states and looks</Heading>
+            <Inline gap={12} wrap align="center">
+              <IconButton icon="search" label="Search" />
+              <IconButton icon="bookmark" label="Save bookmark" variant="filled" />
+              <IconButton icon="favourite" label="Favourite" variant="filled" filled active pressed />
+              <IconButton icon="delete" label="Delete" variant="danger" />
+              <IconButton icon="play" label="Play" variant="primary" size="primary" progress={0.65} />
+              <IconButton icon="download" label="Download" variant="filled" disabled />
+              <IconButton icon="refresh" label="Refresh" variant="filled" busy />
+              <IconButton icon="more" label="More" size="inline" compact />
+            </Inline>
+          </section>
+
           <section data-gallery-section="textfield">
             <Heading level={2}>TextField</Heading>
             <div style={{ maxWidth: "280px" }}>
@@ -185,32 +220,13 @@ export function GalleryPage() {
               items={pillItems}
               activeId={activePill}
               onSelect={setActivePill}
-              trailing={
-                <button
-                  type="button"
-                  aria-label="More libraries"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    flexShrink: 0,
-                    width: 34,
-                    height: 34,
-                    border: "none",
-                    borderRadius: "var(--radius-pill)",
-                    background: "var(--color-raised)",
-                    color: "var(--color-muted)",
-                  }}
-                >
-                  <MoreHorizontal size={16} />
-                </button>
-              }
+              trailing={<IconButton icon="more" label="More libraries" compact />}
             />
           </section>
 
           <section data-gallery-section="filterchips">
-            <Heading level={2}>FilterChips — status filter (ui-overhaul-plan.md §6)</Heading>
-            <FilterChips items={chipItems} activeId={activeChip} onSelect={setActiveChip} />
+            <Heading level={2}>FilterChips — underlined text tabs with quiet counts</Heading>
+            <FilterChips label="Status filter" items={chipItems} activeId={activeChip} onSelect={setActiveChip} />
           </section>
 
           <section data-gallery-section="select">
@@ -219,7 +235,7 @@ export function GalleryPage() {
               items={pillItems}
               activeId={activePill}
               onSelect={setActivePill}
-              trailing={<Menu label="Browse by" icon={LayoutList} items={VIEW_OPTIONS} activeIds={[menuView]} onSelect={setMenuView} />}
+              trailing={<Menu label="Browse by" icon="layout" items={VIEW_OPTIONS} activeIds={[menuView]} onSelect={setMenuView} />}
             />
           </section>
 
@@ -235,9 +251,9 @@ export function GalleryPage() {
           <section data-gallery-section="groupcard">
             <Heading level={2}>GroupCard — Series / Authors browse lists</Heading>
             <MediaGrid>
-              <GroupCard name="Ancient Egypt" count={7} coverUrl={placeholderCover("Ancient Egypt", 35)} kindIcon={Layers} />
-              <GroupCard name="Arcane Ascension" count={3} coverUrl={placeholderCover("Arcane Ascension", 265)} kindIcon={Layers} />
-              <GroupCard name="Adam Nevill" count={1} coverUrl={placeholderCover("Adam Nevill", 130)} kindIcon={UserRound} />
+              <GroupCard name="Ancient Egypt" count={7} coverUrl={placeholderCover("Ancient Egypt", 35)} kindIcon="collections" />
+              <GroupCard name="Arcane Ascension" count={3} coverUrl={placeholderCover("Arcane Ascension", 265)} kindIcon="collections" />
+              <GroupCard name="Adam Nevill" count={1} coverUrl={placeholderCover("Adam Nevill", 130)} kindIcon="author" />
             </MediaGrid>
           </section>
 
@@ -295,7 +311,7 @@ export function GalleryPage() {
                 title="Neuromancer"
                 author="William Gibson"
                 coverUrl={placeholderCover("Neuromancer", 200)}
-                kindIcon={BookOpen}
+                kindIcon="book"
                 progress={0.72}
                 hasAudio
                 saved
@@ -305,14 +321,14 @@ export function GalleryPage() {
                 title="Count Zero"
                 author="William Gibson"
                 coverUrl={placeholderCover("Count Zero", 280)}
-                kindIcon={Headphones}
+                kindIcon="audiobook"
                 onToggleSave={() => {}}
               />
               <BookCard
                 title="Mona Lisa Overdrive"
                 author="William Gibson"
                 coverUrl={placeholderCover("Mona Lisa Overdrive", 20)}
-                kindIcon={BookOpen}
+                kindIcon="book"
                 finished
                 onToggleSave={() => {}}
               />
@@ -320,8 +336,15 @@ export function GalleryPage() {
                 title="7th Time Loop: The Villainess Enjoys a Carefree Married Life"
                 author="Touko Amekawa"
                 coverUrl={placeholderCover("7th Time Loop", 320)}
-                kindIcon={BookImage}
+                kindIcon="comics"
                 seriesIndex={1}
+                onToggleSave={() => {}}
+              />
+              <BookCard
+                title="No Artwork Yet"
+                author="Unknown author"
+                coverUrl=""
+                kindIcon="book"
                 onToggleSave={() => {}}
               />
             </MediaGrid>
@@ -359,10 +382,95 @@ export function GalleryPage() {
           <section data-gallery-section="media-grid-music">
             <Heading level={2}>MediaGrid — MusicCard (deliberately different: square, no progress chrome)</Heading>
             <MediaGrid>
-              <MusicCard title="Oh!" artist="Girls' Generation" coverUrl={placeholderCover("Oh!", 330)} kindIcon={Music2} />
-              <MusicCard title="Mega Drive" artist="Lazerhawk" coverUrl={placeholderCover("Mega Drive", 290)} kindIcon={Music2} />
-              <MusicCard title="Kavinsky" artist="Kavinsky" coverUrl={placeholderCover("Kavinsky", 0)} kindIcon={Music2} />
+              <MusicCard title="Oh!" artist="Girls' Generation" coverUrl={placeholderCover("Oh!", 330)} />
+              <MusicCard title="Mega Drive" artist="Lazerhawk" coverUrl={placeholderCover("Mega Drive", 290)} />
+              <MusicCard title="Kavinsky" artist="Kavinsky" coverUrl="" />
             </MediaGrid>
+          </section>
+
+          <section data-gallery-section="detail">
+            <Heading level={2}>DetailHeader — artwork is the interface</Heading>
+            <DetailHeader
+              title="Winter Grammar"
+              facts={[<span key="year">2026</span>, <span key="season">Season 1</span>, <span key="eps">8 episodes</span>, <span key="left">24 min left</span>]}
+              description="A translator returns to the island where she learned to speak, and finds that nobody there will say her name. The harbour freezes, the phones go quiet, and every letter that arrives seems addressed to somebody else."
+              posterUrl={placeholderCover("Winter Grammar", 20)}
+              onBack={() => {}}
+              actions={
+                <>
+                  <IconButton icon="play" variant="primary" size="primary" large label="Resume at 12:40" progress={0.42} />
+                  <IconButton icon="restart" label="Start from the beginning" />
+                  <IconButton icon="favourite" label="Add to favorites" />
+                  <IconButton icon="watched" label="Mark as watched" />
+                  <Menu icon="more" label="More actions" items={[{ id: "match", label: "Fix the TMDB match" }]} onSelect={() => {}} />
+                </>
+              }
+              options={
+                <>
+                  <Menu variant="option" prefix="Version" label="Version" icon="version" text="1080p WEB-DL" items={[{ id: "1080", label: "1080p WEB-DL" }]} onSelect={() => {}} />
+                  <Menu variant="option" prefix="Audio" label="Audio" icon="audioTrack" text="Japanese" items={[{ id: "jpn", label: "Japanese" }]} onSelect={() => {}} />
+                  <Menu variant="option" prefix="Subtitles" label="Subtitles" icon="subtitles" text="English" items={[{ id: "eng", label: "English" }]} onSelect={() => {}} />
+                </>
+              }
+            />
+            <Stack gap={8}>
+              <Heading level={2}>EpisodeList — wide-thumbnail episode rows</Heading>
+              <EpisodeList
+                episodes={[
+                  {
+                    id: "ep-1",
+                    number: 1,
+                    title: "The Island",
+                    description: "She takes the last ferry of the year.",
+                    coverUrl: placeholderCover("The Island", 200),
+                    finished: true,
+                    timeLabel: "Watched",
+                    watched: true,
+                    watchedLabel: "Mark The Island as unwatched",
+                    onToggleWatched: () => {},
+                    onOpen: () => {},
+                  },
+                  {
+                    id: "ep-2",
+                    number: 2,
+                    title: "Verbs of Motion",
+                    description: "An old neighbour offers her a room.",
+                    coverUrl: placeholderCover("Verbs of Motion", 280),
+                    progress: 0.42,
+                    timeLabel: "24 min left",
+                    watched: false,
+                    watchedLabel: "Mark Verbs of Motion as watched",
+                    onToggleWatched: () => {},
+                    onOpen: () => {},
+                  },
+                ]}
+              />
+            </Stack>
+            <Stack gap={8}>
+              <Heading level={2}>DetailHeaderSkeleton — same shape while loading</Heading>
+              <DetailHeaderSkeleton options />
+            </Stack>
+          </section>
+
+          <section data-gallery-section="page-title">
+            <Heading level={2}>PageTitle — large display-face title</Heading>
+            <PageTitle>Books</PageTitle>
+            <PageTitle label="Shows">Popular</PageTitle>
+          </section>
+
+          <section data-gallery-section="discover">
+            <Heading level={2}>Discover — hero and linked heading</Heading>
+            <DetailHeader
+              showPoster={false}
+              title="Winter Grammar"
+              facts={[<span key="ep">S1E4 · The Unsaid</span>, <span key="left">24 min left</span>]}
+              posterUrl={placeholderCover("Winter Grammar", 20)}
+              actions={
+                <IconButton icon="play" variant="primary" size="primary" large label="Resume at 12:40" progress={0.42} />
+              }
+            />
+            <SectionHeading to="/library">Recently added</SectionHeading>
+            <SectionHeading>Pick up where you left off</SectionHeading>
           </section>
         </Stack>
       </Page>

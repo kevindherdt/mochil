@@ -15,6 +15,7 @@ import (
 )
 
 func TestAudioNavigationMatchesGroupedPagination(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	metadata := albumDownloadProber{
 		"one.flac":   {Title: "Track-only query", Album: "Alpha", Artist: "Z performer", AlbumArtist: "A artist"},

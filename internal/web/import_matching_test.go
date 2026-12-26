@@ -9,6 +9,7 @@ import (
 )
 
 func TestIncomingBooksAreComparedWithTheLibrary(t *testing.T) {
+	t.Parallel()
 	number := func(value float64) *float64 { return &value }
 	library := []catalog.Book{
 		{ID: "b1", Title: "Mushoku Tensei - Volume 01", Series: "Mushoku Tensei", SeriesIndex: number(1), Authors: []string{"Rifujin"}},
@@ -45,6 +46,7 @@ func TestIncomingBooksAreComparedWithTheLibrary(t *testing.T) {
 }
 
 func TestMatchingAnEmptyLibraryMarksEverythingNew(t *testing.T) {
+	t.Parallel()
 	rows := matchImports([]ingest.DiscoveryItem{{SourcePath: "a.epub", Proposal: ingest.Proposal{Title: "A", Series: "S"}}}, nil)
 	if len(rows) != 1 || rows[0].Status != importNew || rows[0].Existing != nil {
 		t.Fatalf("%+v", rows)
@@ -54,6 +56,7 @@ func TestMatchingAnEmptyLibraryMarksEverythingNew(t *testing.T) {
 // The index is built once per request now; matching must behave exactly as the old per-page rebuild did. This is the
 // equivalence pin, and it is also the cheap one: one library, two calls, same rows.
 func TestMatchingFromAPrebuiltIndexMatchesTheOldPerPageCall(t *testing.T) {
+	t.Parallel()
 	index := 2.0
 	books := []catalog.Book{
 		{ID: "a", Title: "Dune", Authors: []string{"Frank Herbert"}, Series: "Dune", SeriesIndex: &index},

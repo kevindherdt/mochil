@@ -37,6 +37,7 @@ func audioHistoryFixture(t testing.TB, kind string, history int) *multiServer {
 }
 
 func TestAudioHistorySnapshotIsNotRequiredForVisiblePageProgress(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"music", "audiobooks", "podcasts"} {
 		m := audioHistoryFixture(t, kind, 0)
 		for _, filter := range []string{"", "continue", "unplayed", "played"} {

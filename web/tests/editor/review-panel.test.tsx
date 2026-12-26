@@ -65,7 +65,7 @@ describe("ReviewPanel", () => {
       { book: "a1", title: "EIGHTY-SIX Volume 02", field: "description", from: "", to: "x".repeat(400) },
     ];
     render(<ReviewPanel {...props(long, [book({})])} />);
-    expect(screen.getByText(/Show all 400 characters/)).toBeTruthy();
+    expect(screen.getByText(/Show 400 characters/)).toBeTruthy();
   });
 
   it("says how many changes Apply will make", () => {

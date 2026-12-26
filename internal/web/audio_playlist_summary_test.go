@@ -14,6 +14,7 @@ import (
 )
 
 func TestAudioPlaylistSummariesBoundArtworkAndPreserveCounts(t *testing.T) {
+	t.Parallel()
 	m := newAudioCollectionTestServer(t)
 	root := t.TempDir()
 	for i := 0; i < 20; i++ {
@@ -87,6 +88,7 @@ func TestAudioPlaylistSummariesBoundArtworkAndPreserveCounts(t *testing.T) {
 }
 
 func TestAudioPlaylistSummariesEmptyAccount(t *testing.T) {
+	t.Parallel()
 	m := newAudioCollectionTestServer(t)
 	response := httptest.NewRecorder()
 	m.apiAudioPlaylists(response, httptest.NewRequest(http.MethodGet, "/api/audio-playlists?view=summary", nil))

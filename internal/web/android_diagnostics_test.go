@@ -8,6 +8,7 @@ import (
 )
 
 func TestValidAndroidDiagnosticReport(t *testing.T) {
+	t.Parallel()
 	valid := androidDiagnosticReport{
 		AppVersion: "0.10.4", Android: "16", Device: "Example phone",
 		Events: []androidDiagnosticEvent{{At: 1, Kind: "network", Name: "load_dashboard", DurationMS: 42, Outcome: "ok"}},
@@ -33,6 +34,7 @@ func TestValidAndroidDiagnosticReport(t *testing.T) {
 }
 
 func TestAndroidDiagnosticStorePersistsAndRotates(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "android-diagnostics.jsonl")
 	store := newAndroidDiagnosticStore(path, 180)
 	report := androidDiagnosticReport{

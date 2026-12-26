@@ -1,0 +1,331 @@
+/* DetailHeader — full-bleed artwork header for detail pages (24 Dec 2026 redesign). Tokens only (L3).
+   Responsive by container query, not @media (L7). E-ink drops the backdrop, gradient and scrim and uses the flat
+   theme surface and theme ink. No motion, shadows or animations here, so reduced motion needs no rule. */
+.wrap {
+  width: 100%;
+  container-type: inline-size;
+}
+
+/* The top padding reserves a band for the absolutely positioned back control (44px touch target at top 12),
+   so `.det` can never start underneath the poster on a phone or a tall desktop header. */
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 430px;
+  padding: calc(var(--chrome-touch-min) + var(--space-24)) var(--space-16) var(--space-48);
+  background: var(--color-bg);
+  color: #fff;
+
+  --icon-button-color: #fff;
+  --icon-button-hover-color: #fff;
+  --icon-button-hover: color-mix(in srgb, var(--color-text) 16%, transparent);
+
+  /* The More menu trigger is an on-artwork icon control here: same ink, hover and ring as the icon buttons. */
+  --menu-trigger-color: #fff;
+  --menu-trigger-hover-color: #fff;
+  --menu-trigger-hover: color-mix(in srgb, var(--color-text) 16%, transparent);
+  --menu-option-color: #fff;
+  --menu-option-value: #fff;
+  --menu-option-hover-color: #fff;
+  --menu-option-hover-bg: color-mix(in srgb, var(--color-text) 16%, transparent);
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+
+  /* Clipping lives on the backdrop, not the hero, so an option menu's panel can open below the hero. */
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--color-bg);
+}
+
+.backdropImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* No real backdrop: a strongly blurred copy of the poster stands in, darkened by the shared scrim. */
+.backdropPoster {
+  transform: scale(1.25);
+  filter: blur(40px);
+}
+
+.backdropGradient {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, var(--color-wash), var(--color-surface) 45%, var(--color-bg));
+}
+
+/* At least 82% --elev-rgb behind every glyph keeps white text >= 4.5:1 even over a white cover in the light
+   theme; the bottom 48px fades out into the page background below the text block. */
+.scrim {
+  position: absolute;
+  inset: 0;
+  background-color: rgb(var(--elev-rgb) / 82%);
+  background-image: linear-gradient(to top, var(--color-bg) 0, transparent var(--space-48));
+}
+
+.back {
+  position: absolute;
+  top: var(--space-12);
+  left: var(--space-12);
+  z-index: 2;
+}
+
+.backSkeleton {
+  display: block;
+  width: var(--chrome-touch-min);
+  height: var(--chrome-touch-min);
+}
+
+.det {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.poster {
+  width: 132px;
+  margin-bottom: var(--space-16);
+}
+
+.posterPortrait {
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-12);
+  overflow: hidden;
+}
+
+.posterSquare {
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius-12);
+  overflow: hidden;
+}
+
+.info {
+  min-width: 0;
+  max-width: 680px;
+}
+
+.title {
+  margin: 0 0 var(--space-12);
+  color: inherit;
+  font-family: var(--font-display);
+  font-size: var(--font-size-36);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* Fully opaque white on the 82% elev-rgb scrim clears 4.5:1 over a white cover even in the light theme; any
+   opacity dimming drops it below AA (the same reason e-ink keeps its facts opaque). */
+.facts {
+  margin: 0 0 var(--space-12);
+  font-size: var(--font-size-15);
+  line-height: 1.35;
+  color: inherit;
+  opacity: 1;
+}
+
+.fact {
+  display: inline;
+}
+
+.sep {
+  opacity: 1;
+}
+
+.descWrap {
+  margin: 0 0 var(--space-16);
+}
+
+.desc {
+  margin: 0;
+  max-width: 58ch;
+  color: inherit;
+  font-size: var(--font-size-16);
+  line-height: 1.45;
+}
+
+.clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* The "More"/"Less" disclosure is allowed words (it has no clean icon), but keeps a 44px touch target and a
+   visible focus ring. It sits under the description as a quiet text control. */
+.more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: var(--chrome-touch-min);
+  min-height: var(--chrome-touch-min);
+  padding: 0;
+  border: none;
+  background: none;
+  color: #fff;
+  font-family: inherit;
+  font-size: var(--font-size-13);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.more:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset);
+  border-radius: var(--radius-4);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-24);
+  margin-top: var(--space-12);
+}
+
+.body {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
+  padding: var(--space-16) var(--space-16) var(--space-48);
+}
+
+.bodyWide {
+  max-width: none;
+}
+
+/* Loading shape */
+.titleSkeleton {
+  width: 72%;
+  height: calc(var(--font-size-36) * 1.05);
+  margin-bottom: var(--space-12);
+}
+
+.factsSkeleton {
+  width: 56%;
+  height: var(--font-size-15);
+  margin-bottom: var(--space-12);
+}
+
+.descSkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin-bottom: var(--space-16);
+}
+
+.moreSkeleton {
+  display: flex;
+  align-items: center;
+  width: var(--chrome-touch-min);
+  height: var(--chrome-touch-min);
+}
+
+.primarySkeleton {
+  display: block;
+  width: calc(var(--chrome-touch-min) + var(--space-12));
+  height: calc(var(--chrome-touch-min) + var(--space-12));
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.actionSkeleton {
+  display: block;
+  width: var(--chrome-touch-min);
+  height: var(--chrome-touch-min);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.optionSkeleton {
+  display: block;
+  width: 112px;
+  height: var(--chrome-touch-min);
+}
+
+/* Desktop geometry once the header has room. */
+@container (min-width: 600px) {
+  .hero {
+    min-height: 520px;
+    padding: calc(var(--chrome-touch-min) + var(--space-24)) var(--space-32) var(--space-48);
+  }
+
+  .det {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-32);
+  }
+
+  .poster {
+    width: 220px;
+    flex-shrink: 0;
+    margin-bottom: 0;
+  }
+
+  .title {
+    font-size: var(--font-size-44);
+  }
+
+  .titleSkeleton {
+    height: calc(var(--font-size-44) * 1.05);
+  }
+}
+
+/* E-ink stays flat: no backdrop, gradient, blur or scrim; theme ink on the theme background. */
+:root[data-palette="eink"] .hero {
+  color: var(--color-text);
+
+  --icon-button-color: var(--color-muted);
+  --icon-button-hover-color: var(--color-text);
+  --icon-button-hover: var(--color-raised);
+  --menu-trigger-color: var(--color-muted);
+  --menu-trigger-hover-color: var(--color-text);
+  --menu-trigger-hover: var(--color-raised);
+  --menu-option-color: var(--color-muted);
+  --menu-option-value: var(--color-text);
+  --menu-option-hover-color: var(--color-text);
+  --menu-option-hover-bg: var(--color-raised);
+}
+
+:root[data-palette="eink"] .backdrop {
+  display: none;
+}
+
+:root[data-palette="eink"] .scrim {
+  background: none;
+}
+
+:root[data-palette="eink"] .facts {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+:root[data-palette="eink"] .more {
+  color: var(--color-text);
+}

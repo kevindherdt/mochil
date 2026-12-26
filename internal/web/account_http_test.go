@@ -25,6 +25,7 @@ import (
 )
 
 func TestAdministratorAccountAPIKeepsPasswordsWriteOnly(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	handler, err := NewMulti(MultiConfig{Username: "owner", Password: "owner password", ReadingState: filepath.Join(directory, "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -76,6 +77,7 @@ func TestAdministratorAccountAPIKeepsPasswordsWriteOnly(t *testing.T) {
 }
 
 func TestAccountExportIsBoundedPasswordFreeAndIsolated(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	accountStore, err := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "never-export-owner")
 	if err != nil {
@@ -137,6 +139,7 @@ func TestAccountExportIsBoundedPasswordFreeAndIsolated(t *testing.T) {
 }
 
 func TestDisabledAccountDeletionPurgesEveryPersonalStoreAndCredential(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	accountStore, err := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "owner password")
 	if err != nil {
@@ -290,6 +293,7 @@ func TestDisabledAccountDeletionPurgesEveryPersonalStoreAndCredential(t *testing
 }
 
 func TestInterruptedAccountDeletionRemainsDisabledAndCanBeRetried(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	accountStore, _ := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "owner password")
 	reader, _ := accountStore.Create("reader", "reader password", accounts.RoleUser)
@@ -339,6 +343,7 @@ func accountDeleteRequest(id, confirmation string, identity accounts.Identity) *
 }
 
 func TestPasswordResetEndsEveryExistingSignIn(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	accountStore, err := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "owner password")
 	if err != nil {
@@ -373,6 +378,7 @@ func TestPasswordResetEndsEveryExistingSignIn(t *testing.T) {
 }
 
 func TestPasswordResetReportsSignInsThatCouldNotBeEnded(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	accountStore, err := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "owner password")
 	if err != nil {
@@ -395,6 +401,7 @@ func TestPasswordResetReportsSignInsThatCouldNotBeEnded(t *testing.T) {
 }
 
 func TestDisablingAccountRevokesSessionsAndDeviceTokens(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	accountsPath := filepath.Join(directory, "accounts.json")
 	accountStore, err := accounts.Open(accountsPath, "owner", "owner password")

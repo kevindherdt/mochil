@@ -9,13 +9,22 @@ import (
 
 // moduleOn reports whether an optional module is running. A nil module map
 // means everything is on.
-func (m *multiServer) moduleOn(id string) bool { return m.cfg.moduleOn(id) }
+func (m *multiServer) moduleOn(id string) bool {
+	if id == "video" {
+		return m.videoModuleOn()
+	}
+	return m.cfg.moduleOn(id)
+}
 
 func (cfg MultiConfig) moduleOn(id string) bool {
-	if cfg.Modules == nil {
+	return cfg.moduleOnMap(cfg.Modules, id)
+}
+
+func (cfg MultiConfig) moduleOnMap(modules map[string]bool, id string) bool {
+	if modules == nil {
 		return true
 	}
-	return cfg.Modules[id]
+	return modules[id]
 }
 
 // androidRoute reports whether a path belongs to the Android module itself:

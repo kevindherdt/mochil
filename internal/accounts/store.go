@@ -11,6 +11,8 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"testing"
 	"unicode/utf8"
 
 	"golang.org/x/crypto/bcrypt"
@@ -35,7 +37,53 @@ var (
 	ErrAccountMustBeDisabled = errors.New("account must be disabled")
 )
 
-var dummyPasswordHash = []byte("$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy")
+var defaultDummyPasswordHash = []byte("$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy")
+
+var dummyPasswordHash = defaultDummyPasswordHash
+
+// passwordHashCost is zero in production, which selects bcrypt.DefaultCost.
+// UseTestPasswordCost is the only way to change it and refuses to run outside
+// a test binary, so no environment variable, flag or setting can lower it on a
+// running server.
+var passwordHashCost atomic.Int32
+
+func hashPassword(password string) ([]byte, error) {
+	cost := bcrypt.DefaultCost
+	if lowered := passwordHashCost.Load(); lowered != 0 {
+		cost = int(lowered)
+	}
+	return bcrypt.GenerateFromPassword([]byte(password), cost)
+}
+
+// UseTestPasswordCost changes the bcrypt cost for passwords hashed while tests
+// run, so account-heavy tests do not spend their time inside deliberately slow
+// key derivation. Cost zero selects the production default again. It panics
+// outside a test binary; call it from TestMain and call the returned function
+// when tests finish.
+func UseTestPasswordCost(cost int) func() {
+	if !testing.Testing() {
+		panic("accounts: UseTestPasswordCost is only available in tests")
+	}
+	if cost != 0 && (cost < bcrypt.MinCost || cost > bcrypt.DefaultCost) {
+		panic("accounts: test bcrypt cost out of range")
+	}
+	previous := passwordHashCost.Swap(int32(cost))
+	previousDummy := dummyPasswordHash
+	switch {
+	case cost == 0:
+		dummyPasswordHash = defaultDummyPasswordHash
+	case cost < bcrypt.DefaultCost:
+		hash, err := bcrypt.GenerateFromPassword([]byte("mochil test dummy password"), cost)
+		if err != nil {
+			panic(err)
+		}
+		dummyPasswordHash = hash
+	}
+	return func() {
+		passwordHashCost.Store(previous)
+		dummyPasswordHash = previousDummy
+	}
+}
 
 type Identity struct {
 	ID       string
@@ -107,7 +155,7 @@ func Open(path, bootstrapUsername, bootstrapPassword string) (*Store, error) {
 			if !validNewPassword(bootstrapPassword) {
 				return nil, fmt.Errorf("the initial administrator password must be between %d and %d bytes", 10, maximumPasswordBytes)
 			}
-			hash, hashErr := bcrypt.GenerateFromPassword([]byte(bootstrapPassword), bcrypt.DefaultCost)
+			hash, hashErr := hashPassword(bootstrapPassword)
 			if hashErr != nil {
 				return nil, fmt.Errorf("hash initial administrator password: %w", hashErr)
 			}
@@ -268,7 +316,7 @@ func (s *Store) Create(username, password, role string) (Identity, error) {
 	if !validUsername(username) || !validNewPassword(password) || (role != RoleUser && role != RoleAdministrator) {
 		return Identity{}, ErrInvalid
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	hash, err := hashPassword(password)
 	if err != nil {
 		return Identity{}, err
 	}
@@ -319,7 +367,7 @@ func (s *Store) ResetPassword(id, password string) error {
 	if !validNewPassword(password) {
 		return ErrInvalid
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	hash, err := hashPassword(password)
 	if err != nil {
 		return err
 	}

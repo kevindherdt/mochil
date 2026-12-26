@@ -40,7 +40,7 @@ func TestNarrationSpeakAndStreamGuardStalledClients(t *testing.T) {
 			}()
 			select {
 			case <-finished:
-			case <-time.After(5 * time.Second):
+			case <-time.After(testWaitLimit):
 				writer.release()
 				<-finished
 				t.Fatal("handler stayed blocked on a stalled narration client")
@@ -83,7 +83,7 @@ func TestNarrationSampleGuardStalledClient(t *testing.T) {
 	}()
 	select {
 	case <-finished:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testWaitLimit):
 		writer.release()
 		<-finished
 		t.Fatal("narration sample handler stayed blocked on a stalled client")

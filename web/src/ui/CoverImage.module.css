@@ -1,6 +1,15 @@
-/* CoverImage — the 2:3 (book/video) or 1:1 (music) artwork box every card family shares (plan
-   docs/ui-overhaul-plan.md "Card anatomy", "Traps"). Tokens only (L3). Container queries, not @media (L7) — a
-   card never needs to respond to the viewport, only to how much room its grid cell gives it. */
+/* CoverImage — the 2:3 (book/video), 1:1 (music) or 16:9 (wide) artwork box every card family shares
+   (plan docs/ui-overhaul-plan.md "Card anatomy", "Traps"). Tokens only (L3). Container queries, not @media (L7)
+   — a card never needs to respond to the viewport, only to how much room its grid cell gives it.
+
+   24 Dec 2026 redesign: overlays are quiet chrome on the artwork; progress is a slim bar flush with the bottom
+   edge; format label, volume plate, finished check and now-playing control stay small. No gradients and no blur
+   on the artwork chrome: e-ink has to stay flat. An item without artwork (or whose artwork failed) shows a
+   themed fallback panel with its title.
+
+   "Whole artwork" is the one deliberate backdrop treatment: the complete cover is shown centered (object-fit:
+   contain) over an enlarged, blurred and darkened copy of the same image, so square/portrait audio covers are
+   never cropped. E-ink swaps the backdrop for a plain theme surface and removes the blur. */
 .cover {
   position: relative;
   width: 100%;
@@ -25,18 +34,16 @@
   aspect-ratio: 1 / 1;
 }
 
+.ratio16x9 {
+  aspect-ratio: 16 / 9;
+}
+
 .image {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-
-  /* `transform` is here for the card-hover zoom (BookCard.module.css). 280ms for opacity (a fade-in on load should
-     feel unhurried) but the hover zoom needs the short duration, so it is declared per-property rather than reusing
-     one timing for both. */
-  transition:
-    opacity var(--duration) var(--ease),
-    transform var(--duration-fast) var(--ease);
+  transition: opacity var(--duration) var(--ease);
 }
 
 .imageLoading {
@@ -47,39 +54,158 @@
   opacity: 1;
 }
 
+/* Whole artwork: the cover sits centered at full height (or full width in a narrow frame) without cropping,
+   over a backdrop made from the same image. */
+.whole {
+  background: var(--color-surface);
+}
+
+.whole .imageWhole {
+  position: relative;
+  object-fit: contain;
+  object-position: center;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.backdropImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.2);
+  filter: blur(24px);
+}
+
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--elev-rgb) / 55%);
+}
+
+/* E-ink has no blur and no photographic backdrop: a plain theme surface behind the centered cover. */
+:root[data-palette="eink"] .whole {
+  background: var(--color-surface);
+}
+
+:root[data-palette="eink"] .backdrop {
+  display: none;
+}
+
+:root[data-palette="eink"] .backdropImage {
+  filter: none;
+}
+
 .skeletonLayer {
   position: absolute;
   inset: 0;
 }
 
+/* The designed fallback for an item with no artwork: a themed surface carrying its title in the display face,
+   set like a cover rather than a broken image. The title is drawn from data-title so it appears once in the
+   document's text (the card's own title line below is the accessible one). */
+.fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  box-sizing: border-box;
+  padding: var(--space-12);
+  overflow: hidden;
+  background: var(--color-raised);
+  color: var(--color-text);
+}
+
+.fallback::after {
+  content: attr(data-title);
+  font-family: var(--font-display);
+  font-size: var(--font-size-20);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* Inset 12px so the 24px chip's centre is 24px from the artwork edge: its 44px touch pseudo-element then fits
+   inside the clipped artwork (2px margin) instead of being cut to 42x42 by .cover's overflow: hidden. */
 .topRight {
   position: absolute;
-  top: var(--space-8);
-  right: var(--space-8);
+  top: var(--space-12);
+  right: var(--space-12);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: var(--space-4);
 }
 
-/* The kind glyph (book/audiobook/manga) sits opposite the bookmark stack so the two never compete for the same
-   corner, and it is the only thing a card says about what it is — no tag pill under the text. */
-.kindIcon {
-  position: absolute;
-  top: var(--space-8);
-  left: var(--space-8);
+/* A bookmark control inside the card's top-right stack: quiet translucent chip, visible keyboard focus ring, and
+   a 44px touch target through the pseudo-element without enlarging the chip.
+
+   Every white-text / white-glyph chip below keeps its background at rgb(var(--elev-rgb) / 82%) or stronger.
+   Contrast cannot depend on image content: 82% of the light-theme --elev-rgb (#6b5035) over a worst-case white
+   cover is rgb(134 112 89), which holds >= 4.5:1 for white text (the 70% step drops to ~3.6:1, below AA for the
+   11.5px format label and Vol. plate). "Quieter" comes from the smaller chip and glyph size, not the alpha. */
+.topRight button {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-pill);
-
-  /* 55% left white text at ~1.5:1 against pale covers (impeccable, 22 Nov 2026); 82% holds >=4.5:1 against a
-     worst-case white cover regardless of artwork colour underneath, since contrast can't depend on image content. */
+  width: var(--chrome-pill-height);
+  height: var(--chrome-pill-height);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-6);
   background: rgb(var(--elev-rgb) / 82%);
   color: #fff;
-  backdrop-filter: blur(4px);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease);
+}
+
+.topRight button::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--chrome-touch-min);
+  height: var(--chrome-touch-min);
+  transform: translate(-50%, -50%);
+}
+
+/* Hover swaps to the theme's checked accent/accent-ink pair so the glyph never lands on a low-contrast mix. */
+.topRight button:hover {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.topRight button:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset-inset);
+}
+
+/* The kind glyph (book/audiobook/manga) sits opposite the bookmark stack so the two never compete for the same
+   corner. Kept quiet and shown only in mixed rows. */
+.kindIcon {
+  position: absolute;
+  top: var(--space-12);
+  left: var(--space-12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--elev-rgb) / 82%);
+  color: #fff;
 }
 
 .badge {
@@ -87,52 +213,53 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-4);
-  min-width: 24px;
-  height: 24px;
-  padding: 0 var(--space-8);
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--space-4);
   border-radius: var(--radius-pill);
-
-  /* See .kindIcon above — same contrast fix, same reason. */
   background: rgb(var(--elev-rgb) / 82%);
   color: #fff;
   font-size: var(--font-size-11);
-  backdrop-filter: blur(4px);
+  line-height: 1;
 }
 
-.scrim {
+.bottomLeft {
   position: absolute;
-  inset: auto 0 0;
-  padding: var(--space-24) var(--space-8) var(--space-8);
-  background: linear-gradient(to top, rgb(0 0 0 / 75%), transparent);
-  color: #fff;
-  font-size: var(--font-size-11);
-}
-
-.scrimBar {
-  margin-top: var(--space-4);
-  height: 3px;
-  border-radius: var(--radius-pill);
-  background: rgb(255 255 255 / 25%);
-  overflow: hidden;
-}
-
-.scrimBarFill {
-  height: 100%;
-  background: var(--color-accent);
+  left: var(--space-8);
+  bottom: var(--space-8);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: calc(100% - var(--space-16));
+  pointer-events: none;
 }
 
 .finishedBadge {
-  position: absolute;
-  bottom: var(--space-8);
-  left: var(--space-8);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   border-radius: var(--radius-pill);
   background: var(--color-success);
   color: var(--color-bg);
+}
+
+.formatLabel {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  max-width: 100%;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-6);
+  background: rgb(var(--elev-rgb) / 82%);
+  color: #fff;
+  font-size: var(--font-size-11);
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The now-playing badge sits opposite the finished check, clear of the top-right bookmark/Vol. stack and the
@@ -144,4 +271,26 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  pointer-events: none;
+}
+
+.bottomRight > button {
+  pointer-events: auto;
+}
+
+/* Slim progress bar flush with the bottom edge. */
+.progressTrack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--space-4);
+  overflow: hidden;
+  background: rgb(var(--elev-rgb) / 55%);
+  pointer-events: none;
+}
+
+.progressFill {
+  height: 100%;
+  background: var(--color-accent);
 }

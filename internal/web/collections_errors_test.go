@@ -8,6 +8,7 @@ import (
 )
 
 func TestCollectionMemberErrorsAreDistinguishable(t *testing.T) {
+	t.Parallel()
 	store, err := newCollectionStore(filepath.Join(t.TempDir(), "collections.json"))
 	if err != nil {
 		t.Fatal(err)

@@ -46,6 +46,33 @@ class TvRouteOwnershipSourceTest {
         assertTrue(content.contains("tvPublicationBooks(library)"))
     }
 
+    @Test fun `TV connected hub closes an open show before leaving the catalog`() {
+        val library = source("TvLibraryRoute.kt")
+        val connectedBack = library.substringAfter("if (connectedConnection != null) {").substringBefore("BackHandler(onBack = back)")
+        assertTrue(
+            "Back must close the selected show before dropping the catalog",
+            connectedBack.indexOf("video.selectedShow != null") in 0 until connectedBack.indexOf("catalog != null"),
+        )
+    }
+
+    @Test fun `TV connected hub opens rows at the catalog root and clears state on exit`() {
+        val library = source("TvLibraryRoute.kt")
+        val connected = library
+            .substringAfter("if (connectedConnection != null) {")
+            .substringBefore("// A Jellyfin connection's entry has no grid")
+        assertTrue(connected.contains("videoViewModel.openRoot(chosen.id"))
+        assertTrue(connected.contains("videoViewModel.clearLibrary()"))
+    }
+
+    @Test fun `phone connected hub opens rows at the catalog root and clears state on exit`() {
+        val screen = source("LibraryScreen.kt")
+        val connected = screen
+            .substringAfter("if (connectedConnection != null) {")
+            .substringBefore("// A Jellyfin connection is a list of catalogs")
+        assertTrue(connected.contains("videos.openRoot(library.id"))
+        assertTrue(connected.contains("videos.clearLibrary()"))
+    }
+
     @Test fun `TV music playback updates persistent and live queues together`() {
         val library = source("TvLibraryRoute.kt")
         val queue = library.substringAfter("val queue = tvPlaybackTracks(music)").substringBefore("},\n                playNext")

@@ -14,6 +14,7 @@ import (
 )
 
 func TestHermesPlayWordsOnlyForLibraryPlayRequests(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		message string
 		want    string
@@ -36,6 +37,7 @@ func TestHermesPlayWordsOnlyForLibraryPlayRequests(t *testing.T) {
 }
 
 func TestMatchAudioItemsNeedsEveryWordAndPutsTitleMatchesFirst(t *testing.T) {
+	t.Parallel()
 	items := []audio.Item{
 		{ID: "1", Title: "Palette", Artist: "IU", Album: "Lilac fan edition"},
 		{ID: "2", Title: "Lilac", Artist: "IU"},
@@ -58,6 +60,7 @@ func TestMatchAudioItemsNeedsEveryWordAndPutsTitleMatchesFirst(t *testing.T) {
 }
 
 func TestHermesChatShowsPlayCardsAndTellsTheAssistant(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	for _, name := range []string{"IU/Lilac.mp3", "IU/Palette.mp3"} {
 		path := filepath.Join(root, filepath.FromSlash(name))
@@ -103,6 +106,7 @@ func TestHermesChatShowsPlayCardsAndTellsTheAssistant(t *testing.T) {
 }
 
 func TestMatchAudioItemsForgivesATypoOnlyWhenNothingMatchesExactly(t *testing.T) {
+	t.Parallel()
 	items := []audio.Item{{ID: "1", Title: "LILAC", Artist: "IU"}, {ID: "2", Title: "Flu", Artist: "IU"}}
 	if got := matchAudioItems(items, []string{"lilak", "iu"}, 5); len(got) != 1 || got[0].ID != "1" {
 		t.Fatalf("typo: %#v", got)
@@ -116,6 +120,7 @@ func TestMatchAudioItemsForgivesATypoOnlyWhenNothingMatchesExactly(t *testing.T)
 }
 
 func TestHermesPlaySaveFailureIsReported(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	path := filepath.Join(root, "IU", "Lilac.mp3")
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
@@ -152,6 +157,7 @@ func TestHermesPlaySaveFailureIsReported(t *testing.T) {
 }
 
 func TestHermesPlayForgetFailureIsReported(t *testing.T) {
+	t.Parallel()
 	blocker := filepath.Join(t.TempDir(), "not-a-directory")
 	if err := os.WriteFile(blocker, []byte("file"), 0o600); err != nil {
 		t.Fatal(err)
@@ -177,6 +183,7 @@ func TestHermesPlayForgetFailureIsReported(t *testing.T) {
 }
 
 func TestPlayExchangesComeBackInTheirPlaceWithTheirCards(t *testing.T) {
+	t.Parallel()
 	store := newHermesPlayStore(filepath.Join(t.TempDir(), "plays.json"))
 	card := hermesCard{ID: "7", Library: "music", Title: "Lilac"}
 	store.add("c1", hermesPlay{At: 2, Before: 2, User: "play lilac", Reply: "Found it", Cards: []hermesCard{card}})

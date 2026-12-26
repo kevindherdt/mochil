@@ -40,11 +40,15 @@ object MochilFontSize {
     val s12: TextUnit = 12.5.sp
     val s13: TextUnit = 13.sp
     val s14: TextUnit = 14.sp
+    val s15: TextUnit = 15.sp
     val s16: TextUnit = 16.sp
     val s18: TextUnit = 18.sp
+    val s20: TextUnit = 20.sp
     val s22: TextUnit = 22.sp
     val s26: TextUnit = 26.sp
     val s30: TextUnit = 30.sp
+    val s36: TextUnit = 36.sp
+    val s44: TextUnit = 44.sp
 }
 
 /** tokens.chrome — heights and widths of the shell itself. */
@@ -54,7 +58,7 @@ object MochilChrome {
     val dockHeight: Dp = 66.dp
     val dockHeightPhone: Dp = 54.dp
     val dockGlyphPhone: Dp = 17.dp
-    val sidebarWidth: Dp = 196.dp
+    val sidebarWidth: Dp = 232.dp
     val playerMiniHeight: Dp = 96.dp
     val pillHeight: Dp = 24.dp
     val touchMin: Dp = 44.dp

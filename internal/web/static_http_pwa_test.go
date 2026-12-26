@@ -8,6 +8,7 @@ import (
 )
 
 func TestInstallableAppFilesAreServedFromTheRoot(t *testing.T) {
+	t.Parallel()
 	m := &multiServer{}
 	worker := httptest.NewRecorder()
 	m.pwaFile(worker, httptest.NewRequest(http.MethodGet, "/sw.js", nil))
@@ -44,6 +45,7 @@ func TestInstallableAppFilesAreServedFromTheRoot(t *testing.T) {
 }
 
 func TestReadiumPreviewPageGetsOnlyTheScriptAndBaseRelaxations(t *testing.T) {
+	t.Parallel()
 	m := &multiServer{}
 	for _, target := range []string{"/reader/books/abc", "/reader/books/abc?engine=classic", "/reader/books/abc?engine=readium"} {
 		page := httptest.NewRecorder()

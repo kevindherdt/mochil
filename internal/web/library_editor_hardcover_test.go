@@ -6,6 +6,7 @@ import (
 )
 
 func TestPickedBooksCanBeLeftOutOfTheHardcoverSyncAndPutBack(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	server.hardcoverMatches.put(hardcoverMatch{Library: "books", Book: "a1", Title: "Dune", HardcoverID: "1", HardcoverTitle: "Dune", How: "matched", Result: "added", At: 1})
 	state := func(id string) string {

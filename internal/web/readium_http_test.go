@@ -44,6 +44,7 @@ func writeTestCBZ(t *testing.T, path string, pages ...[]byte) {
 }
 
 func TestReadiumEntriesAreServedInertWhenOpenedDirectly(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	writeTestEPUB(t, filepath.Join(root, "One.epub"), `<p>A chapter</p><script>document.title = "ran"</script>`)
 	store := catalog.NewFilesystemStore(root, filepath.Join(t.TempDir(), "cache.json"), catalog.FilesystemOptions{})
@@ -70,6 +71,7 @@ func TestReadiumEntriesAreServedInertWhenOpenedDirectly(t *testing.T) {
 }
 
 func TestReadiumServesCBZComicAsFixedLayoutWithPositions(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	first := []byte("\x89PNG\r\n\x1a\nfirst page bytes")
 	second := []byte("\x89PNG\r\n\x1a\nsecond page bytes")

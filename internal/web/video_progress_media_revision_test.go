@@ -15,6 +15,7 @@ import (
 )
 
 func TestVideoProgressRejectsCheckpointForReplacedMedia(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	file := filepath.Join(root, "Film.mp4")
 	if err := os.WriteFile(file, []byte("original"), 0o600); err != nil {

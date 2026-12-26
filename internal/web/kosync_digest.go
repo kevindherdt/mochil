@@ -32,6 +32,11 @@ type koSyncDigests struct {
 // update in exactly that window.
 var koSyncReplayHook func()
 
+// koSyncPostReplayHook runs after a pass has replayed its queue and before it
+// decides whether another pass is needed. It is nil in production; a test uses it
+// to enqueue an update in exactly that window.
+var koSyncPostReplayHook func()
+
 // waitingKoSyncKey scopes a pending update to one user: two readers syncing the
 // same document must both be replayed, so the document alone is not a key.
 func waitingKoSyncKey(username, document string) string { return username + "\x00" + document }
@@ -88,6 +93,22 @@ func (m *multiServer) koSyncDigestMatches(document string) (matches [][2]string)
 	return matches
 }
 
+// startKoSyncDigestRefreshIfBehind runs one digest pass when the queued update has not
+// been replayed against the current table. An update already tried carries the current
+// generation, so it does not start another pass.
+func (m *multiServer) startKoSyncDigestRefreshIfBehind(attempted uint64) {
+	d := &m.koSyncContent
+	d.mu.Lock()
+	behind := attempted < d.generation || d.refreshed.IsZero()
+	if d.running || !behind {
+		d.mu.Unlock()
+		return
+	}
+	d.running = true
+	d.mu.Unlock()
+	go contained("kosync digests", m.refreshKoSyncDigests)
+}
+
 func splitBookKey(key string) (string, string) {
 	for index := 0; index < len(key); index++ {
 		if key[index] == '/' {
@@ -99,13 +120,43 @@ func splitBookKey(key string) (string, string) {
 
 func (m *multiServer) refreshKoSyncDigests() {
 	d := &m.koSyncContent
+	d.mu.Lock()
+	d.running = true
+	d.mu.Unlock()
+	completed := false
 	defer func() {
 		d.mu.Lock()
-		d.running = false
 		d.refreshed = time.Now()
 		d.generation++
 		generation := d.generation
 		d.mu.Unlock()
+		again := false
+		// Registered before the replay runs: a panic recovered by contained outside this function must still clear
+		// running, or no later request would ever start a digest pass again.
+		// The final waiting scan and the running update share one lock hold. Scanning in an earlier critical section
+		// left a window where an update queued after the scan saw running=true, skipped starting a pass, and was then
+		// left with no pass at all once this defer cleared running. A panic-recovered pass (completed false) clears
+		// running without spawning, so a replay that always panics cannot become a self-spawning loop.
+		defer func() {
+			d.mu.Lock()
+			if completed {
+				// An update that arrived after the last round was never replayed against the table it is now looking
+				// at. Run another pass now instead of leaving it for the next request; an update that WAS replayed and
+				// still matched nothing carries this generation and will not ask again until the library changes.
+				for _, update := range d.waiting {
+					if update.attempted < generation {
+						d.refreshed = time.Time{}
+						again = true
+						break
+					}
+				}
+			}
+			d.running = again
+			d.mu.Unlock()
+			if again {
+				go contained("kosync digests", m.refreshKoSyncDigests)
+			}
+		}()
 		if koSyncReplayHook != nil {
 			koSyncReplayHook()
 		}
@@ -116,17 +167,10 @@ func (m *multiServer) refreshKoSyncDigests() {
 		// re-queued carrying this generation, so the loop terminates.
 		for round := 0; round < 8 && m.replayKoSyncQueue(generation) > 0; round++ {
 		}
-		// An update that arrived after the last round was never replayed against the table it is now looking at. Ask for
-		// another pass soon instead of leaving it for a minute; an update that WAS replayed and still matched nothing
-		// carries this generation and will not ask again until the library actually changes.
-		d.mu.Lock()
-		for _, update := range d.waiting {
-			if update.attempted < generation {
-				d.refreshed = time.Time{}
-				break
-			}
+		if koSyncPostReplayHook != nil {
+			koSyncPostReplayHook()
 		}
-		d.mu.Unlock()
+		completed = true
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()

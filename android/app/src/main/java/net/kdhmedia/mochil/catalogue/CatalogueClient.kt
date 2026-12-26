@@ -15,9 +15,7 @@ class CatalogueClient {
         PerformanceDiagnostics.measure("network", "load_libraries") { request(credential, "/api/android/v1/libraries") }.let { response ->
             val values = JSONArray(response.body).requireAtMost(MAX_LIBRARIES, "Library directory")
             List(values.length()) { index ->
-                values.getJSONObject(index).run {
-                    LibrarySummary(getString("id"), getString("name"), optString("kind"), optInt("count"))
-                }
+                values.getJSONObject(index).toLibrarySummary()
             }
         }
 

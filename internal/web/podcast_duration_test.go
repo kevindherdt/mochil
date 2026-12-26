@@ -8,6 +8,7 @@ import (
 )
 
 func TestPodcastViewInvalidDurationRemainsJSONEncodable(t *testing.T) {
+	t.Parallel()
 	m := &multiServer{}
 	for _, duration := range []string{"NaN", "Inf", "1e308:00", "-60"} {
 		view := m.podcastView("fixture", Library{ID: "podcasts", Kind: "podcasts"},

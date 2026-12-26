@@ -1,4 +1,10 @@
 /* ui/DataTable.module.css — the one table look: hairline rows, muted heads, a pill for status words. */
+.wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;

@@ -36,18 +36,17 @@ func epubWithCopyrightPage(t *testing.T) []byte {
 
 func waitForISBN(t *testing.T, server *multiServer) map[string]any {
 	t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		var status map[string]any
+	var status map[string]any
+	waitForCondition(t, "the ISBN search to finish", func() bool {
+		status = nil
 		_ = json.Unmarshal(editorCall(server, http.MethodGet, "/api/metadata/editor/isbn?library=books", "").Body.Bytes(), &status)
-		if status["status"] == "ready" || status["status"] == "failed" {
-			return status
-		}
-	}
-	t.Fatal("the ISBN search did not finish")
-	return nil
+		return status["status"] == "ready" || status["status"] == "failed"
+	})
+	return status
 }
 
 func TestFindingISBNsReadsTheBooksAndEditsNothing(t *testing.T) {
+	t.Parallel()
 	server := countServer(t)
 	server.libraries[0].Store = server.metadataOverrides.Wrap("books", epubBackend{staticBackend: staticBackend{books: server.libraries[0].Store.Books()}, file: epubWithCopyrightPage(t)})
 	var err error
@@ -80,6 +79,7 @@ func TestFindingISBNsReadsTheBooksAndEditsNothing(t *testing.T) {
 }
 
 func TestTheISBNSearchCanBeStopped(t *testing.T) {
+	t.Parallel()
 	server := countServer(t)
 	opening := make(chan struct{}, 1)
 	server.libraries[0].Store = server.metadataOverrides.Wrap("books", stuckBackend{staticBackend: staticBackend{books: server.libraries[0].Store.Books()}, opening: opening})
@@ -90,7 +90,7 @@ func TestTheISBNSearchCanBeStopped(t *testing.T) {
 	editorCall(server, http.MethodPost, "/api/metadata/editor/isbn", `{"library":"books"}`)
 	select {
 	case <-opening:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testWaitLimit):
 		t.Fatal("never started")
 	}
 	if stop := editorCall(server, http.MethodDelete, "/api/metadata/editor/isbn?library=books", ""); !strings.Contains(stop.Body.String(), `"stopped":true`) {
@@ -99,6 +99,7 @@ func TestTheISBNSearchCanBeStopped(t *testing.T) {
 }
 
 func TestTheNoteSaysWhyOrThatTheCallWasTooClose(t *testing.T) {
+	t.Parallel()
 	clear := isbn.Result{Own: "9780306406157", Candidates: []isbn.Candidate{{ISBN: "9780306406157", Reasons: []string{"on the copyright page"}}}}
 	if note := isbnNote(clear); !strings.Contains(note, "on the copyright page") {
 		t.Fatal(note)
@@ -117,6 +118,7 @@ func TestTheNoteSaysWhyOrThatTheCallWasTooClose(t *testing.T) {
 // cell. Listing every candidate with every reason made this the largest field on an editor row: measured on a 5 544-book
 // library it was 233 kB of a 935 kB page, a quarter of everything sent, to say something nobody reads to the end.
 func TestTheNoteStaysShortWhenABookPrintsManyISBNs(t *testing.T) {
+	t.Parallel()
 	many := isbn.Result{}
 	for i := 0; i < 40; i++ {
 		many.Candidates = append(many.Candidates, isbn.Candidate{
@@ -146,6 +148,7 @@ func newISBNStore(t *testing.T) (*filefacts.Store[isbn.Result], error) {
 // The note is worded only for the rows a response carries, after the whole library has been sorted, so a row that
 // lands on a later page must still get its own book's note and not one left over from the row built last.
 func TestTheISBNNoteReachesTheRowOnWhicheverPageItLands(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	store, err := newISBNStore(t)
 	if err != nil {
@@ -180,6 +183,7 @@ func TestTheISBNNoteReachesTheRowOnWhicheverPageItLands(t *testing.T) {
 // A note that already fits is handed back as it is, and one that does not is cut on a whole character. Bytes
 // outnumber characters, so counting bytes first is enough to know that most notes need no conversion at all.
 func TestBoundingCountsCharactersNotBytes(t *testing.T) {
+	t.Parallel()
 	accents := strings.Repeat("é", 12) // 24 bytes, 12 characters
 	if got := bounded(20, accents); got != accents {
 		t.Fatalf("a note of 12 characters was cut to %q", got)
@@ -197,6 +201,7 @@ func TestBoundingCountsCharactersNotBytes(t *testing.T) {
 // A book that already carries an ISBN is skipped by default, and that is the point of the recheck option: reading it
 // anyway is the only way to learn that the number in the metadata is not the number printed in the file.
 func TestRecheckReadsBooksThatAlreadyHaveAnISBN(t *testing.T) {
+	t.Parallel()
 	server := countServer(t)
 	books := server.libraries[0].Store.Books()
 	// Give the book whose file the fixture can serve an ISBN that the file disagrees with.

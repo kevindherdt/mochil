@@ -28,6 +28,7 @@ func (previewProbe) Probe(string) (video.ProbeResult, error) {
 }
 
 func TestVideoProgressDistinguishesPassiveRewindFromExplicitSeek(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "Film.mp4"), []byte("video"), 0o600); err != nil {
 		t.Fatal(err)
@@ -75,7 +76,98 @@ func TestVideoProgressDistinguishesPassiveRewindFromExplicitSeek(t *testing.T) {
 	}
 }
 
+func TestVideoProgressPatchWatchedAndUnwatchedLocalEpisode(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "Show - S01E01.mkv"), []byte("video"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := video.NewStore("tv", root, "")
+	if _, err := store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, VideoState: filepath.Join(t.TempDir(), "progress.json")},
+		[]Library{{ID: "tv", Name: "TV", Kind: "tv", Video: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := store.Items()[0]
+	path := "/api/video-progress/tv/" + item.ID
+	seed := httptest.NewRecorder()
+	handler.ServeHTTP(seed, httptest.NewRequest(http.MethodPut, path,
+		strings.NewReader(`{"position_seconds":50,"duration_seconds":100}`)))
+	if seed.Code != http.StatusOK {
+		t.Fatalf("seed progress = %d %s", seed.Code, seed.Body.String())
+	}
+
+	patch := func(finished bool) video.Progress {
+		t.Helper()
+		response := httptest.NewRecorder()
+		body := `{"finished":false}`
+		if finished {
+			body = `{"finished":true}`
+		}
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodPatch, path, strings.NewReader(body)))
+		if response.Code != http.StatusOK {
+			t.Fatalf("PATCH %s = %d %s", body, response.Code, response.Body.String())
+		}
+		var progress video.Progress
+		if err := json.Unmarshal(response.Body.Bytes(), &progress); err != nil {
+			t.Fatal(err)
+		}
+		return progress
+	}
+
+	watched := patch(true)
+	if !watched.Finished || watched.Position != 100 || watched.Duration != 100 {
+		t.Fatalf("watched progress = %+v", watched)
+	}
+	// Un-finishing clears the finished flag and resets a completed position to zero.
+	unwatched := patch(false)
+	if unwatched.Finished || unwatched.Position != 0 || unwatched.Duration != 100 {
+		t.Fatalf("unwatched progress = %+v", unwatched)
+	}
+	read := httptest.NewRecorder()
+	handler.ServeHTTP(read, httptest.NewRequest(http.MethodGet, path, nil))
+	if read.Code != http.StatusOK || strings.Contains(read.Body.String(), `"finished":true`) {
+		t.Fatalf("GET after unwatch = %d %s", read.Code, read.Body.String())
+	}
+
+	// A near-end item (95%..<100%) is finished by the fraction rule even after a
+	// plain PUT, so un-watching has to reset its position below the threshold.
+	nearEnd := httptest.NewRecorder()
+	handler.ServeHTTP(nearEnd, httptest.NewRequest(http.MethodPut, path,
+		strings.NewReader(`{"position_seconds":96,"duration_seconds":100}`)))
+	if nearEnd.Code != http.StatusOK || !strings.Contains(nearEnd.Body.String(), `"finished":true`) {
+		t.Fatalf("near-end PUT = %d %s", nearEnd.Code, nearEnd.Body.String())
+	}
+	unwatched = patch(false)
+	if unwatched.Finished || unwatched.Position != 0 || unwatched.Duration != 100 || unwatched.Revision == 0 {
+		t.Fatalf("unwatched near-end progress = %+v", unwatched)
+	}
+	read = httptest.NewRecorder()
+	handler.ServeHTTP(read, httptest.NewRequest(http.MethodGet, path, nil))
+	if read.Code != http.StatusOK || strings.Contains(read.Body.String(), `"finished":true`) ||
+		!strings.Contains(read.Body.String(), `"position_seconds":0`) {
+		t.Fatalf("GET after near-end unwatch = %d %s", read.Code, read.Body.String())
+	}
+	catalogue := httptest.NewRecorder()
+	handler.ServeHTTP(catalogue, httptest.NewRequest(http.MethodGet, "/api/videos?library=tv", nil))
+	if catalogue.Code != http.StatusOK {
+		t.Fatalf("catalogue after near-end unwatch = %d %s", catalogue.Code, catalogue.Body.String())
+	}
+	var views []videoView
+	if err := json.Unmarshal(catalogue.Body.Bytes(), &views); err != nil {
+		t.Fatal(err)
+	}
+	if len(views) != 1 || views[0].Progress == nil || views[0].Progress.Finished ||
+		views[0].Progress.Position != 0 || views[0].Progress.Duration != 100 {
+		t.Fatalf("catalogue progress after near-end unwatch = %+v", views)
+	}
+}
+
 func TestVideoShowsGroupSeasonsAndKeepUnmatchedFiles(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	files := []string{
 		"Example Show [tvdbid=42]/Season 1/Example Show - S01E02 - Two.mkv",
@@ -162,6 +254,7 @@ func (s *subtitleExtractorStub) Extract(_ context.Context, _ *os.File, index int
 }
 
 func TestVideoSubtitleOnlyExtractsIndexedTextTracks(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "episode.mkv"), []byte("video"), 0o600); err != nil {
 		t.Fatal(err)
@@ -190,6 +283,7 @@ func TestVideoSubtitleOnlyExtractsIndexedTextTracks(t *testing.T) {
 }
 
 func TestVideoPreviewGeneratesQuantizedFrame(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "movie.mkv"), []byte("video"), 0o600); err != nil {
 		t.Fatal(err)

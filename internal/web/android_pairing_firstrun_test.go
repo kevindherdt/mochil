@@ -14,6 +14,7 @@ import (
 // Pairing a TV is the one setup step a fresh install cannot do from the TV itself, so it must work
 // without any configuration: the address comes from the request that reached the server.
 func TestTVPairingWorksWithoutAPublicURL(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")},
 		[]Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}},
 		slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -45,6 +46,7 @@ func TestTVPairingWorksWithoutAPublicURL(t *testing.T) {
 
 // A configured public_url still wins, because that is the address that works from outside the LAN.
 func TestTVPairingPrefersTheConfiguredPublicURL(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, PublicURL: "https://library.example.com/",
 		ReadingState: filepath.Join(t.TempDir(), "reading.json")},
 		[]Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}},

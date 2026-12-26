@@ -15,6 +15,7 @@ import (
 // This is a drift gate, not a network test: it checks that the constant is the canonical download
 // path for this repository and that the file it expects is the one CI attaches.
 func TestTheAppFallsBackToTheCanonicalReleaseAsset(t *testing.T) {
+	t.Parallel()
 	root := repoRoot(t)
 	gradle := readContainerfile(t, filepath.Join(root, "android", "app", "build.gradle.kts"))
 

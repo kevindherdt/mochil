@@ -152,21 +152,41 @@ test.describe("phone shell", () => {
   // Root cause this guards: SearchField defaulted autoFocus to true, which was right when the header mounted it
   // only after the search button was pressed. Once the field became always-on, that default meant every library
   // screen grabbed focus on arrival — on a phone the keyboard opened with nothing tapped (reported live, 6 Dec
-  // 2026, arriving at a library from Discover). `activeElement` is the symptom; the keyboard is its consequence.
-  test("arriving at a library does not focus the search field", async ({ page }) => {
+  // 2026, arriving at a library from Discover). The approved direction puts the search behind an icon on phones;
+  // opening it asks for focus, closing with Escape keeps the typed text for the next open.
+  test("phone search opens from the header, keeps typed text and closes with Escape", async ({ page }) => {
     await signedIn(page);
     expect(await page.evaluate(() => document.activeElement?.getAttribute("type"))).not.toBe("search");
+    await expect(page.getByRole("searchbox")).toHaveCount(0);
 
-    // Not just the first paint: switching libraries keeps the same screen mounted, and that path must not focus
-    // it either. The field is present the whole time, so this would catch a focus effect as well as autoFocus.
+    await page.getByRole("button", { name: "Search this shelf" }).click();
+    const field = page.getByRole("searchbox");
+    await expect(field).toBeVisible();
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("type"))).toBe("search");
+    await field.fill("Book 5");
+    await expect(field).toHaveValue("Book 5");
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("searchbox")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Search this shelf" }).click();
+    await expect(page.getByRole("searchbox")).toHaveValue("Book 5");
+    await page.getByRole("button", { name: "Close search" }).click();
+    await expect(page.getByRole("searchbox")).toHaveCount(0);
+
+    // Switching libraries still lands without focus in a field.
     const other = fixture<{ id: string; name: string }[]>("libraries").find((library) => library.id !== "books");
     await page.goto(`/library?lib=${other?.id ?? "books"}`);
-    await expect(page.getByRole("searchbox")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.activeElement?.getAttribute("type"))).not.toBe("search");
+  });
 
-    // And it must still be usable: clicking it focuses it, or the fix would have broken search instead.
-    await page.getByRole("searchbox").click();
-    expect(await page.evaluate(() => document.activeElement?.getAttribute("type"))).toBe("search");
+  test("Discover is the first place in the dock", async ({ page }) => {
+    await signedIn(page);
+    const dock = page.getByRole("navigation", { name: "Primary" });
+    const labels = await dock.getByRole("link").allTextContents();
+    expect(labels[0]).toBe("Discover");
+    expect(labels[1]).toBe("Library");
   });
 
   // Root cause this guards: the progress hairline was a flex child of the open button, so on a 390px bar it
@@ -207,5 +227,19 @@ test.describe("phone shell", () => {
     // The text column is the bar minus the cover and the two transport buttons: well over half of it.
     expect(bar?.textWidth ?? 0).toBeGreaterThan((bar?.barWidth ?? 0) * 0.5);
     expect(bar?.truncated).toBe(false);
+  });
+});
+
+test.describe("desktop shell", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("sidebar puts Discover before Library and the search field is visible", async ({ page }) => {
+    await signedIn(page);
+    const sidebar = page.getByRole("navigation", { name: "Primary" });
+    const links = await sidebar.getByRole("link").allTextContents();
+    // The brand link home comes first, then the places in the approved order.
+    expect(links.slice(1, 3)).toEqual(["Discover", "Library"]);
+    await expect(page.getByRole("searchbox", { name: "Search this shelf" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sort and view" })).toBeVisible();
   });
 });

@@ -13,6 +13,7 @@ import (
 )
 
 func TestExternalLibraryMembershipAndProgressAPI(t *testing.T) {
+	t.Parallel()
 	store, err := externallibrary.Open(filepath.Join(t.TempDir(), "external.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -48,6 +49,7 @@ func TestExternalLibraryMembershipAndProgressAPI(t *testing.T) {
 }
 
 func TestExternalLibraryProgressAPIAcknowledgesSameReadiumPassage(t *testing.T) {
+	t.Parallel()
 	store, _ := externallibrary.Open("")
 	title, _ := store.Put("default", externallibrary.Title{ProviderID: "opds", SourceID: "catalogue", RemoteTitleID: "urn:book:one", Name: "One", ExecutionLocation: externallibrary.ExecutionDevice})
 	server := &multiServer{externalLibrary: store}
@@ -69,6 +71,7 @@ func TestExternalLibraryProgressAPIAcknowledgesSameReadiumPassage(t *testing.T) 
 }
 
 func TestExternalLibraryAPIRejectsRetiredExecutableProviders(t *testing.T) {
+	t.Parallel()
 	store, err := externallibrary.Open(filepath.Join(t.TempDir(), "external.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -84,6 +87,7 @@ func TestExternalLibraryAPIRejectsRetiredExecutableProviders(t *testing.T) {
 }
 
 func TestExternalLibraryAPIHidesRetiredProviderState(t *testing.T) {
+	t.Parallel()
 	store, _ := externallibrary.Open("")
 	legacy, err := store.Put("reader", externallibrary.Title{ProviderID: "legacy", SourceID: "source", RemoteTitleID: "one", Name: "Legacy", ExecutionLocation: externallibrary.ExecutionServer})
 	if err != nil {
@@ -103,6 +107,7 @@ func TestExternalLibraryAPIHidesRetiredProviderState(t *testing.T) {
 }
 
 func TestAndroidExternalLibraryRequiresDeviceToken(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Store: staticBackend{}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)

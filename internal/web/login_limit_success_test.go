@@ -10,6 +10,7 @@ import (
 // (or anyone sharing a proxy address with one) alternate nine wrong guesses against another account with one correct
 // sign-in, and never be locked out.
 func TestASuccessfulSignInDoesNotWipeTheFailuresBeforeIt(t *testing.T) {
+	t.Parallel()
 	handler := newSessionAuth("reader", "secret").wrap(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }), func(*http.Request) bool { return false })
 	attempt := func(password string) int {
 		request := httptest.NewRequest(http.MethodGet, "/opds", nil)

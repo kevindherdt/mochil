@@ -1,0 +1,107 @@
+/* ThemePreview — one appearance preview tile. Layout here, colours from the theme's own token values passed as
+   --preview-* custom properties by the component. Tokens only (L3). */
+.tile {
+  --preview-page: var(--color-bg);
+  --preview-nav: var(--color-nav);
+  --preview-artwork: var(--color-raised);
+  --preview-accent: var(--color-accent);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  width: 100%;
+  min-height: var(--chrome-touch-min);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-12);
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tile:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset);
+}
+
+.preview {
+  display: flex;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-10);
+  background: var(--preview-page);
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 26%;
+  padding: var(--space-8) var(--space-4);
+  background: var(--preview-nav);
+}
+
+.main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-8);
+}
+
+.artwork {
+  flex: 1 1 auto;
+  border-radius: var(--radius-6);
+  background: var(--preview-artwork);
+}
+
+.line {
+  height: var(--space-4);
+  border-radius: var(--radius-pill);
+}
+
+.lineAccent {
+  width: 100%;
+  background: var(--preview-accent);
+}
+
+.lineArtworkWide {
+  width: 78%;
+  background: var(--preview-artwork);
+}
+
+.lineArtworkNarrow {
+  width: 58%;
+  background: var(--preview-artwork);
+}
+
+.lineBarAccent {
+  width: 55%;
+  background: var(--preview-accent);
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  padding-bottom: var(--space-4);
+}
+
+.name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-size-13);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.check {
+  display: inline-flex;
+  color: var(--color-accent);
+}

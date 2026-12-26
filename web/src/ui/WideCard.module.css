@@ -1,0 +1,13 @@
+/* WideCard second line: the left detail shrinks and ellipsises, while the compact time left never shrinks. */
+.detail {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.time {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}

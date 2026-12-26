@@ -10,6 +10,7 @@ import (
 )
 
 func TestHermesChatDeleteKeepsPlayHistoryOnUpstreamFailure(t *testing.T) {
+	t.Parallel()
 	hermes := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "upstream failed", http.StatusInternalServerError)
 	}))
@@ -30,6 +31,7 @@ func TestHermesChatDeleteKeepsPlayHistoryOnUpstreamFailure(t *testing.T) {
 }
 
 func TestHermesChatDeleteRemovesPlayHistoryWhenUpstreamAccepts(t *testing.T) {
+	t.Parallel()
 	for _, status := range []int{http.StatusOK, http.StatusNotFound} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			hermes := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

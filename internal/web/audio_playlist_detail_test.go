@@ -14,6 +14,7 @@ import (
 )
 
 func TestAudioPlaylistDetailNamesAndAndroidForwarding(t *testing.T) {
+	t.Parallel()
 	m := newAudioCollectionTestServer(t)
 	for _, name := range []string{"Road / trip", "100%", "100%25", "Literal %2F", "日本語 + mix", "Trailing/"} {
 		if err := m.audioPlaylists.Put("reader", name, nil); err != nil {
@@ -46,6 +47,7 @@ func TestAudioPlaylistDetailNamesAndAndroidForwarding(t *testing.T) {
 }
 
 func TestAudioPlaylistDetailMatchesCollectionOrderAndFiltering(t *testing.T) {
+	t.Parallel()
 	m := newAudioCollectionTestServer(t)
 	root := t.TempDir()
 	for _, name := range []string{"First.mp3", "Second.mp3"} {

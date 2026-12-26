@@ -25,6 +25,15 @@
   line-height: 1.2;
 }
 
+/* A muted type word beside a page title ("Popular Movies"): secondary in size, weight and colour so the shelf's
+   own name stays the subject. */
+.label {
+  margin-left: var(--space-8);
+  color: var(--color-muted);
+  font-size: var(--font-size-14);
+  font-weight: 400;
+}
+
 /* A section label: the rank above a group of rows has to be legible as rank, and a 13px card title set 3px larger
    than the row names beneath it does not read as one — it reads as another row. Uppercase, muted and tracked gives
    the label its own voice, and it is the same treatment the sidebar group, the menu sections and the task list use,

@@ -103,7 +103,7 @@ describe("audio shelf resume positions", () => {
     const { container } = render(
       <PlayerProvider>
         <Probe />
-        <MediaShelf libraryId="podcasts" kind="podcasts" source="audio" card="music" q="" layout="list" noun="episodes" />
+        <MediaShelf libraryId="podcasts" source="audio" card="music" q="" layout="list" noun="episodes" />
       </PlayerProvider>,
     );
     fireEvent.click(screen.getByText("Half Heard"));
@@ -127,7 +127,7 @@ describe("audio shelf resume positions", () => {
     const { container } = render(
       <PlayerProvider>
         <Probe />
-        <MediaShelf libraryId="podcasts" kind="podcasts" source="audio" card="music" q="" layout="list" noun="episodes" />
+        <MediaShelf libraryId="podcasts" source="audio" card="music" q="" layout="list" noun="episodes" />
       </PlayerProvider>,
     );
     const audio = audioElement(container);
@@ -159,7 +159,7 @@ describe("audio shelf resume positions", () => {
     const { container } = render(
       <PlayerProvider>
         <Probe />
-        <MediaShelf libraryId="podcasts" kind="podcasts" source="audio" card="music" q="" layout="list" noun="episodes" />
+        <MediaShelf libraryId="podcasts" source="audio" card="music" q="" layout="list" noun="episodes" />
       </PlayerProvider>,
     );
     const audio = audioElement(container);
@@ -193,7 +193,6 @@ describe("audio shelf resume positions", () => {
         <Probe />
         <AudioGroupTracks
           libraryId="audiobooks"
-          kind="audiobooks"
           groupType="series"
           groupId="s1"
           layout="list"
@@ -225,7 +224,6 @@ describe("audio shelf resume positions", () => {
         <Probe />
         <AudioGroupTracks
           libraryId="audiobooks"
-          kind="audiobooks"
           groupType="series"
           groupId="s1"
           layout="list"

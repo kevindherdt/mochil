@@ -9,6 +9,7 @@ import (
 // title, and for movies a title is not unique: two copies of one film straddling a page boundary meant the next run
 // started after every target with that name, so the second copy was never offered.
 func TestATitleThatRepeatsIsNotSkippedByTheCursor(t *testing.T) {
+	t.Parallel()
 	targets := []videoMatchTarget{
 		{id: "a", name: "Dune"},
 		{id: "b", name: "Dune"},
@@ -39,6 +40,7 @@ func TestATitleThatRepeatsIsNotSkippedByTheCursor(t *testing.T) {
 
 // The same run through the keys the handler emits: whatever it puts in next_after must resume exactly after that item.
 func TestTheCursorResumesRightAfterTheLastTarget(t *testing.T) {
+	t.Parallel()
 	targets := []videoMatchTarget{{id: "a", name: "Dune"}, {id: "b", name: "Dune"}}
 	after := videoMatchKey(targets[0])
 	start := sort.Search(len(targets), func(i int) bool { return videoMatchKey(targets[i]) > after })

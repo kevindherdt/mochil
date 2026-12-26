@@ -32,6 +32,7 @@ func basicRequest(handler http.Handler, username, password string) int {
 }
 
 func TestBasicAuthChecksACorrectPasswordOncePerLifetime(t *testing.T) {
+	t.Parallel()
 	var checks atomic.Int32
 	auth, handler := basicClientAuth(t, func(username, password string) (accounts.Identity, bool) {
 		checks.Add(1)
@@ -60,6 +61,7 @@ func TestBasicAuthChecksACorrectPasswordOncePerLifetime(t *testing.T) {
 }
 
 func TestBasicAuthNeverCachesAWrongPassword(t *testing.T) {
+	t.Parallel()
 	var checks atomic.Int32
 	_, handler := basicClientAuth(t, func(username, password string) (accounts.Identity, bool) {
 		checks.Add(1)
@@ -85,6 +87,7 @@ func TestBasicAuthNeverCachesAWrongPassword(t *testing.T) {
 }
 
 func TestAccountChangesDiscardCachedBasicCredentials(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	handler, err := NewMulti(MultiConfig{
 		Username:     "owner",

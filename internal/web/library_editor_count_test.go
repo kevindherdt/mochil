@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"mochil/internal/bookcheck"
 	"mochil/internal/bookstats"
@@ -77,18 +76,17 @@ func countServer(t *testing.T) *multiServer {
 
 func waitForCounting(t *testing.T, server *multiServer) map[string]any {
 	t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		var status map[string]any
+	var status map[string]any
+	waitForCondition(t, "counting to finish", func() bool {
+		status = nil
 		_ = json.Unmarshal(editorCall(server, http.MethodGet, "/api/metadata/editor/count?library=books", "").Body.Bytes(), &status)
-		if status["status"] == "ready" || status["status"] == "failed" {
-			return status
-		}
-	}
-	t.Fatal("counting did not finish")
-	return nil
+		return status["status"] == "ready" || status["status"] == "failed"
+	})
+	return status
 }
 
 func TestCountingFillsTheWordsAndPagesColumnsAndSurvivesBooksThatCannotBeRead(t *testing.T) {
+	t.Parallel()
 	server := countServer(t)
 	if response := editorCall(server, http.MethodPost, "/api/metadata/editor/count", `{"library":"books"}`); response.Code != http.StatusAccepted {
 		t.Fatalf("start: %d %s", response.Code, response.Body)
@@ -107,6 +105,7 @@ func TestCountingFillsTheWordsAndPagesColumnsAndSurvivesBooksThatCannotBeRead(t 
 }
 
 func TestCountingOnlyTheChosenBooksAndNotAgainUnlessAsked(t *testing.T) {
+	t.Parallel()
 	server := countServer(t)
 	editorCall(server, http.MethodPost, "/api/metadata/editor/count", `{"library":"books","ids":["a2"]}`)
 	status := waitForCounting(t, server)

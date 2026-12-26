@@ -21,6 +21,7 @@ func smartCollectionRequest(server *multiServer, method, target, body string) *h
 }
 
 func TestSmartCollectionHoldsASearchAndStaysCurrent(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	created := smartCollectionRequest(server, http.MethodPost, "/api/collections", `{"name":"Herbert","library_id":"books","rule":{"author":"Frank Herbert"}}`)
 	if created.Code != http.StatusCreated {
@@ -56,6 +57,7 @@ func TestSmartCollectionHoldsASearchAndStaysCurrent(t *testing.T) {
 }
 
 func TestSmartCollectionRefusesEmptyRulesAndPickedBooks(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	if response := smartCollectionRequest(server, http.MethodPost, "/api/collections", `{"name":"Nothing","library_id":"books","rule":{"query":"  "}}`); response.Code != http.StatusBadRequest {
 		t.Fatalf("an empty search made a collection that would hold the whole library: %d", response.Code)
@@ -72,6 +74,7 @@ func TestSmartCollectionRefusesEmptyRulesAndPickedBooks(t *testing.T) {
 }
 
 func TestSmartCollectionShowsInThePluginToo(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	smartCollectionRequest(server, http.MethodPost, "/api/collections", `{"name":"Dune books","library_id":"books","rule":{"series":"Dune"}}`)
 	reader := server.readingAccount(httptest.NewRequest(http.MethodGet, "/", nil))
@@ -91,6 +94,7 @@ func TestSmartCollectionShowsInThePluginToo(t *testing.T) {
 }
 
 func TestSmartCollectionRulesFilterByReadingStateFormatTagAndAge(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	book := catalog.Book{Format: "epub", Tags: []string{"Sci-Fi", "Classic"}, Modified: now.AddDate(0, 0, -3)}
 	none, started, done := reading.Position{}, reading.Position{Fraction: .3}, reading.Position{Finished: true, Fraction: 1}
@@ -124,6 +128,7 @@ func TestSmartCollectionRulesFilterByReadingStateFormatTagAndAge(t *testing.T) {
 }
 
 func TestSmartCollectionByReadingStateUsesTheOwnersProgress(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	smartCollectionRequest(server, http.MethodPost, "/api/collections", `{"name":"Unread Dune","library_id":"books","rule":{"series":"Dune","status":"unread"}}`)
 	reader := server.readingAccount(httptest.NewRequest(http.MethodGet, "/", nil))
@@ -144,6 +149,7 @@ func TestSmartCollectionByReadingStateUsesTheOwnersProgress(t *testing.T) {
 }
 
 func TestGapSeriesFindsSkippedWholeVolumesOnly(t *testing.T) {
+	t.Parallel()
 	number := func(value float64) *float64 { return &value }
 	volume := func(series string, index *float64, role catalog.PublicationRole) catalogItem {
 		return catalogItem{LibraryID: "books", Book: catalog.Book{Series: series, SeriesIndex: index, PublicationRole: role}}
@@ -173,6 +179,7 @@ func TestGapSeriesFindsSkippedWholeVolumesOnly(t *testing.T) {
 }
 
 func TestSmartCollectionSearchCanBeChangedAndOnlyForSmartOnes(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	var smart, plain savedCollection
 	_ = json.Unmarshal(smartCollectionRequest(server, http.MethodPost, "/api/collections", `{"name":"Herbert","library_id":"books","rule":{"author":"Frank Herbert"}}`).Body.Bytes(), &smart)

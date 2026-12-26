@@ -20,6 +20,7 @@ func (p albumDownloadProber) Probe(path string) (audio.Metadata, error) {
 }
 
 func TestAudioGroupDownloadUsesOpaqueAlbumIdentity(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	for relative, body := range map[string]string{"Artist A/a1.flac": "artist a track one", "Artist A/a2.flac": "artist a track two", "Artist B/b1.flac": "artist b track"} {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, relative)), 0o750); err != nil {

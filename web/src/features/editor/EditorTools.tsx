@@ -13,10 +13,11 @@
 //      rewrites only the fields the book has nothing in, REPLACE rewrites what the match disagrees about.
 //
 // Nothing here writes metadata by itself. A tool that wrote directly would be a tool nobody dares run on 4 800 books.
+//
+// 24 Dec 2026: the open panel is a quiet Group/Row hairline block (no inline bordered surface or fill), the running
+// tool chip uses the shared Button `active` state, and error lines use Text tone="error".
 import { useEffect, useId, useMemo, useState } from "react";
-import { Search } from "lucide-react";
-import { toneInk } from "./tone";
-import { Button, FilterChips, Inline, Menu, Stack, Text, Toolbar } from "../../ui";
+import { Button, Divider, FilterChips, Group, IconButton, Inline, Menu, Row, Stack, Text, Toolbar } from "../../ui";
 import { MATCH_WRITABLE, useMatchFields } from "./matchFields";
 import { TasksPanel } from "./TasksPanel";
 import {
@@ -131,6 +132,7 @@ export function EditorTools({
   const [writeOutcome, setWriteOutcome] = useState<MetadataFileOutcome | undefined>(undefined);
   const [writeProblem, setWriteProblem] = useState<string | undefined>(undefined);
   const [writeOpen, setWriteOpen] = useState(false);
+  const writeId = useId();
 
   const available = TOOLS.filter((tool) => tool.needs === undefined || (hermes.helper && hermes[tool.needs]));
   const scope = selected.length > 0 ? selected : undefined;
@@ -301,17 +303,20 @@ export function EditorTools({
           </Text>
         )}
         {running !== undefined && (
-          <Button variant="secondary" onClick={() => void stop()}>
-            Stop
-          </Button>
+          <IconButton icon="stop" variant="danger" label="Stop" onClick={() => void stop()} />
         )}
         {running === undefined && summary !== undefined && <Text size="11" muted>{summary}</Text>}
         <div style={{ flex: 1 }} />
         {/* The one door to what the tools found. Each row carries its own counts and actions; nothing here stages
             anything by itself. */}
-        <Button variant="secondary" aria-expanded={tasksOpen} aria-controls={tasksId} onClick={() => setTasksOpen(!tasksOpen)}>
-          Tasks
-        </Button>
+        <IconButton
+          icon="listChecks"
+          label="Tasks"
+          active={tasksOpen}
+          expanded={tasksOpen}
+          controls={tasksId}
+          onClick={() => setTasksOpen(!tasksOpen)}
+        />
         {canReplace && (fillCount > 0 || replaceCount > 0) && (
           <FilterChips
             items={[
@@ -364,149 +369,161 @@ export function EditorTools({
       )}
 
       {open && (
-        <div style={{ border: "1px solid var(--color-line)", borderRadius: "var(--radius-12)", padding: "var(--space-8) var(--space-12)", background: "var(--color-surface)" }}>
-          <Stack gap={8}>
-            {/* One compact row: a chip per tool, the explanation on hover. Four cards with two lines of prose each ate
-                half the screen the table needed — Kevin: "declutter... so we can use a lot of free space to actually
-                show the table". */}
-            <Toolbar gap={8}>
-              <Text size="11" muted>
-                Runs on the server against {scopeLabel}; nothing is written until you save.
-              </Text>
-              <div style={{ flex: 1 }} />
-              {available.map((tool) =>
-                // The ISBN tool asks a second question — whether to read the books that already have a number — so it
-                // carries that choice on itself. A checkbox that only ever applies to one of four tools was the panel's
-                // one piece of permanent clutter.
-                tool.id === "isbn" ? (
-                  <span key={tool.id} title={tool.hint}>
-                    <Menu
-                      icon={Search}
-                      text={tool.short}
-                      label={`${tool.label}: ${tool.hint}`}
-                      // Every other tool stops while one runs. This one did not, and starting an ISBN job mid-matches
-                      // tore down the matches job's polling: its Stop button vanished and its results never refreshed.
-                      disabled={running !== undefined}
-                      items={[
-                        { id: "new", label: "Books without an ISBN" },
-                        { id: "recheck", label: "Also re-read books that have one" },
-                      ]}
-                      onSelect={(id) => void start("isbn", { recheck: id === "recheck" })}
-                    />
-                  </span>
-                ) : (
-                  <Button
-                    key={tool.id}
-                    variant="secondary"
-                    title={tool.hint}
-                    disabled={running !== undefined}
-                    onClick={() => void start(tool.id)}
-                    style={running === tool.id ? { borderColor: "var(--color-accent)", color: "var(--color-accent)" } : undefined}
-                  >
-                    {tool.short}
-                  </Button>
-                ),
-              )}
-              {!calibre && (
-                <Button
-                  variant="secondary"
-                  title="Write a metadata.opf beside each selected book from the saved metadata: Calibre reads it when it adds a folder. Opening this does not write anything."
-                  aria-expanded={writeOpen}
-                  onClick={() => setWriteOpen(!writeOpen)}
-                >
-                  Write metadata…
-                </Button>
-              )}
-            </Toolbar>
-
-            <Inline gap={16} align="center" wrap>
-              {calibre && (
+        <Group>
+          <Row>
+            <Stack gap={8}>
+              {/* One compact row: a chip per tool, the explanation on hover. Four cards with two lines of prose each ate
+                  half the screen the table needed — Kevin: "declutter... so we can use a lot of free space to actually
+                  show the table". */}
+              <Toolbar gap={8}>
                 <Text size="11" muted>
-                  Calibre owns this library's folders and its own metadata.opf, so writing files stays Calibre's job.
+                  Runs on the server against {scopeLabel}; nothing is written until you save.
                 </Text>
-              )}
-              {available.length < TOOLS.length && (
-                <Text size="11" muted>
-                  “Ask Hermes” needs a helper model — Settings → Hermes.
-                </Text>
-              )}
-            </Inline>
-
-            {writeOpen && !calibre && (
-              <div style={{ border: "1px solid var(--color-line)", borderRadius: "var(--radius-8)", padding: "var(--space-8) var(--space-12)" }}>
-                <Stack gap={4}>
-                  <Text size="11" muted>
-                    Writes metadata.opf beside each selected book from what is saved — Calibre reads it when it adds the
-                    folder. Nothing is written into a library Mochil does not own.
-                  </Text>
-                  <Inline gap={16} align="center" wrap>
-                    <label style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", fontSize: "var(--font-size-11)" }}>
-                      <input type="checkbox" checked={embed} onChange={(event) => setEmbed(event.target.checked)} />
-                      <span title="Also write the fields into the EPUB itself, so the file carries them with no sidecar beside it.">
-                        Also into the EPUB
-                      </span>
-                    </label>
-                    <label style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", fontSize: "var(--font-size-11)" }}>
-                      <input
-                        type="checkbox"
-                        checked={overwriteSidecar}
-                        onChange={(event) => setOverwriteSidecar(event.target.checked)}
+                <div style={{ flex: 1 }} />
+                {available.map((tool) =>
+                  // The ISBN tool asks a second question — whether to read the books that already have a number — so it
+                  // carries that choice on itself. A checkbox that only ever applies to one of four tools was the panel's
+                  // one piece of permanent clutter.
+                  tool.id === "isbn" ? (
+                    <span key={tool.id} title={tool.hint}>
+                      <Menu
+                        icon="search"
+                        text={tool.short}
+                        label={`${tool.label}: ${tool.hint}`}
+                        // Every other tool stops while one runs. This one did not, and starting an ISBN job mid-matches
+                        // tore down the matches job's polling: its Stop button vanished and its results never refreshed.
+                        disabled={running !== undefined}
+                        items={[
+                          { id: "new", label: "Books without an ISBN" },
+                          { id: "recheck", label: "Also re-read books that have one" },
+                        ]}
+                        onSelect={(id) => void start("isbn", { recheck: id === "recheck" })}
                       />
-                      <span title="A metadata.opf that is already beside a book may be Calibre's, so it is left alone unless this is ticked.">
-                        Replace an existing one
-                      </span>
-                    </label>
-                  </Inline>
-                  <Inline gap={8} align="center" wrap>
+                    </span>
+                  ) : (
                     <Button
+                      key={tool.id}
                       variant="secondary"
-                      disabled={selected.length === 0 || selected.length > 100 || pending > 0 || writing}
-                      onClick={() => void writeFiles()}
+                      active={running === tool.id}
+                      title={tool.hint}
+                      disabled={running !== undefined}
+                      onClick={() => void start(tool.id)}
                     >
-                      {writing ? "Writing…" : `Write for ${selected.length} book${selected.length === 1 ? "" : "s"}`}
+                      {tool.short}
                     </Button>
-                    {pending > 0 && (
-                      <Text size="11" muted>
-                        Save the pending changes first — this writes what is saved.
-                      </Text>
-                    )}
-                    {pending === 0 && selected.length === 0 && (
-                      <Text size="11" muted>
-                        Select the books to write.
-                      </Text>
-                    )}
-                    {selected.length > 100 && (
-                      <Text size="11" muted>
-                        100 books at a time.
-                      </Text>
-                    )}
-                    {writeOutcome !== undefined && (
-                      <Text size="11" muted>
-                        {writeOutcome.summary.written} written
-                        {writeOutcome.summary.exists > 0 ? `, ${writeOutcome.summary.exists} already there` : ""}
-                        {writeOutcome.summary.failed > 0 ? `, ${writeOutcome.summary.failed} failed` : ""}
-                      </Text>
-                    )}
-                  </Inline>
-                  {writeProblem !== undefined && (
-                    <div style={{ fontSize: "var(--font-size-11)", color: toneInk("poor") }}>{writeProblem}</div>
-                  )}
-                  {writeOutcome?.results
-                    .filter((entry) => entry.status === "failed")
-                    .slice(0, 3)
-                    .map((entry) => (
-                      <Text key={entry.id} size="11" muted>
-                        {entry.title}: {entry.message}
-                      </Text>
-                    ))}
-                </Stack>
-              </div>
-            )}
+                  ),
+                )}
+                {!calibre && (
+                  <IconButton
+                    icon="document"
+                    label="Write metadata"
+                    tooltip="Write metadata.opf"
+                    active={writeOpen}
+                    expanded={writeOpen}
+                    controls={writeId}
+                    onClick={() => setWriteOpen(!writeOpen)}
+                  />
+                )}
+              </Toolbar>
 
-            {problem !== undefined && <div style={{ fontSize: "var(--font-size-11)", color: toneInk("poor") }}>{problem}</div>}
-            {job !== undefined && job.error !== "" && <Text size="11">{job.error}</Text>}
-          </Stack>
-        </div>
+              <Inline gap={16} align="center" wrap>
+                {calibre && (
+                  <Text size="11" muted>
+                    Calibre owns this library's folders and its own metadata.opf, so writing files stays Calibre's job.
+                  </Text>
+                )}
+                {available.length < TOOLS.length && (
+                  <Text size="11" muted>
+                    “Ask Hermes” needs a helper model — Settings → Hermes.
+                  </Text>
+                )}
+              </Inline>
+
+              {writeOpen && !calibre && (
+                <Stack gap={8}>
+                  <Divider />
+                  <div id={writeId}>
+                    <Stack gap={4}>
+                      <Text size="11" muted>
+                        Writes metadata.opf beside each selected book from what is saved — Calibre reads it when it adds the
+                        folder. Nothing is written into a library Mochil does not own.
+                      </Text>
+                      <Inline gap={16} align="center" wrap>
+                        <label style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", fontSize: "var(--font-size-11)" }}>
+                          <input type="checkbox" checked={embed} onChange={(event) => setEmbed(event.target.checked)} />
+                          <span title="Also write the fields into the EPUB itself, so the file carries them with no sidecar beside it.">
+                            Also into the EPUB
+                          </span>
+                        </label>
+                        <label style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", fontSize: "var(--font-size-11)" }}>
+                          <input
+                            type="checkbox"
+                            checked={overwriteSidecar}
+                            onChange={(event) => setOverwriteSidecar(event.target.checked)}
+                          />
+                          <span title="A metadata.opf that is already beside a book may be Calibre's, so it is left alone unless this is ticked.">
+                            Replace an existing one
+                          </span>
+                        </label>
+                      </Inline>
+                      <Inline gap={8} align="center" wrap>
+                        <Button
+                          variant="secondary"
+                          disabled={selected.length === 0 || selected.length > 100 || pending > 0 || writing}
+                          onClick={() => void writeFiles()}
+                        >
+                          {writing ? "Writing…" : `Write ${selected.length} book${selected.length === 1 ? "" : "s"}`}
+                        </Button>
+                        {pending > 0 && (
+                          <Text size="11" muted>
+                            Save the pending changes first — this writes what is saved.
+                          </Text>
+                        )}
+                        {pending === 0 && selected.length === 0 && (
+                          <Text size="11" muted>
+                            Select the books to write.
+                          </Text>
+                        )}
+                        {selected.length > 100 && (
+                          <Text size="11" muted>
+                            100 books at a time.
+                          </Text>
+                        )}
+                        {writeOutcome !== undefined && (
+                          <Text size="11" muted>
+                            {writeOutcome.summary.written} written
+                            {writeOutcome.summary.exists > 0 ? `, ${writeOutcome.summary.exists} already there` : ""}
+                            {writeOutcome.summary.failed > 0 ? `, ${writeOutcome.summary.failed} failed` : ""}
+                          </Text>
+                        )}
+                      </Inline>
+                      {writeProblem !== undefined && (
+                        <Text size="11" tone="error">
+                          {writeProblem}
+                        </Text>
+                      )}
+                      {writeOutcome?.results
+                        .filter((entry) => entry.status === "failed")
+                        .slice(0, 3)
+                        .map((entry) => (
+                          <Text key={entry.id} size="11" muted>
+                            {entry.title}: {entry.message}
+                          </Text>
+                        ))}
+                    </Stack>
+                  </div>
+                </Stack>
+              )}
+
+              {problem !== undefined && (
+                <Text size="11" tone="error">
+                  {problem}
+                </Text>
+              )}
+              {job !== undefined && job.error !== "" && <Text size="11">{job.error}</Text>}
+            </Stack>
+          </Row>
+        </Group>
       )}
     </Stack>
   );

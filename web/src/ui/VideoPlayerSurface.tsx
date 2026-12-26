@@ -9,8 +9,8 @@
 // Colours are declared as local custom properties rather than raw values on a background: a player's ground is black
 // and its chrome is white over a scrim whatever palette the app uses (the same reasoning that allows #fff over cover
 // art), and law L3 wants each such value in one named place.
-import type { ReactNode } from "react";
-import { ArrowLeft, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, Settings2 } from "lucide-react";
+import type { ReactNode, Ref } from "react";
+import { IconButton } from "./IconButton";
 import styles from "./VideoPlayerSurface.module.css";
 
 export interface VideoPlayerSurfaceProps {
@@ -18,6 +18,12 @@ export interface VideoPlayerSurfaceProps {
   video: ReactNode;
   title: string;
   ready: boolean;
+  /** A transient, non-fatal line drawn over the live player (e.g. the browser blocked autoplay). */
+  notice?: ReactNode;
+  /** Subtitle preparation state drawn over the player; loading is pointer-transparent, failure carries a retry icon. */
+  subtitleNotice?: ReactNode;
+  /** Blocking playback error, drawn over the still-mounted video so native fullscreen and Retry stay usable. */
+  error?: ReactNode;
   playing: boolean;
   controlsVisible: boolean;
   fullscreen: boolean;
@@ -47,6 +53,8 @@ export interface VideoPlayerSurfaceProps {
   captions?: ReactNode;
   /** Called on any pointer movement; the feature decides whether that reveals the controls. */
   onWake: () => void;
+  /** The player box, so the feature can ask this shell element for fullscreen. */
+  containerRef?: Ref<HTMLDivElement>;
 }
 
 /** "1:04:09" — hours only when there are any, so a sitcom does not read as "0:21:30". */
@@ -64,6 +72,9 @@ export function VideoPlayerSurface({
   video,
   title,
   ready,
+  notice,
+  subtitleNotice,
+  error,
   playing,
   controlsVisible,
   fullscreen,
@@ -83,11 +94,13 @@ export function VideoPlayerSurface({
   overlay,
   captions,
   onWake,
+  containerRef,
 }: VideoPlayerSurfaceProps) {
   const playedPercent = duration > 0 ? (position / duration) * 100 : 0;
 
   return (
     <div
+      ref={containerRef}
       className={controlsVisible ? styles.player : `${styles.player} ${styles.idle}`}
       style={cueVars}
       onPointerMove={onWake}
@@ -96,27 +109,44 @@ export function VideoPlayerSurface({
       {video}
 
       {!ready && <div className={styles.spinner}>Opening…</div>}
+      {notice !== undefined && (
+        <div className={styles.notice} role="status">
+          {notice}
+        </div>
+      )}
 
       {!playing && ready && (
-        <button type="button" className={styles.centrePlay} onClick={onTogglePlay} aria-label="Play">
-          <Play size={40} fill="currentColor" />
-        </button>
+        <IconButton
+          icon="play"
+          variant="primary"
+          size="primary"
+          label="Play"
+          className={styles.centrePlay}
+          onClick={onTogglePlay}
+        />
       )}
 
       {captions}
 
+      {subtitleNotice !== undefined && (
+        <div className={styles.subtitleNotice} role="status" aria-live="polite">
+          {subtitleNotice}
+        </div>
+      )}
+
       <div className={styles.topBar}>
-        <button type="button" className={styles.iconButton} onClick={onBack} aria-label="Back">
-          <ArrowLeft size={20} />
-        </button>
+        <IconButton icon="back" label="Back" className={styles.iconButton} onClick={onBack} />
         <div className={styles.titleBlock}>
           <span className={styles.title}>{title}</span>
         </div>
         <div className={styles.topActions}>
           {menus}
-          <button type="button" className={styles.iconButton} onClick={onOpenSettings} aria-label="Playback settings">
-            <Settings2 size={20} />
-          </button>
+          <IconButton
+            icon="settings"
+            label="Playback settings"
+            className={styles.iconButton}
+            onClick={onOpenSettings}
+          />
         </div>
       </div>
 
@@ -153,30 +183,58 @@ export function VideoPlayerSurface({
         <div className={styles.transportRow}>
           <div />
           <div className={styles.transport}>
-            <button type="button" className={styles.iconButton} onClick={() => onSeekBy(-15)} aria-label="Back 15 seconds">
-              <RotateCcw size={22} />
-            </button>
-            <button
-              type="button"
+            <IconButton
+              icon="skipBack"
+              size="control"
+              badge="15"
+              label="Back 15 seconds"
+              tooltip="Back 15 seconds"
+              className={styles.iconButton}
+              onClick={() => onSeekBy(-15)}
+            />
+            <IconButton
+              icon={playing ? "pause" : "play"}
+              variant="primary"
+              size="primary"
+              label={playing ? "Pause" : "Play"}
+              progress={duration > 0 ? position / duration : undefined}
               className={styles.playButton}
               onClick={onTogglePlay}
-              aria-label={playing ? "Pause" : "Play"}
-            >
-              {playing ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" />}
-            </button>
-            <button type="button" className={styles.iconButton} onClick={() => onSeekBy(15)} aria-label="Forward 15 seconds">
-              <RotateCw size={22} />
-            </button>
+            />
+            <IconButton
+              icon="skipForward"
+              size="control"
+              badge="15"
+              label="Forward 15 seconds"
+              tooltip="Forward 15 seconds"
+              className={styles.iconButton}
+              onClick={() => onSeekBy(15)}
+            />
           </div>
           <div className={styles.transportEnd}>
-            <button type="button" className={styles.iconButton} onClick={onToggleFullscreen} aria-label="Fullscreen">
-              {fullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
-            </button>
+            <IconButton
+              icon={fullscreen ? "unfullscreen" : "fullscreen"}
+              label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+              pressed={fullscreen}
+              className={styles.iconButton}
+              onClick={onToggleFullscreen}
+            />
           </div>
         </div>
       </div>
 
       {overlay}
+
+      {error !== undefined && (
+        <div className={styles.errorOverlay} role="alert">
+          <div className={styles.errorPanel}>{error}</div>
+        </div>
+      )}
     </div>
   );
+}
+
+/** The full-screen error/loading state of the player route (bare shell). Shared so features own no layout. */
+export function VideoPlayerMessage({ children }: { children: ReactNode }) {
+  return <div className={styles.message}>{children}</div>;
 }

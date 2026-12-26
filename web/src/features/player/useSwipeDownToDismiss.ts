@@ -54,7 +54,7 @@ export function useSwipeDownToDismiss(onDismiss: () => void): SwipeHandlers {
       transform: `translateY(${dragY}px)`,
       // No easing while the finger is down — it must track 1:1; the snap-back on release is the only animated
       // part, and only that part needs a duration.
-      transition: dragging ? "none" : "transform 150ms ease-out",
+      transition: dragging ? "none" : "transform var(--duration-fast) var(--ease)",
     },
   };
 }

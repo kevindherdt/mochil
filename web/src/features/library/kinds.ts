@@ -4,29 +4,28 @@
 //
 // There is deliberately no label/tag here: cards no longer carry a text pill under the author (Kevin, 22 Nov
 // 2026 — the kind is an icon on the cover instead), so a kind maps to exactly one thing, its glyph.
-import type { ComponentType } from "react";
-import { BookOpen, Headphones, Clapperboard, BookImage, FileText, Music2, Mic } from "lucide-react";
+import type { IconName } from "../../ui/icons";
 
 export interface KindMeta {
-  icon: ComponentType<{ size?: number }>;
+  icon: IconName;
 }
 
 const KIND_META: Record<string, KindMeta> = {
-  books: { icon: BookOpen },
-  audio: { icon: Headphones },
-  audiobooks: { icon: Headphones },
-  video: { icon: Clapperboard },
-  movies: { icon: Clapperboard },
-  tv: { icon: Clapperboard },
-  anime: { icon: Clapperboard },
-  manga: { icon: BookImage },
-  comics: { icon: BookImage },
-  documents: { icon: FileText },
-  music: { icon: Music2 },
-  podcasts: { icon: Mic },
+  books: { icon: "book" },
+  audiobooks: { icon: "audiobook" },
+  audio: { icon: "audiobook" },
+  video: { icon: "video" },
+  movies: { icon: "video" },
+  tv: { icon: "video" },
+  anime: { icon: "video" },
+  manga: { icon: "comics" },
+  comics: { icon: "comics" },
+  documents: { icon: "document" },
+  music: { icon: "music" },
+  podcasts: { icon: "podcast" },
 };
 
-const DEFAULT_META: KindMeta = { icon: BookOpen };
+const DEFAULT_META: KindMeta = { icon: "book" };
 
 export function kindMeta(kind: string): KindMeta {
   return KIND_META[kind.toLowerCase()] ?? DEFAULT_META;
@@ -39,14 +38,14 @@ export function kindMeta(kind: string): KindMeta {
  * same problem by falling back to the library id, and this ports that rule (id patterns first, since they are more
  * specific, then kind).
  */
-export function libraryIcon(kind: string, id: string): ComponentType<{ size?: number }> {
+export function libraryIcon(kind: string, id: string): IconName {
   const k = kind.toLowerCase();
   const i = id.toLowerCase();
-  if (/audiobook|storyteller|podcast|audio/.test(i)) return k === "podcasts" ? Mic : Headphones;
-  if (/movie|series|tv|film|anime/.test(i)) return Clapperboard;
-  if (/manga|comic/.test(i)) return BookImage;
-  if (/music|album|song/.test(i)) return Music2;
-  if (/test|text|scripture|doc|paper/.test(i)) return FileText;
+  if (/audiobook|storyteller|podcast|audio/.test(i)) return k === "podcasts" ? "podcast" : "audiobook";
+  if (/movie|series|tv|film|anime/.test(i)) return "video";
+  if (/manga|comic/.test(i)) return "comics";
+  if (/music|album|song/.test(i)) return "music";
+  if (/test|text|scripture|doc|paper/.test(i)) return "document";
   return kindMeta(k).icon;
 }
 
@@ -98,6 +97,48 @@ export function shelfSource(kind: string): ShelfSource {
   }
 }
 
+/** The muted type word a video shelf carries beside its name: movies → Movies, tv → Shows, anime → Anime,
+ *  video → Videos. Every other kind is not a video shelf and has no type label. An inferred-kind Jellyfin view
+ *  (an untyped folder of loose files) is labelled Files instead of guessing Shows/Movies. */
+export function videoTypeLabel(kind: string, inferred = false): string | undefined {
+  let label: string | undefined;
+  switch (kind.toLowerCase()) {
+    case "movies":
+      label = "Movies";
+      break;
+    case "tv":
+      label = "Shows";
+      break;
+    case "anime":
+      label = "Anime";
+      break;
+    case "video":
+      label = "Videos";
+      break;
+    default:
+      return undefined;
+  }
+  return inferred ? "Files" : label;
+}
+
+/** The type label to show beside a shelf's name, or undefined when the name already says it ("Movies", "TV",
+ *  "Series", "Film", "Anime", …). Synonyms count as already saying it: "series"/"tv" for Shows, "film"/"movie"
+ *  for Movies, and "file" for an inferred-kind Jellyfin view's Files label. */
+export function videoShelfTypeLabel(name: string, kind: string, inferred = false): string | undefined {
+  const label = videoTypeLabel(kind, inferred);
+  if (label === undefined) return undefined;
+  const lower = name.toLowerCase();
+  const synonyms: Record<string, string[]> = {
+    Movies: ["movie", "film"],
+    Shows: ["show", "series", "tv"],
+    Anime: ["anime"],
+    Videos: ["video"],
+    Files: ["file"],
+  };
+  if ((synonyms[label] ?? []).some((word) => lower.includes(word))) return undefined;
+  return label;
+}
+
 /** Whether this screen can browse the shelf at all (everything except a notes vault). */
 export function isShelvable(kind: string): boolean {
   return cardFamily(kind) !== "none";
@@ -107,6 +148,15 @@ export function isShelvable(kind: string): boolean {
     these (library-pills.js's isNotesShelf) — the new switcher must match, or a vault landed as the first pill
     and as the app's landing view. */
 const NOTE_KINDS = new Set(["vault", "notes", "wiki"]);
+
+/** Server-side Jellyfin library ids carry this prefix (internal/jellyfinsource.LibraryIDPrefix). The legacy
+ *  `jellyfin:` prefix is reserved for the Android app's on-device source, and these libraries have no TMDB match
+ *  pencil or metadata overrides. */
+export const JELLYFIN_SERVER_LIBRARY_PREFIX = "jellyfin-srv:";
+
+export function isJellyfinServerLibrary(libraryId: string | undefined): boolean {
+  return libraryId !== undefined && libraryId.startsWith(JELLYFIN_SERVER_LIBRARY_PREFIX);
+}
 
 export function isNoteShelf(kind: string): boolean {
   return NOTE_KINDS.has(kind.toLowerCase());

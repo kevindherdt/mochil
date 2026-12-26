@@ -34,17 +34,21 @@ func NewFFmpegSubtitleExtractor(command string, timeout time.Duration) (*FFmpegS
 }
 
 type boundedWriter struct {
-	bytes.Buffer
-	remaining int
+	buffer     bytes.Buffer
+	remaining  int
+	overflowed bool
 }
 
 func (w *boundedWriter) Write(data []byte) (int, error) {
 	if len(data) > w.remaining {
-		return 0, errors.New("subtitle output exceeded limit")
+		w.overflowed = true
+		return 0, errSubtitleOutputLimit
 	}
 	w.remaining -= len(data)
-	return w.Buffer.Write(data)
+	return w.buffer.Write(data)
 }
+
+func (w *boundedWriter) Bytes() []byte { return w.buffer.Bytes() }
 
 func (e *FFmpegSubtitleExtractor) Extract(parent context.Context, input *os.File, streamIndex int) ([]byte, error) {
 	if input == nil || streamIndex < 0 {
@@ -57,13 +61,17 @@ func (e *FFmpegSubtitleExtractor) Extract(parent context.Context, input *os.File
 	command := exec.CommandContext(ctx, e.command, "-v", "error", "-nostdin", "-i", "/proc/self/fd/3", "-map", "0:"+strconv.Itoa(streamIndex), "-f", "webvtt", "pipe:1")
 	command.ExtraFiles = []*os.File{input}
 	command.Stdout, command.Stderr = output, stderr
-	if err := command.Run(); err != nil {
+	runErr := command.Run()
+	if output.overflowed || errors.Is(runErr, errSubtitleOutputLimit) {
+		return nil, errSubtitleOutputLimit
+	}
+	if runErr != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
 		message := strings.TrimSpace(stderr.String())
 		if message == "" {
-			message = err.Error()
+			message = runErr.Error()
 		}
 		return nil, errors.New(message)
 	}

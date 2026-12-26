@@ -34,6 +34,8 @@ const bookDetailSchema = z.extend(bookSchema, {
   description: z.optional(z.string()),
   publisher: z.optional(z.string()),
   published: z.optional(z.string()),
+  /** Optional landscape backdrop when the library/provider sends one; the detail header falls back to the poster. */
+  backdrop_url: z.optional(z.string()),
   read_url: z.string(),
   size: z.optional(z.number()),
 });

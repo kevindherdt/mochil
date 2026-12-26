@@ -43,6 +43,7 @@ func avatarFixture(t *testing.T) (*multiServer, string) {
 }
 
 func TestAvatarModelsAreFoundAndSelectionIsSaved(t *testing.T) {
+	t.Parallel()
 	m, _ := avatarFixture(t)
 	w := httptest.NewRecorder()
 	m.apiAvatar(w, httptest.NewRequest(http.MethodGet, "/api/avatar/models", nil))
@@ -77,6 +78,7 @@ func TestAvatarModelsAreFoundAndSelectionIsSaved(t *testing.T) {
 }
 
 func TestAvatarFilesAreServedSafely(t *testing.T) {
+	t.Parallel()
 	m, _ := avatarFixture(t)
 	get := func(target string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
@@ -104,6 +106,7 @@ func TestAvatarFilesAreServedSafely(t *testing.T) {
 }
 
 func TestAvatarIsAdministratorOnlyAndAModule(t *testing.T) {
+	t.Parallel()
 	for _, path := range []string{"/api/avatar/models", "/api/avatar/files/x/y.json", "/api/avatar/select", "/api/avatar/core"} {
 		if !administratorOnly(path, http.MethodGet) {
 			t.Fatalf("%s must be administrators only", path)
@@ -115,6 +118,7 @@ func TestAvatarIsAdministratorOnlyAndAModule(t *testing.T) {
 }
 
 func TestAvatarKeepsAVoicePerModel(t *testing.T) {
+	t.Parallel()
 	m, _ := avatarFixture(t)
 	put := func(body string) int {
 		w := httptest.NewRecorder()

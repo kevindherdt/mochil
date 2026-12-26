@@ -19,6 +19,7 @@ func (w *failingWriter) Write(p []byte) (int, error) {
 // fail, and the upstream Content-Length has already been sent, so a cache write failure used to end the
 // reader's stream early — a truncated book that the client had every reason to think was complete.
 func TestCacheSinkKeepsTheDownloadGoingWhenTheCacheFails(t *testing.T) {
+	t.Parallel()
 	cache := &failingWriter{}
 	var download strings.Builder
 	sink := &cacheSink{writer: cache}
@@ -39,6 +40,7 @@ func TestCacheSinkKeepsTheDownloadGoingWhenTheCacheFails(t *testing.T) {
 }
 
 func TestCacheSinkReportsNoFailureWhenTheCacheKeepsUp(t *testing.T) {
+	t.Parallel()
 	var cache, download strings.Builder
 	sink := &cacheSink{writer: &cache}
 	if _, err := io.Copy(io.MultiWriter(&download, sink), strings.NewReader("page one")); err != nil {

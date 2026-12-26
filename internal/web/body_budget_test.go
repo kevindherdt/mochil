@@ -34,7 +34,7 @@ func TestStalledJSONBodyIsReleasedWithinItsBudget(t *testing.T) {
 		if err == nil {
 			t.Fatal("a stalled body must fail")
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(testWaitLimit):
 		t.Fatal("the handler was still waiting for the body after its budget")
 	}
 }

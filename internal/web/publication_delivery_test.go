@@ -18,6 +18,7 @@ import (
 // its expiry clock, so the validator changed at the cache transition and then advanced on every read: a resumed
 // download's If-Range never matched, and If-Modified-Since never produced a 304.
 func TestACachedDownloadKeepsOneValidatorSoResumeWorks(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	modified := time.Date(2026, 11, 20, 9, 30, 0, 0, time.UTC)
 	backend := staticBackend{books: []catalog.Book{{

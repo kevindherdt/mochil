@@ -11,6 +11,7 @@ import (
 // instead of once per 1 000-row chunk. Measured on the 5 544-book `test` library before this existed: six requests at
 // ~80 ms each, about 400 ms of the ~485 ms the screen took to load, every one of them rebuilding an identical list.
 func TestAskingForEveryRowReturnsThemAllInOnePage(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 
 	oneShot := listEditor(t, server, "&limit=all")
@@ -29,6 +30,7 @@ func TestAskingForEveryRowReturnsThemAllInOnePage(t *testing.T) {
 // A library larger than the payload cap must not silently truncate: the response says how many rows exist, and what it
 // sent is the first slice of them, which is exactly what the client's fallback compares to decide to keep chunking.
 func TestOneShotIsCappedButStillReportsTheRealTotal(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 
 	// The cap is a package constant; assert the invariant rather than the number, so raising it cannot quietly break
@@ -49,6 +51,7 @@ func TestOneShotIsCappedButStillReportsTheRealTotal(t *testing.T) {
 // `limit=all` must not turn into "no limit" for a bad value: anything unparseable still gets the default page, and the
 // offset still slices, so a client cannot ask for row 9 000 of a 5-row library and get a panic.
 func TestAnOffsetPastTheEndIsEmptyRatherThanOutOfRange(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	response := editorCall(server, http.MethodGet, fmt.Sprintf("/api/metadata/editor/books?library=books&limit=all&offset=%d", 9999), "")
 	if response.Code != http.StatusOK {

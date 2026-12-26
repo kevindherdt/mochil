@@ -16,6 +16,7 @@ import (
 // entry. Both passes need the same book list, so the handler must compute it
 // once per library and reuse it.
 func TestOPDSRootClonesEachLibraryOnlyOnce(t *testing.T) {
+	t.Parallel()
 	books := &versionedStaticBackend{staticBackend: staticBackend{books: []catalog.Book{{ID: "one", Title: "One"}}}, version: 1}
 	manga := &versionedStaticBackend{staticBackend: staticBackend{books: []catalog.Book{{ID: "two", Title: "Two"}}}, version: 1}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{

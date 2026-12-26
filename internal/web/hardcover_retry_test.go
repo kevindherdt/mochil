@@ -13,6 +13,7 @@ import (
 )
 
 func TestARetryComesAroundLaterEachTimeAndThenStops(t *testing.T) {
+	t.Parallel()
 	retries := newHardcoverRetries()
 	finished := hardcoverJob{account: "reader", library: "books", book: "a1", event: reading.Finished}
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
@@ -33,6 +34,7 @@ func TestARetryComesAroundLaterEachTimeAndThenStops(t *testing.T) {
 }
 
 func TestOnlyWhatWouldBeLostIsRetried(t *testing.T) {
+	t.Parallel()
 	retries := newHardcoverRetries()
 	now := time.Now()
 	retries.failed(hardcoverJob{account: "reader", library: "books", book: "a1", event: reading.Reading}, now)
@@ -47,6 +49,7 @@ func TestOnlyWhatWouldBeLostIsRetried(t *testing.T) {
 }
 
 func TestAJobThatWentThroughOrWasReplacedIsForgotten(t *testing.T) {
+	t.Parallel()
 	retries := newHardcoverRetries()
 	job := hardcoverJob{account: "reader", library: "books", book: "a1", event: reading.Reading, progress: .4, isProgress: true}
 	retries.failed(job, time.Now())
@@ -57,6 +60,7 @@ func TestAJobThatWentThroughOrWasReplacedIsForgotten(t *testing.T) {
 }
 
 func TestADueJobIsNotHandedOutAgainBeforeItsResultIsKnown(t *testing.T) {
+	t.Parallel()
 	retries := newHardcoverRetries()
 	job := hardcoverJob{account: "reader", library: "books", book: "a1", event: reading.Finished}
 	now := time.Now()

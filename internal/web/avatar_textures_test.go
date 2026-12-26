@@ -26,9 +26,10 @@ func writeTexture(t *testing.T, path string, width, height int) {
 }
 
 func TestABigAvatarTextureIsServedSmallerAndASmallOneIsLeftAlone(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	big, small, cache := filepath.Join(directory, "big.png"), filepath.Join(directory, "small.png"), filepath.Join(directory, "cache")
-	writeTexture(t, big, 4096, 2048)
+	writeTexture(t, big, 4096, 128)
 	writeTexture(t, small, 1024, 1024)
 	if got := avatarTextureForPhones(cache, small, 1, 1); got != small {
 		t.Fatalf("a small texture must be served as it is: %s", got)
@@ -43,7 +44,7 @@ func TestABigAvatarTextureIsServedSmallerAndASmallOneIsLeftAlone(t *testing.T) {
 	}
 	defer file.Close()
 	config, _, err := image.DecodeConfig(file)
-	if err != nil || config.Width != 2048 || config.Height != 1024 {
+	if err != nil || config.Width != 2048 || config.Height != 64 {
 		t.Fatalf("size = %+v, %v (the shape must be kept)", config, err)
 	}
 	if again := avatarTextureForPhones(cache, big, 1, 1); again != got {

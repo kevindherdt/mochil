@@ -283,6 +283,7 @@ func (m *multiServer) apiPodcastFeed(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
+		m.observePodcastEpisodes()
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -329,6 +330,7 @@ func (m *multiServer) podcastMedia(w http.ResponseWriter, r *http.Request) {
 		cancel()
 		if refreshErr == nil {
 			episode, ok = m.podcasts.Episode(id)
+			m.observePodcastEpisodes()
 		}
 	}
 	if !ok || strings.TrimSpace(episode.MediaURL) == "" {
@@ -444,12 +446,14 @@ func (m *multiServer) apiPodcastDownload(w http.ResponseWriter, r *http.Request)
 }
 
 func (m *multiServer) reconcilePodcastFeed(feed podcast.Feed) {
+	m.observePodcastEpisodes()
 	if m.podcastDownloads != nil {
 		m.podcastDownloads.Reconcile(feed, m.podcastPlayedAt())
 	}
 }
 
 func (m *multiServer) reconcilePodcastFeeds() {
+	m.observePodcastEpisodes()
 	if m.podcasts == nil || m.podcastDownloads == nil {
 		return
 	}

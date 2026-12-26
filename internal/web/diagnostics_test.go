@@ -8,6 +8,7 @@ import (
 )
 
 func TestDiagnosticsKeepSlowRequestsAndFailuresWithoutQueries(t *testing.T) {
+	t.Parallel()
 	d := &requestDiagnostics{started: time.Now()}
 	fast := httptest.NewRequest(http.MethodGet, "/api/books?token=secret", nil)
 	d.record(fast, 200, 20*time.Millisecond)
@@ -36,6 +37,7 @@ func TestObserveCapturesTheStatusTheHandlerWrote(t *testing.T) {
 }
 
 func TestRecoverTurnsAPanicIntoAServerError(t *testing.T) {
+	t.Parallel()
 	handler := Recover(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("module bug") }))
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/x", nil))

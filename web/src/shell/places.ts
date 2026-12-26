@@ -2,23 +2,24 @@
 // flat, no top border"), read verbatim from the legacy internal/web/static/dock.js's PLACES table so Phase 2's
 // real routes land on names and an order Kevin already knows, not a redesign. Lyana is conditional there too:
 // without the module the dock/sidebar stay four places and never advertise something that isn't there.
-import type { ComponentType } from "react";
-import { BookOpen, Compass, NotebookText, Settings, Sparkles, Table2 } from "lucide-react";
+import type { IconName } from "../ui/icons";
 
 export interface NavPlace {
   id: "library" | "discover" | "editor" | "hermes" | "notes" | "settings";
   label: string;
   to: string;
-  icon: ComponentType<{ size?: number; strokeWidth?: number }>;
+  icon: IconName;
 }
 
 const PLACES: NavPlace[] = [
-  { id: "library", label: "Library", to: "/library", icon: BookOpen },
-  { id: "discover", label: "Discover", to: "/discover", icon: Compass },
-  { id: "editor", label: "Editor", to: "/editor", icon: Table2 },
-  { id: "hermes", label: "AI", to: "/ai", icon: Sparkles },
-  { id: "notes", label: "Notes", to: "/notes", icon: NotebookText },
-  { id: "settings", label: "Settings", to: "/settings", icon: Settings },
+  // Discover first, then Library (Kevin, 24 Dec 2026): the approved direction opens the app on what to watch or
+  // read next, not on a shelf list. Every other place keeps the order Kevin already knows.
+  { id: "discover", label: "Discover", to: "/discover", icon: "discover" },
+  { id: "library", label: "Library", to: "/library", icon: "library" },
+  { id: "editor", label: "Editor", to: "/editor", icon: "editor" },
+  { id: "hermes", label: "AI", to: "/ai", icon: "assistant" },
+  { id: "notes", label: "Notes", to: "/notes", icon: "note" },
+  { id: "settings", label: "Settings", to: "/settings", icon: "settings" },
 ];
 
 /**

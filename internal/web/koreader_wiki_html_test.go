@@ -11,6 +11,7 @@ import (
 )
 
 func TestKoReaderWikiHTMLRendersEveryPageAsReadableHTML(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	store, err := wiki.Open(filepath.Join(t.TempDir(), "wiki.json"))
 	if err != nil {
@@ -46,6 +47,7 @@ func TestKoReaderWikiHTMLRendersEveryPageAsReadableHTML(t *testing.T) {
 }
 
 func TestKoReaderWikiHTMLRefusesWithoutWikiSupport(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/wiki.html", token)
 	if response.Code != http.StatusNotImplemented {
@@ -54,6 +56,7 @@ func TestKoReaderWikiHTMLRefusesWithoutWikiSupport(t *testing.T) {
 }
 
 func TestKoReaderWikiHTMLWithNoPagesSaysSo(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	store, err := wiki.Open(filepath.Join(t.TempDir(), "wiki.json"))
 	if err != nil {
@@ -67,6 +70,7 @@ func TestKoReaderWikiHTMLWithNoPagesSaysSo(t *testing.T) {
 }
 
 func TestKoReaderWikiHTMLEscapesUntrustedContent(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	store, err := wiki.Open(filepath.Join(t.TempDir(), "wiki.json"))
 	if err != nil {

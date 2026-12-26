@@ -26,6 +26,7 @@ func metadataFileServer(t *testing.T) (*multiServer, string) {
 // it — its roots must not overlap. Writing metadata beside the book is not an import, so it works there anyway; getting
 // this wrong is not hypothetical, it is what the first live run did.
 func TestMetadataFilesWorkInADropFolderThatIsAlsoALibrary(t *testing.T) {
+	t.Parallel()
 	server, one := metadataFileServer(t)
 	executor, err := ingest.NewExecutor(one, filepath.Join(t.TempDir(), "managed"), ingest.NewJournalStore(filepath.Join(t.TempDir(), "journal.json")), 1<<20)
 	if err != nil {
@@ -57,6 +58,7 @@ func readSidecar(t *testing.T, root, rel string) string {
 // it adds a folder, so the corrections made in the editor — which live in Mochil's own override store until now — have
 // to be written there, from the stored fields rather than from anything the EPUB was born with.
 func TestWritingMetadataFilesPutsTheSavedFieldsBesideTheBook(t *testing.T) {
+	t.Parallel()
 	server, one := metadataFileServer(t)
 	if err := server.metadataOverrides.Apply("books", map[string]map[string]string{
 		"a1": {"title": "Dune (fixed)", "identifiers": "isbn:9780441172719, hardcover:644"},
@@ -99,6 +101,7 @@ func TestWritingMetadataFilesPutsTheSavedFieldsBesideTheBook(t *testing.T) {
 // Calibre owns its own metadata.opf inside its own book folders. Writing ours over it would be the second-writer
 // problem in the one place it is least forgivable, so the editor refuses and says why.
 func TestWritingMetadataFilesRefusesACalibreLibrary(t *testing.T) {
+	t.Parallel()
 	server, one := metadataFileServer(t)
 	server.libraries[0].SourceType = "calibre"
 	response := editorCall(server, "POST", "/api/metadata/editor/metadata-files", `{"library":"books","ids":["a1"]}`)
@@ -131,6 +134,7 @@ func buildTestEPUB(t *testing.T, path string) {
 // "Embed" is what makes the fix survive a drag of the EPUB alone, with no sidecar beside it. A book that cannot be
 // embedded keeps its sidecar and is reported failed, because embedding was asked for and did not happen.
 func TestWritingMetadataFilesCanEmbedIntoTheEPUBAndSaysWhenItCannot(t *testing.T) {
+	t.Parallel()
 	server, one := metadataFileServer(t)
 	buildTestEPUB(t, filepath.Join(one, "Dune", "Dune 1.epub"))
 	if err := server.metadataOverrides.Apply("books", map[string]map[string]string{"a1": {"title": "Dune (embedded)"}}); err != nil {
@@ -156,6 +160,7 @@ func TestWritingMetadataFilesCanEmbedIntoTheEPUBAndSaysWhenItCannot(t *testing.T
 // Embedding rewrites the book, and a finding is filed under the book's size and modification time — so on the next
 // load the match would be gone, exactly when it had just been used. It is re-filed under the file as it now is.
 func TestEmbeddingKeepsTheMatchFindingOnTheRewrittenFile(t *testing.T) {
+	t.Parallel()
 	server, one := metadataFileServer(t)
 	path := filepath.Join(one, "Dune", "Dune 1.epub")
 	buildTestEPUB(t, path)
@@ -199,6 +204,7 @@ func TestEmbeddingKeepsTheMatchFindingOnTheRewrittenFile(t *testing.T) {
 }
 
 func TestWritingMetadataFilesRejectsAnEmptyOrOversizedBatch(t *testing.T) {
+	t.Parallel()
 	server, _ := metadataFileServer(t)
 	if response := editorCall(server, "POST", "/api/metadata/editor/metadata-files", `{"library":"books","ids":[]}`); response.Code != 400 {
 		t.Fatalf("empty = %d", response.Code)

@@ -86,6 +86,38 @@ afterEach(() => {
 });
 
 describe("VideoPlayback progress", () => {
+  it("sends a stop beacon for the HLS playlist when the player unmounts", () => {
+    const original = Object.getOwnPropertyDescriptor(window.navigator, "sendBeacon");
+    const sendBeacon = vi.fn(() => true);
+    Object.defineProperty(window.navigator, "sendBeacon", { configurable: true, value: sendBeacon });
+    try {
+      const { unmount } = renderPlayer({ hlsUrl: "/api/video-hls/films/a-film/index.m3u8" });
+      expect(sendBeacon).not.toHaveBeenCalled();
+      unmount();
+      expect(sendBeacon).toHaveBeenCalledWith("/api/video-hls/films/a-film/index.m3u8");
+    } finally {
+      if (original === undefined) delete (window.navigator as { sendBeacon?: unknown }).sendBeacon;
+      else Object.defineProperty(window.navigator, "sendBeacon", original);
+    }
+  });
+
+  it("does not send a stop beacon for a direct stream", () => {
+    const original = Object.getOwnPropertyDescriptor(window.navigator, "sendBeacon");
+    const sendBeacon = vi.fn(() => true);
+    Object.defineProperty(window.navigator, "sendBeacon", { configurable: true, value: sendBeacon });
+    try {
+      const { unmount } = renderPlayer({
+        streamUrl: "/videos/films/a-film/stream.mp4",
+        hlsUrl: "/api/video-hls/films/a-film/index.m3u8",
+      });
+      unmount();
+      expect(sendBeacon).not.toHaveBeenCalled();
+    } finally {
+      if (original === undefined) delete (window.navigator as { sendBeacon?: unknown }).sendBeacon;
+      else Object.defineProperty(window.navigator, "sendBeacon", original);
+    }
+  });
+
   it("does not turn a conflict against newer server progress into an explicit seek", async () => {
     progressApi.saveVideoProgress.mockRejectedValue(
       new HttpError(409, "/api/video-progress/films/a-film", "video progress changed on another device"),

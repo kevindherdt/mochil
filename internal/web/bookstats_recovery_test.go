@@ -14,6 +14,7 @@ import (
 // used to cause: a half-written book-stats.json made bookstats.Open fail, which
 // aborted the whole server instead of recovering one disposable cache.
 func TestATruncatedBookCountsFileDoesNotPreventStartup(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	statsPath := filepath.Join(directory, "book-stats.json")
 	if err := os.WriteFile(statsPath, []byte(`{"version":1,"books":{"books":{"one":{"words":`), 0o600); err != nil {

@@ -11,6 +11,7 @@ import (
 // auth check (401), which is what proves the path is routed there at all — an unregistered
 // path is rejected by the earlier whitelist with a plain 404.
 func TestKoReaderCoverRequiresADeviceToken(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/cover/books/a1", "")
 	if response.Code != http.StatusUnauthorized {
@@ -19,6 +20,7 @@ func TestKoReaderCoverRequiresADeviceToken(t *testing.T) {
 }
 
 func TestKoReaderCoverIsScopedToKnownBooks(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	for _, path := range []string{
 		"/api/koreader/v1/cover/books/a1", // real book, no artwork in the fake store
@@ -35,6 +37,7 @@ func TestKoReaderCoverIsScopedToKnownBooks(t *testing.T) {
 // A cover request must never be answered with JSON: a plugin that renders the body as an
 // image would show a broken glyph instead of failing visibly.
 func TestKoReaderCoverDoesNotAnswerWithJSON(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/cover/books/a1", token)
 	if got := response.Header().Get("Content-Type"); got == "application/json" {

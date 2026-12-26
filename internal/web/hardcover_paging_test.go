@@ -28,6 +28,7 @@ func hardcoverPageCall(t *testing.T, server *multiServer, path string) (items []
 }
 
 func TestHardcoverListsPageInsteadOfSendingTheWholeShelf(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	for i := 0; i < 120; i++ {
 		server.hardcoverMatches.put(hardcoverMatch{Library: "books", Book: fmt.Sprintf("b%03d", i), HardcoverID: "5", HardcoverTitle: "Dune"})
@@ -50,6 +51,7 @@ func TestHardcoverListsPageInsteadOfSendingTheWholeShelf(t *testing.T) {
 }
 
 func TestHardcoverListsFilterByTitleOnTheServer(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	server.hardcoverSkipped.add(skippedBook{Library: "books", Book: "a", Title: "Chapter 1"})
 	server.hardcoverSkipped.add(skippedBook{Library: "books", Book: "b", Title: "Neuromancer"})
@@ -62,6 +64,7 @@ func TestHardcoverListsFilterByTitleOnTheServer(t *testing.T) {
 
 // "Check these" and the rest are counted apart, so the panel can say "3 to check" without holding the shelf.
 func TestHardcoverMatchesSplitDoubtfulFromCertainOnTheServer(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	server.hardcoverMatches.put(hardcoverMatch{Library: "books", Book: "a1", HardcoverID: "5"})
 	server.hardcoverMatches.put(hardcoverMatch{Library: "books", Book: "a2", HardcoverID: "6", Doubt: "several books fit"})
@@ -78,6 +81,7 @@ func TestHardcoverMatchesSplitDoubtfulFromCertainOnTheServer(t *testing.T) {
 
 // A limit nobody asked for keeps the response small, and an absurd one cannot be used to demand the whole shelf.
 func TestHardcoverPageSizeIsCapped(t *testing.T) {
+	t.Parallel()
 	page := readHardcoverPage(httptest.NewRequest(http.MethodGet, "/x", nil))
 	if page.limit != 50 || page.offset != 0 {
 		t.Fatalf("default page: %+v", page)

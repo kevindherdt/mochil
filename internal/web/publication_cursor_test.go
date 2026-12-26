@@ -14,6 +14,7 @@ import (
 )
 
 func TestBookCursorBindsViewAndExpiresWithCatalogue(t *testing.T) {
+	t.Parallel()
 	backend := &versionedTestBackend{}
 	backend.replace([]catalog.Book{{ID: "a", Title: "Alpha"}, {ID: "b", Title: "Beta"}, {ID: "c", Title: "Gamma"}})
 	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -45,6 +46,7 @@ func TestBookCursorBindsViewAndExpiresWithCatalogue(t *testing.T) {
 }
 
 func TestRecentBookCursorIsOrderedAndCannotReplayIntoTitleView(t *testing.T) {
+	t.Parallel()
 	backend := &versionedTestBackend{}
 	base := time.Unix(1_700_000_000, 0)
 	backend.replace([]catalog.Book{{ID: "old", Title: "Alpha", Modified: base}, {ID: "new", Title: "Zulu", Modified: base.Add(time.Hour)}})
@@ -71,6 +73,7 @@ func TestRecentBookCursorIsOrderedAndCannotReplayIntoTitleView(t *testing.T) {
 }
 
 func TestSeriesCursorContinuesByStableLibraryAndName(t *testing.T) {
+	t.Parallel()
 	backend := &versionedTestBackend{}
 	backend.replace([]catalog.Book{{ID: "a", Title: "One", Series: "Alpha"}, {ID: "b", Title: "Two", Series: "Beta"}, {ID: "c", Title: "Three", Series: "Gamma"}})
 	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -88,6 +91,7 @@ func TestSeriesCursorContinuesByStableLibraryAndName(t *testing.T) {
 }
 
 func TestAuthorCursorAndBookFilterRemainBoundToAuthorView(t *testing.T) {
+	t.Parallel()
 	backend := &versionedTestBackend{}
 	backend.replace([]catalog.Book{{ID: "a", Title: "Alpha", Authors: []string{"Ada"}}, {ID: "b", Title: "Beta", Authors: []string{"Bea"}}})
 	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -110,6 +114,7 @@ func TestAuthorCursorAndBookFilterRemainBoundToAuthorView(t *testing.T) {
 }
 
 func TestPublicationCursorRejectsMalformedValues(t *testing.T) {
+	t.Parallel()
 	for _, value := range []string{"%%%", strings.Repeat("a", 1025), encodePublicationCursor(publicationCursor{Kind: "books", Version: 1, View: "view", LibraryID: "books"})} {
 		if _, err := decodePublicationCursor(value); err == nil {
 			t.Fatalf("accepted malformed cursor %q", value)

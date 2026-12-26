@@ -78,8 +78,11 @@ internal fun LibraryState.afterDeviceLibraryChange(video: VideoLibraries): Libra
     // cold-start window is skipped: a first-page load after the rail is drawn must still take the new rows, because the
     // tick is consumed and nothing else composes while the load is in flight.
     if (initialLoading && allLibraries.isEmpty()) return this
-    val (all, visible) = video.recompose(allLibraries)
-    return if (all == allLibraries) this else withDeviceLibraries(all, visible)
+    val (all, sourceVisible) = video.recompose(allLibraries)
+    val after = withDeviceLibraries(all, sourceVisible)
+    return if (after.allLibraries == allLibraries && after.libraries == libraries &&
+        after.visibleSourceLibraries == visibleSourceLibraries && after.selected?.id == selected?.id
+    ) this else after
 }
 
 /**
@@ -102,7 +105,7 @@ internal fun CoroutineScope.followDeviceLibraries(
             if (after == before) return@collect
             // Only the rail is written back: the state read inside the transform may have moved on (a finished
             // download, the layout listener) and writing the snapshot taken above would revert it.
-            update { withDeviceLibraries(after.allLibraries, after.libraries) }
+            update { withDeviceLibraries(after.allLibraries, after.visibleSourceLibraries) }
             val selected = after.selected ?: return@collect
             // Only a row that is no publication library can be taken away from under a selection — a video server is
             // never the shelf that is being read — so no group request is left in flight for the shelf being replaced.
@@ -142,8 +145,8 @@ internal fun VideoLibraries.refreshInto(
             update {
                 // The first shelf request composes the whole rail when it lands; until then there is nothing to fold into.
                 if (initialLoading) return@update this
-                val (all, visible) = afterSummaries(serverRowsOf(allLibraries))
-                if (all == allLibraries) this else copy(allLibraries = all, libraries = visible)
+                val (all, sourceVisible) = afterSummaries(serverRowsOf(allLibraries))
+                if (all == allLibraries) this else withDeviceLibraries(all, sourceVisible)
             }
         }
     }
@@ -152,7 +155,10 @@ internal fun VideoLibraries.refreshInto(
 /** Everything one shelf answer decides, read once so the view model does not repeat the navigation lookups. */
 internal data class ShelfAnswer(
     val all: List<LibrarySummary>,
+    /** The rail: visibility-filtered source libraries with connected Jellyfin views grouped per connection. */
     val visible: List<LibrarySummary>,
+    /** Visibility-filtered source libraries before connected grouping (the hub's catalogs). */
+    val visibleSource: List<LibrarySummary>,
     val selected: LibrarySummary?,
     val grouping: PublicationGrouping,
     val sort: String,
@@ -168,11 +174,13 @@ internal class LibraryShelf(
 ) {
     fun answer(server: List<LibrarySummary>): ShelfAnswer {
         val all = video.compose(server)
-        val visible = visibility.filter(all)
+        val sourceVisible = visibility.filter(all)
+        val rail = groupConnectedLibraries(sourceVisible)
         return ShelfAnswer(
             all = all,
-            visible = visible,
-            selected = navigation.selected(visible),
+            visible = rail,
+            visibleSource = sourceVisible,
+            selected = navigation.selected(rail),
             grouping = navigation.grouping(visibility.deviceClass),
             sort = navigation.sort(),
             seriesLayout = navigation.seriesLayout(),

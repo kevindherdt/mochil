@@ -17,11 +17,11 @@ const playlist = {
   ],
 };
 
-function renderDetail() {
+function renderDetail(onBack: () => void = () => {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <PlaylistDetail name="Night drive" onBack={() => {}} onPlay={() => {}} />
+      <PlaylistDetail name="Night drive" onBack={onBack} onPlay={() => {}} />
     </QueryClientProvider>,
   );
 }
@@ -84,6 +84,31 @@ describe("PlaylistDetail", () => {
     expect(seen).toEqual(["rev-0", "rev-1"]);
   });
 
+  it("renames a playlist with PATCH and the revision it read, then goes back to the list", async () => {
+    const onBack = vi.fn();
+    let patched: { path: string; init: RequestInit } | undefined;
+    const fetchSpy = vi.fn().mockImplementation((path: string, init?: RequestInit) => {
+      if ((init?.method ?? "GET") === "GET") {
+        return Promise.resolve(new Response(JSON.stringify(playlist), { headers: { "Content-Type": "application/json", ETag: "rev-0" } }));
+      }
+      patched = { path, init: init ?? {} };
+      return Promise.resolve(new Response(null, { status: 204, headers: { ETag: "rev-1" } }));
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    renderDetail(onBack);
+    fireEvent.click(await screen.findByRole("button", { name: "Rename playlist" }));
+    fireEvent.change(screen.getByLabelText("New name"), { target: { value: "Night ride" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(patched).toBeDefined());
+    expect(patched?.path).toBe(`/api/audio-playlists/${encodeURIComponent("Night drive")}`);
+    expect(patched?.init.method).toBe("PATCH");
+    expect((patched?.init.headers as Record<string, string>)["If-Match"]).toBe("rev-0");
+    expect(JSON.parse(String(patched?.init.body))).toEqual({ name: "Night ride" });
+    await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+  });
+
   it("shows a conflict in words instead of silently retrying", async () => {
     const fetchSpy = vi.fn().mockImplementation((_path: string, init?: RequestInit) => {
       if ((init?.method ?? "GET") === "GET") {
@@ -95,6 +120,7 @@ describe("PlaylistDetail", () => {
 
     renderDetail();
     fireEvent.click(await screen.findByLabelText("Remove First"));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(await screen.findByText(/changed on another device/i)).toBeTruthy();
   });
 });

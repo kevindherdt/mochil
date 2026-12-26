@@ -8,6 +8,7 @@ import (
 )
 
 func TestMultiRuntimeRejectsInvalidComposition(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	valid := Library{ID: "books", Name: "Books", Store: staticBackend{}}
 	tests := []struct {
@@ -35,6 +36,7 @@ func TestMultiRuntimeRejectsInvalidComposition(t *testing.T) {
 }
 
 func TestMultiRuntimeAllowsFirstRunWithoutLibraries(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{AllowOpen: true}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatalf("NewMulti() first-run handler: %v", err)

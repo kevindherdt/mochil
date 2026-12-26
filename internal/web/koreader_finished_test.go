@@ -8,6 +8,7 @@ import (
 )
 
 func TestKoReaderPluginCanMarkABookFinishedBeforeDownloading(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	request := httptest.NewRequest(http.MethodPut, "/api/koreader/v1/finished/books/a1", strings.NewReader(`{"finished":true}`))
 	request.Header.Set("Authorization", "Bearer "+token)
@@ -23,6 +24,7 @@ func TestKoReaderPluginCanMarkABookFinishedBeforeDownloading(t *testing.T) {
 }
 
 func TestKoReaderPluginCanUnmarkABookFinished(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	if _, err := server.reading.SetFinished("reader", "books", "a1", true); err != nil {
 		t.Fatal(err)
@@ -41,6 +43,7 @@ func TestKoReaderPluginCanUnmarkABookFinished(t *testing.T) {
 }
 
 func TestKoReaderPluginRefusesToMarkAnUnknownBookFinished(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	request := httptest.NewRequest(http.MethodPut, "/api/koreader/v1/finished/books/does-not-exist", strings.NewReader(`{"finished":true}`))
 	request.Header.Set("Authorization", "Bearer "+token)
@@ -52,6 +55,7 @@ func TestKoReaderPluginRefusesToMarkAnUnknownBookFinished(t *testing.T) {
 }
 
 func TestKoReaderPluginFinishedRouteRejectsOtherMethods(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	request := httptest.NewRequest(http.MethodGet, "/api/koreader/v1/finished/books/a1", nil)
 	request.Header.Set("Authorization", "Bearer "+token)

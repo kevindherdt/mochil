@@ -68,6 +68,12 @@ func (m *multiServer) purgeAccountData(account string) error {
 			}
 			return nil
 		}},
+		{"Jellyfin connections", func() error {
+			if m.jellyfinSource != nil {
+				return m.jellyfinSource.DeleteAccount(account)
+			}
+			return nil
+		}},
 		{"KOReader devices", func() error {
 			if m.devices != nil {
 				return m.devices.revokeAccount(account)
@@ -96,6 +102,12 @@ func (m *multiServer) purgeAccountData(account string) error {
 		{"video progress", func() error {
 			if m.videoProgress != nil {
 				return m.videoProgress.DeleteAccount(account)
+			}
+			return nil
+		}},
+		{"video preferences", func() error {
+			if m.videoPreferences != nil {
+				return m.videoPreferences.DeleteAccount(account)
 			}
 			return nil
 		}},

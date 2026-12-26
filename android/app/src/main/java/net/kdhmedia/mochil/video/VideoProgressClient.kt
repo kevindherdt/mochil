@@ -59,8 +59,12 @@ internal class VideoProgressClient {
                         onSaved(remote.revision, retry.progress.revision)
                     }
                     VideoProgressSaveResult.Conflict -> { known.remove(key); return false }
+                    VideoProgressSaveResult.MediaChanged -> { known.remove(key); return true }
                 }
             }
+            // The file version these checkpoints belong to is gone. Returning true lets the caller
+            // acknowledge and drop only this journal entry; a newer entry/file version is untouched.
+            VideoProgressSaveResult.MediaChanged -> { known.remove(key); return true }
         }
         return true
     }
@@ -95,6 +99,9 @@ internal class VideoProgressClient {
             when (status) {
                 in 200..299 -> VideoProgressSaveResult.Saved(connection.inputStream.use { it.readPlaybackProgressResponse() }.snapshot())
                 409 -> VideoProgressSaveResult.Conflict
+                // The video file changed underneath this checkpoint (media revision mismatch): no retry
+                // against this revision can ever succeed, so treat it as final for this entry.
+                412 -> VideoProgressSaveResult.MediaChanged
                 else -> error("Video progress update failed.")
             }
         } finally { connection.disconnect() }
@@ -128,6 +135,7 @@ private data class VideoProgressSnapshot(val revision: Long, val positionSeconds
 private sealed interface VideoProgressSaveResult {
     data class Saved(val progress: VideoProgressSnapshot) : VideoProgressSaveResult
     data object Conflict : VideoProgressSaveResult
+    data object MediaChanged : VideoProgressSaveResult
 }
 
 internal fun shouldUploadVideoProgress(remotePosition: Double, remoteFinished: Boolean, localPosition: Double, duration: Double, localFinished: Boolean, explicitSeek: Boolean = false): Boolean {

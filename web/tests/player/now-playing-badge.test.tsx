@@ -278,7 +278,7 @@ describe("now-playing badge", () => {
     const shelf = (layout: "grid" | "list") => (
       <PlayerProvider>
         <Probe />
-        <MediaShelf libraryId="music" kind="music" source="audio" card="music" q="" layout={layout} noun="tracks" />
+        <MediaShelf libraryId="music" source="audio" card="music" q="" layout={layout} noun="tracks" />
       </PlayerProvider>
     );
 
@@ -314,7 +314,7 @@ describe("now-playing badge", () => {
     const musicGrid = render(
       <PlayerProvider>
         <Probe />
-        <AudioGroupTracks libraryId="music" kind="music" groupType="albums" groupId="a1" layout="grid" onBack={() => {}} groupName="Album" />
+        <AudioGroupTracks libraryId="music" groupType="albums" groupId="a1" layout="grid" onBack={() => {}} groupName="Album" />
       </PlayerProvider>,
     );
     act(() => player.play(track("g2", "music")));
@@ -328,7 +328,7 @@ describe("now-playing badge", () => {
     render(
       <PlayerProvider>
         <Probe />
-        <AudioGroupTracks libraryId="audiobooks" kind="audiobooks" groupType="series" groupId="s1" layout="list" onBack={() => {}} groupName="Series" />
+        <AudioGroupTracks libraryId="audiobooks" groupType="series" groupId="s1" layout="list" onBack={() => {}} groupName="Series" />
       </PlayerProvider>,
     );
     act(() => player.play(track("g1", "audiobooks")));

@@ -8,10 +8,9 @@
 // identically when you open it, and only the "why is this book here" answer differs.
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Async, Button, GroupCard, Inline, MediaGrid, MediaList, Text } from "../../ui";
-import { Layers } from "lucide-react";
+import { Async, BookCard, GroupCard, IconButton, Inline, MediaGrid, MediaList, Text } from "../../ui";
 import { fetchCollectionBooks, fetchCollections } from "./api/collections";
-import { displayTitle } from "./titles";
+import { displaySeriesIndex, displayTitle } from "./titles";
 
 export function CollectionsList({
   libraryId,
@@ -51,7 +50,6 @@ export function CollectionsList({
                 count={collection.count}
                 countLabel={`${collection.count === 1 ? "1 book" : `${collection.count} books`}${collection.smart ? " · smart" : ""}`}
                 coverUrl={collection.coverUrl}
-                kindIcon={Layers}
                 stack
                 onClick={() => onOpen(collection.id, collection.name)}
               />
@@ -87,9 +85,7 @@ export function CollectionBooks({
   return (
     <>
       <Inline gap={8} align="center">
-        <Button variant="secondary" onClick={onBack}>
-          ← All collections
-        </Button>
+        <IconButton icon="back" label="Back to all collections" tooltip="All collections" onClick={onBack} />
         <Text size="13" muted>
           {name}
         </Text>
@@ -103,31 +99,32 @@ export function CollectionBooks({
               </Text>
             ) : null}
             {layout === "list" ? (
-            <MediaList
-              items={result.books.map((book) => ({
-                id: book.id,
-                title: displayTitle(book),
-                subtitle: book.authors.join(", ") || "Unknown author",
-                coverUrl: book.cover_url ?? "",
-                progress: book.reading_progress?.finished ? undefined : book.reading_progress?.fraction,
-                finished: book.reading_progress?.finished,
-                onClick: () => open(book.library_id, book.id),
-              }))}
-            />
-          ) : (
-            <MediaGrid>
-              {result.books.map((book) => (
-                <GroupCard
-                  key={book.id}
-                  name={displayTitle(book)}
-                  count={1}
-                  countLabel={book.authors.join(", ") || "Unknown author"}
-                  coverUrl={book.cover_url ?? ""}
-                  kindIcon={undefined}
-                  onClick={() => open(book.library_id, book.id)}
-                />
-              ))}
-            </MediaGrid>
+              <MediaList
+                items={result.books.map((book) => ({
+                  id: book.id,
+                  title: displayTitle(book),
+                  subtitle: book.authors.join(", ") || "Unknown author",
+                  coverUrl: book.cover_url ?? "",
+                  progress: book.reading_progress?.finished ? undefined : book.reading_progress?.fraction,
+                  finished: book.reading_progress?.finished,
+                  onClick: () => open(book.library_id, book.id),
+                }))}
+              />
+            ) : (
+              <MediaGrid>
+                {result.books.map((book) => (
+                  <BookCard
+                    key={book.id}
+                    title={displayTitle(book)}
+                    author={book.authors.join(", ") || "Unknown author"}
+                    coverUrl={book.cover_url ?? ""}
+                    seriesIndex={displaySeriesIndex(book) || undefined}
+                    progress={book.reading_progress?.finished ? undefined : book.reading_progress?.fraction}
+                    finished={book.reading_progress?.finished}
+                    onClick={() => open(book.library_id, book.id)}
+                  />
+                ))}
+              </MediaGrid>
             )}
           </>
         )}

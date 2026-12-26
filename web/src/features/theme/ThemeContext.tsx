@@ -17,6 +17,7 @@ import type { ReactNode } from "react";
 import { defaultTheme, type CanonicalTheme } from "../../lib/tokenMeta";
 import { resolvePalette } from "./resolvePalette";
 import { resolveMode, type ThemeMode } from "../../lib/useTheme";
+import { applyThemeColor } from "../../lib/themeColor";
 
 const STORAGE_KEY = "mochil:theme";
 const SERVER_PATH = "/api/theme";
@@ -127,6 +128,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.dataset.palette = palette;
     document.documentElement.dataset.theme = mounted;
+    applyThemeColor(palette, mounted);
     writeStored(palette, mounted, account.current);
     if (!chosen.current) return;
     const body = JSON.stringify({ palette, mode: mounted });

@@ -52,6 +52,7 @@ func patternedPNG(side int, seed uint8) []byte {
 }
 
 func TestAvatarSceneAndFrameAreSavedAndKeptWhenTheModelChanges(t *testing.T) {
+	t.Parallel()
 	m, _ := avatarFixture(t)
 	model := "Ice Girl/Pack"
 	if got := avatarCall(m, http.MethodPut, "/api/avatar/look", "application/json", []byte(`{"scene":"night","frame":{"model":"`+model+`","zoom":1.4,"x":0.1,"y":-0.2}}`)).Code; got != http.StatusOK {
@@ -78,6 +79,7 @@ func TestAvatarSceneAndFrameAreSavedAndKeptWhenTheModelChanges(t *testing.T) {
 }
 
 func TestAvatarLookRefusesWhatIsNotAllowed(t *testing.T) {
+	t.Parallel()
 	m, _ := avatarFixture(t)
 	for name, body := range map[string]string{
 		"unknown scene":         `{"scene":"volcano"}`,
@@ -94,6 +96,7 @@ func TestAvatarLookRefusesWhatIsNotAllowed(t *testing.T) {
 }
 
 func TestAvatarBackgroundPictureIsCheckedStoredServedAndRemoved(t *testing.T) {
+	t.Parallel()
 	m, _ := avatarFixture(t)
 	if got := avatarCall(m, http.MethodGet, "/api/avatar/background", "", nil).Code; got != http.StatusNotFound {
 		t.Fatalf("none yet: %d", got)
@@ -126,6 +129,7 @@ func TestAvatarBackgroundPictureIsCheckedStoredServedAndRemoved(t *testing.T) {
 }
 
 func TestAvatarBackgroundConcurrentWritesNeverMix(t *testing.T) {
+	t.Parallel()
 	m, _ := avatarFixture(t)
 	file := m.avatarBackgroundFile()
 	pictures := [][]byte{patternedPNG(96, 1), patternedPNG(144, 2)}

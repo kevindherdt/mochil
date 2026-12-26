@@ -53,6 +53,7 @@ func koReaderPageRequest(server *multiServer, path, credential string) *httptest
 }
 
 func TestKoReaderPageRequiresDeviceTokenAndServesPageBytes(t *testing.T) {
+	t.Parallel()
 	server, token := koReaderPageTestServer(t, true)
 	path := "/api/koreader/v1/pages/manga/comic/1"
 
@@ -77,6 +78,7 @@ func TestKoReaderPageRequiresDeviceTokenAndServesPageBytes(t *testing.T) {
 }
 
 func TestKoReaderPageIsUnavailableWhenPageStreamingIsDisabled(t *testing.T) {
+	t.Parallel()
 	server, token := koReaderPageTestServer(t, false)
 	response := koReaderPageRequest(server, "/api/koreader/v1/pages/manga/comic/1", token)
 	if response.Code != http.StatusNotFound {

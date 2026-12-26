@@ -12,6 +12,7 @@ import (
 )
 
 func TestAndroidVaultPDFAttachmentRequiresDeviceAndServesExactBytes(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	pdf := []byte("%PDF-1.7\nfixture bytes\n%%EOF\n")
 	if err := os.WriteFile(filepath.Join(root, "Manual.pdf"), pdf, 0600); err != nil {

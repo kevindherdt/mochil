@@ -17,6 +17,7 @@ import (
 )
 
 func TestAudioProgressCanBeReadForConflictSafeClients(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "Track.mp3"), []byte("track"), 0o600); err != nil {
 		t.Fatal(err)
@@ -68,6 +69,7 @@ func TestAudioProgressCanBeReadForConflictSafeClients(t *testing.T) {
 }
 
 func TestAudioStatusPatchDoesNotReplaceNewerPlaybackPosition(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "Episode.mp3"), []byte("track"), 0o600); err != nil {
 		t.Fatal(err)
@@ -97,6 +99,7 @@ func TestAudioStatusPatchDoesNotReplaceNewerPlaybackPosition(t *testing.T) {
 }
 
 func TestAudioProgressListsOnlyLatestMusicSession(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	for _, name := range []string{"First.mp3", "Second.mp3"} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte("track"), 0o600); err != nil {
@@ -119,7 +122,19 @@ func TestAudioProgressListsOnlyLatestMusicSession(t *testing.T) {
 		if response.Code != http.StatusOK {
 			t.Fatalf("put=%d %s", response.Code, response.Body.String())
 		}
-		time.Sleep(1100 * time.Millisecond)
+		if index == len(items)-1 {
+			break
+		}
+		var saved audio.Progress
+		if err := json.Unmarshal(response.Body.Bytes(), &saved); err != nil {
+			t.Fatalf("saved progress: %v", err)
+		}
+		// UpdatedAt has one-second precision; wait for the clock to pass the saved
+		// second so the next session is strictly newer instead of sleeping a fixed
+		// 1.1s (which could still land in the same second after a clock step).
+		waitForCondition(t, "audio progress timestamp to advance", func() bool {
+			return time.Now().Unix() > saved.UpdatedAt
+		})
 	}
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/audio-progress", nil))
@@ -148,6 +163,7 @@ func TestAudioProgressListsOnlyLatestMusicSession(t *testing.T) {
 }
 
 func TestAudioProgressMusicHistoryRejectsNonMusicLibrary(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(
 		MultiConfig{AudioState: filepath.Join(t.TempDir(), "audio-progress.json")},
 		[]Library{{ID: "podcasts", Name: "Podcasts", Kind: "podcasts", Audio: audio.NewStore("podcasts", t.TempDir(), "")}},

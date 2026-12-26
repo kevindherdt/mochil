@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"mochil/internal/video"
 )
@@ -25,6 +24,7 @@ func (hlsStopProbe) Probe(string) (video.ProbeResult, error) {
 // nobody was fetching segments. DELETE on the playlist URL lets the client's
 // explicit "I stopped watching" signal reach the encoder immediately.
 func TestVideoHLSDeleteStopsRunningEncoderImmediately(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "movie.mkv"), []byte("video"), 0o600); err != nil {
 		t.Fatal(err)
@@ -54,30 +54,23 @@ func TestVideoHLSDeleteStopsRunningEncoderImmediately(t *testing.T) {
 	if opened.Code != http.StatusOK {
 		t.Fatalf("start playlist = %d %s", opened.Code, opened.Body.String())
 	}
-	deadline := time.Now().Add(time.Second)
-	for time.Now().Before(deadline) {
-		if states := hls.Jobs(); len(states) > 0 && states[0].Status == "running" {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	waitForCondition(t, "HLS job to start running", func() bool {
+		states := hls.Jobs()
+		return len(states) > 0 && states[0].Status == "running"
+	})
 
 	stopped := httptest.NewRecorder()
 	handler.ServeHTTP(stopped, httptest.NewRequest(http.MethodDelete, playlistPath, nil))
 	if stopped.Code != http.StatusNoContent {
 		t.Fatalf("stop response = %d %s", stopped.Code, stopped.Body.String())
 	}
-	deadline = time.Now().Add(2 * time.Second)
 	var finalStatus string
-	for time.Now().Before(deadline) {
+	waitForCondition(t, "HLS job to be canceled", func() bool {
 		for _, state := range hls.Jobs() {
 			finalStatus = state.Status
 		}
-		if finalStatus == "canceled" {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+		return finalStatus == "canceled"
+	})
 	if finalStatus != "canceled" {
 		t.Fatalf("job status = %q, want canceled", finalStatus)
 	}
@@ -102,6 +95,7 @@ func TestVideoHLSDeleteStopsRunningEncoderImmediately(t *testing.T) {
 // only send POST, never DELETE — the server must accept both as the same
 // stop action.
 func TestVideoHLSPostAlsoStopsForSendBeacon(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "movie.mkv"), []byte("video"), 0o600); err != nil {
 		t.Fatal(err)
@@ -131,29 +125,22 @@ func TestVideoHLSPostAlsoStopsForSendBeacon(t *testing.T) {
 	if opened.Code != http.StatusOK {
 		t.Fatalf("start playlist = %d %s", opened.Code, opened.Body.String())
 	}
-	deadline := time.Now().Add(time.Second)
-	for time.Now().Before(deadline) {
-		if states := hls.Jobs(); len(states) > 0 && states[0].Status == "running" {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	waitForCondition(t, "HLS job to start running", func() bool {
+		states := hls.Jobs()
+		return len(states) > 0 && states[0].Status == "running"
+	})
 	stopped := httptest.NewRecorder()
 	handler.ServeHTTP(stopped, httptest.NewRequest(http.MethodPost, playlistPath, nil))
 	if stopped.Code != http.StatusNoContent {
 		t.Fatalf("beacon stop response = %d %s", stopped.Code, stopped.Body.String())
 	}
-	deadline = time.Now().Add(2 * time.Second)
 	var finalStatus string
-	for time.Now().Before(deadline) {
+	waitForCondition(t, "HLS job to be canceled", func() bool {
 		for _, state := range hls.Jobs() {
 			finalStatus = state.Status
 		}
-		if finalStatus == "canceled" {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+		return finalStatus == "canceled"
+	})
 	if finalStatus != "canceled" {
 		t.Fatalf("job status = %q, want canceled", finalStatus)
 	}

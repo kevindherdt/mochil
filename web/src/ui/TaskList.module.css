@@ -1,5 +1,5 @@
-/* TaskList — rows of counts and actions. Tokens only (L3): the spacing scale is 4/8/12/16/24/32/48 and every colour is
-   a theme's own, so the row reads the same in all four palettes. */
+/* TaskList — rows of counts and actions. Quiet hairline rows, no boxed cards: the group already carries the
+   grouping. Tokens only (L3). */
 .panel {
   display: flex;
   flex-direction: column;
@@ -9,7 +9,6 @@
 .rows {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -22,10 +21,13 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-12);
-  padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-12);
-  background: var(--color-surface);
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-8);
+  border-bottom: var(--chrome-hairline) solid var(--color-divider);
+}
+
+.row:last-child {
+  border-bottom: none;
 }
 
 .name {
@@ -55,15 +57,13 @@
 }
 
 .empty {
-  padding: var(--space-12);
-  border: 1px dashed var(--color-line);
-  border-radius: var(--radius-12);
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-8);
 }
 
 .problem {
-  padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-8);
+  padding-top: var(--space-4);
+  padding-bottom: var(--space-4);
   color: var(--color-error);
-  font-size: var(--font-size-11);
+  font-size: var(--font-size-12);
 }

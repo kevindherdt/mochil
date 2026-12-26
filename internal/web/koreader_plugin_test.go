@@ -28,6 +28,7 @@ import (
 )
 
 func TestKoReaderDeviceTokensSupportMultipleDevicesAndPersistence(t *testing.T) {
+	t.Parallel()
 	path := t.TempDir() + "/devices.json"
 	store, err := newKoReaderDeviceStore(path)
 	if err != nil {
@@ -58,6 +59,7 @@ func TestKoReaderDeviceTokensSupportMultipleDevicesAndPersistence(t *testing.T) 
 }
 
 func TestKoReaderDeviceStoreMigratesLegacyPairing(t *testing.T) {
+	t.Parallel()
 	path := t.TempDir() + "/devices.json"
 	token := "legacy-device-token"
 	hash := sha256.Sum256([]byte(token))
@@ -78,6 +80,7 @@ func TestKoReaderDeviceStoreMigratesLegacyPairing(t *testing.T) {
 }
 
 func TestBuildKoReaderPluginIsPreconfigured(t *testing.T) {
+	t.Parallel()
 	data, err := buildKoReaderPlugin("https://books.example", "secret-device-token")
 	if err != nil {
 		t.Fatal(err)
@@ -155,6 +158,7 @@ func TestBuildKoReaderPluginIsPreconfigured(t *testing.T) {
 }
 
 func TestPublicationIdentityUsesStrongMetadata(t *testing.T) {
+	t.Parallel()
 	index := 2.0
 	book := catalog.Book{Title: "Rebuild World: Volume 01 Part 2", Authors: []string{"Nahuse"}, Series: "Rebuild World", SeriesIndex: &index, Identifier: "urn:isbn:9781718393144"}
 	if !publicationIdentityMatchesBook(publicationIdentityEvidence{Title: book.Title, Authors: "Nahuse"}, book) {
@@ -172,6 +176,7 @@ func TestPublicationIdentityUsesStrongMetadata(t *testing.T) {
 }
 
 func TestKoReaderFilenameKeyIgnoresCommonRenamePrefixes(t *testing.T) {
+	t.Parallel()
 	want := koReaderFilenameKey("Min-Maxing My TRPG Build - Volume 01.epub")
 	for _, filename := range []string{
 		"Unknown - Min-Maxing My TRPG Build - Volume 01.epub",
@@ -185,6 +190,7 @@ func TestKoReaderFilenameKeyIgnoresCommonRenamePrefixes(t *testing.T) {
 }
 
 func TestKoReaderFilenameMatchAllowsMetadataPrefix(t *testing.T) {
+	t.Parallel()
 	catalogue := "Min-Maxing My TRPG Build in Another World - Volume 01 [J-Novel Club][Premium].epub"
 	if !koReaderFilenameMatches("Schuld - "+catalogue, catalogue) {
 		t.Fatal("author-prefixed download did not match catalogue filename")
@@ -198,6 +204,7 @@ func TestKoReaderFilenameMatchAllowsMetadataPrefix(t *testing.T) {
 }
 
 func TestKoReaderFilenameMatchNormalizesSplitVolumeNames(t *testing.T) {
+	t.Parallel()
 	if !koReaderFilenameMatches("Rebuild World - Volume 01 Part 2.epub", "Rebuild World - Volume 01.2 [J-Novel Club][Premium].epub") {
 		t.Fatal("split volume title did not match decimal catalogue title")
 	}
@@ -207,6 +214,7 @@ func TestKoReaderFilenameMatchNormalizesSplitVolumeNames(t *testing.T) {
 }
 
 func TestKoReaderFilenameMatchUsesUnambiguousCalibreSeriesPosition(t *testing.T) {
+	t.Parallel()
 	index := 2.0
 	book := catalog.Book{Title: "Rebuild World: Volume 01 Part 2", Series: "Rebuild World", SeriesIndex: &index, Authors: []string{"Nahuse"}, Path: "Nahuse/book.epub"}
 	if !koReaderFilenameMatchesBook("Nahuse - Rebuild World - Volume 2.epub", book) {
@@ -223,6 +231,7 @@ func TestKoReaderFilenameMatchUsesUnambiguousCalibreSeriesPosition(t *testing.T)
 }
 
 func TestPreferActiveKoReaderMatchDisambiguatesDuplicateShelves(t *testing.T) {
+	t.Parallel()
 	matches := []koReaderBookMatch{
 		{libraryID: "lightnovels", bookID: "seafile-copy"},
 		{libraryID: "calibrelightnovels", bookID: "calibre-copy"},
@@ -235,6 +244,7 @@ func TestPreferActiveKoReaderMatchDisambiguatesDuplicateShelves(t *testing.T) {
 }
 
 func TestPreferActiveKoReaderMatchKeepsUnsafeAmbiguity(t *testing.T) {
+	t.Parallel()
 	matches := []koReaderBookMatch{
 		{libraryID: "lightnovels", bookID: "one"},
 		{libraryID: "calibrelightnovels", bookID: "two"},
@@ -245,6 +255,7 @@ func TestPreferActiveKoReaderMatchKeepsUnsafeAmbiguity(t *testing.T) {
 }
 
 func TestKoReaderPluginPackageIsDeterministicAndVersioned(t *testing.T) {
+	t.Parallel()
 	first, err := buildKoReaderPlugin("https://example.test", "token")
 	if err != nil {
 		t.Fatal(err)
@@ -298,6 +309,7 @@ func pluginUpdateRequest(server *multiServer, method, path, token string) *httpt
 }
 
 func TestPluginUpdateIsOfferedToPairedDevicesOnly(t *testing.T) {
+	t.Parallel()
 	server, token := updateTestServer(t)
 	for _, path := range []string{"/api/koreader/v1/plugin/manifest", "/api/koreader/v1/plugin/core.lua"} {
 		if response := pluginUpdateRequest(server, http.MethodGet, path, ""); response.Code != http.StatusUnauthorized {
@@ -313,6 +325,7 @@ func TestPluginUpdateIsOfferedToPairedDevicesOnly(t *testing.T) {
 }
 
 func TestPluginUpdateManifestDescribesTheCoreItServes(t *testing.T) {
+	t.Parallel()
 	server, token := updateTestServer(t)
 	var manifest struct {
 		Version   string `json:"version"`
@@ -339,6 +352,7 @@ func TestPluginUpdateManifestDescribesTheCoreItServes(t *testing.T) {
 
 // The plugin's own behaviour is tested under plain Lua with a stand-in for KOReader.
 func TestPluginRunsItsLuaTests(t *testing.T) {
+	t.Parallel()
 	lua, err := exec.LookPath("lua5.4")
 	if err != nil {
 		t.Skip("lua5.4 is not installed")
@@ -350,6 +364,7 @@ func TestPluginRunsItsLuaTests(t *testing.T) {
 }
 
 func TestPluginHomeIsForPairedDevicesAndNeedsNoCatalogue(t *testing.T) {
+	t.Parallel()
 	server, token := updateTestServer(t)
 	if response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/home", ""); response.Code != http.StatusUnauthorized {
 		t.Fatalf("home without a token = %d", response.Code)
@@ -378,12 +393,115 @@ func putPluginProgress(t *testing.T, server *multiServer, token, document string
 	request.Header.Set("Authorization", "Bearer "+token)
 	response := httptest.NewRecorder()
 	server.koReaderPlugin(response, request)
-	if response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != `{"linked":true,"saved":true}` {
+	var result struct {
+		Linked    bool   `json:"linked"`
+		Saved     bool   `json:"saved"`
+		UpdatedAt *int64 `json:"updated_at"`
+	}
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &result) != nil || !result.Linked || !result.Saved || result.UpdatedAt == nil || *result.UpdatedAt <= 0 {
 		t.Fatalf("progress = %d %s", response.Code, response.Body.String())
 	}
 }
 
+func pluginProgressServer(t *testing.T) (*multiServer, string, *reading.Store) {
+	t.Helper()
+	server, token := browseTestServer(t)
+	store, err := reading.Open(filepath.Join(t.TempDir(), "reading.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.reading = store
+	server.readingSync = reading.NewSyncCoordinator(store)
+	if server.kosync, err = newKoSyncStore("", false); err != nil {
+		t.Fatal(err)
+	}
+	return server, token, store
+}
+
+func pluginProgressGet(t *testing.T, server *multiServer, token, document string) reading.Position {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodGet, "/api/koreader/v1/progress/"+document, nil)
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	server.koReaderPlugin(response, request)
+	var result struct {
+		Position reading.Position `json:"position"`
+	}
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &result) != nil {
+		t.Fatalf("read back progress = %d %s", response.Code, response.Body.String())
+	}
+	return result.Position
+}
+
+func TestPluginSavedProgressReturnsTheUpdatedAtThatAReadReturns(t *testing.T) {
+	t.Parallel()
+	for _, finished := range []bool{false, true} {
+		name := "position"
+		if finished {
+			name = "finished"
+		}
+		t.Run(name, func(t *testing.T) {
+			server, token, _ := pluginProgressServer(t)
+			document := strings.Repeat("ab", 16)
+			if _, err := server.readingSync.Link("reader", "books", "a1", document); err != nil {
+				t.Fatal(err)
+			}
+			body, _ := json.Marshal(map[string]any{
+				"progress": "/body/DocFragment[3]/p[2]", "percentage": 0.4, "device": "KOReader", "device_id": "dev1",
+				"timestamp": time.Now().Unix(), "finished": finished,
+			})
+			request := httptest.NewRequest(http.MethodPut, "/api/koreader/v1/progress/"+document, bytes.NewReader(body))
+			request.Header.Set("Authorization", "Bearer "+token)
+			response := httptest.NewRecorder()
+			server.koReaderPlugin(response, request)
+			var answer struct {
+				Linked    bool   `json:"linked"`
+				Saved     bool   `json:"saved"`
+				UpdatedAt *int64 `json:"updated_at"`
+			}
+			if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &answer) != nil || !answer.Linked || !answer.Saved || answer.UpdatedAt == nil || *answer.UpdatedAt <= 0 {
+				t.Fatalf("saved progress answer = %d %s", response.Code, response.Body.String())
+			}
+			stored := pluginProgressGet(t, server, token, document)
+			if stored.UpdatedAt != *answer.UpdatedAt {
+				t.Fatalf("push answered updated_at = %d, following read returned %d", *answer.UpdatedAt, stored.UpdatedAt)
+			}
+		})
+	}
+}
+
+// A passive first link or unmatched push stores nothing, so there is no stored
+// timestamp to acknowledge and the answer must not carry one.
+func TestPluginUnsavedProgressOmitsUpdatedAt(t *testing.T) {
+	t.Parallel()
+	server, token, _ := pluginProgressServer(t)
+	document := strings.Repeat("cd", 16)
+	if _, err := server.readingSync.Link("reader", "books", "a1", document); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.readingSync.Record("reader", "books", "a1", reading.SyncProgress{
+		Document: document, Progress: "/body/p[9]", Percentage: 0.62, Device: "phone", DeviceID: "phone-1", Timestamp: 100,
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPut, "/api/koreader/v1/progress/"+document, strings.NewReader(`{"progress":"/body/p[1]","percentage":0,"timestamp":200}`))
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	server.koReaderPlugin(response, request)
+	var answer map[string]any
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &answer) != nil {
+		t.Fatalf("passive progress answer = %d %s", response.Code, response.Body.String())
+	}
+	if answer["saved"] != false || answer["linked"] != true {
+		t.Fatalf("passive progress answer = %s, want saved false and linked true", response.Body.String())
+	}
+	if _, present := answer["updated_at"]; present {
+		t.Fatalf("passive progress answer carried updated_at: %s", response.Body.String())
+	}
+}
+
 func TestABookMarkedFinishedOnTheDeviceIsReadWithoutMovingThePosition(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	server.readingSync = reading.NewSyncCoordinator(server.reading)
 	var err error
@@ -422,6 +540,7 @@ func TestABookMarkedFinishedOnTheDeviceIsReadWithoutMovingThePosition(t *testing
 }
 
 func TestKoSyncMirrorUserFollowsTheAccountName(t *testing.T) {
+	t.Parallel()
 	store, err := accounts.Open(filepath.Join(t.TempDir(), "accounts.json"), "owner", "a long enough password")
 	if err != nil {
 		t.Fatal(err)
@@ -459,6 +578,7 @@ func TestKoSyncMirrorUserFollowsTheAccountName(t *testing.T) {
 }
 
 func TestPluginUnmatchedProgressDoesNotClaimSaved(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	server.readingSync = reading.NewSyncCoordinator(server.reading)
 	server.kosync, _ = newKoSyncStore("", false)
@@ -477,6 +597,7 @@ func TestPluginUnmatchedProgressDoesNotClaimSaved(t *testing.T) {
 // is reported by the store (Flush/LastError, logged at shutdown) and must still
 // never leak the state path or the token into the response.
 func TestPluginProgressIsAcknowledgedWhenTheReadingStoreCannotSave(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	path := filepath.Join(t.TempDir(), "private-reading.json")
 	store, err := reading.Open(path)
@@ -518,6 +639,7 @@ func TestPluginProgressIsAcknowledgedWhenTheReadingStoreCannotSave(t *testing.T)
 }
 
 func TestPluginProgressFinishIsAcknowledgedWhenTheReadingStoreCannotSave(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	path := filepath.Join(t.TempDir(), "private-reading.json")
 	store, err := reading.Open(path)
@@ -561,6 +683,7 @@ func TestPluginProgressFinishIsAcknowledgedWhenTheReadingStoreCannotSave(t *test
 }
 
 func TestPluginProgressIsAcknowledgedWhenTheLinkStoreCannotSave(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	path := filepath.Join(t.TempDir(), "private-reading.json")
 	store, err := reading.Open(path)
@@ -590,6 +713,7 @@ func TestPluginProgressIsAcknowledgedWhenTheLinkStoreCannotSave(t *testing.T) {
 }
 
 func TestPluginProgressIsAcknowledgedWhenTheDigestLinkCannotSave(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	path := filepath.Join(t.TempDir(), "private-reading.json")
 	store, err := reading.Open(path)
@@ -634,6 +758,7 @@ func TestPluginProgressIsAcknowledgedWhenTheDigestLinkCannotSave(t *testing.T) {
 }
 
 func TestKoReaderPluginCanExportAllAnnotations(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	store, err := annotations.Open(filepath.Join(t.TempDir(), "annotations.json"))
 	if err != nil {
@@ -655,6 +780,7 @@ func TestKoReaderPluginCanExportAllAnnotations(t *testing.T) {
 }
 
 func TestKoReaderPluginRejectsExportWithoutAnnotationSupport(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/annotations/export", token)
 	if response.Code != http.StatusNotImplemented {
@@ -663,6 +789,7 @@ func TestKoReaderPluginRejectsExportWithoutAnnotationSupport(t *testing.T) {
 }
 
 func TestKoReaderPluginCanExportALinkedBooksHighlightsToNotes(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	annotationStore, err := annotations.Open(filepath.Join(t.TempDir(), "annotations.json"))
 	if err != nil {
@@ -694,6 +821,7 @@ func TestKoReaderPluginCanExportALinkedBooksHighlightsToNotes(t *testing.T) {
 }
 
 func TestKoReaderPluginRefusesNotesExportForAnUnlinkedDocument(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	annotationStore, err := annotations.Open(filepath.Join(t.TempDir(), "annotations.json"))
 	if err != nil {
@@ -719,6 +847,7 @@ func TestKoReaderPluginRefusesNotesExportForAnUnlinkedDocument(t *testing.T) {
 // Generating a 17th package used to slice off the oldest token and save the file, silently revoking a device
 // that only found out on its next sync (401 invalid_device_token). Refuse the new pairing instead.
 func TestSeventeenthKoReaderPairingDoesNotEvictTheOldest(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "devices.json")
 	store, err := newKoReaderDeviceStore(path)
 	if err != nil {
@@ -748,6 +877,7 @@ func TestSeventeenthKoReaderPairingDoesNotEvictTheOldest(t *testing.T) {
 }
 
 func TestFullKoReaderPairingsAnswersConflictAndAllowsSelfRevoke(t *testing.T) {
+	t.Parallel()
 	server, token := updateTestServer(t)
 	server.cfg.Username = "owner" // plugin packages are issued to the request's reading account
 	account := server.readingAccount(nil)

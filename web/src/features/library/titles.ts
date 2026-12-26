@@ -19,6 +19,41 @@ export interface TitleFacts {
 
 const ZERO_PADDED_PREFIX = /^0(\d{1,2})\s*[-–—:.]?\s+(?=\S)/;
 
+export interface TitleOverrideFacts {
+  metadata_override?: { title?: string | undefined } | null | undefined;
+}
+
+/** The title a person set by hand, if any: it always beats a title derived from the file. */
+export function manualTitle(item: TitleOverrideFacts): string | undefined {
+  const manual = item.metadata_override?.title;
+  return manual !== undefined && manual.trim() !== "" ? manual : undefined;
+}
+
+/** The display title for a video or episode: a manual title wins, otherwise the clean title the server supplied
+ *  (episode title, show name, …), otherwise the stored title. Shared by the show page's episode rows and
+ *  Discover's Continue watching so both name the same episode the same way. */
+export function cleanTitle(
+  item: { title: string } & TitleOverrideFacts,
+  preferred?: string | undefined,
+): string {
+  const manual = manualTitle(item);
+  if (manual !== undefined) return manual;
+  const clean = preferred?.trim();
+  if (clean !== undefined && clean !== "") return clean;
+  return item.title;
+}
+
+export interface EpisodeTitleFacts extends TitleOverrideFacts {
+  title: string;
+  /** As `/api/videos` sends it (snake_case) when the provider knows the episode name. */
+  episode_title?: string | undefined;
+}
+
+/** An episode row's name: a manual title wins, else the server's episode title, else the stored title. */
+export function episodeDisplayTitle(item: EpisodeTitleFacts): string {
+  return cleanTitle(item, item.episode_title);
+}
+
 /** The title as a reader would say it, without a leading zero-padded series number. */
 export function displayTitle(book: TitleFacts): string {
   const raw = book.title.trim() || "Untitled";

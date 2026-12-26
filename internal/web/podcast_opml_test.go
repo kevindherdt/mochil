@@ -11,6 +11,7 @@ import (
 )
 
 func TestApiPodcastOPMLExportsEverySubscription(t *testing.T) {
+	t.Parallel()
 	feedServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`<rss><channel><title>Show</title></channel></rss>`))
 	}))
@@ -37,6 +38,7 @@ func TestApiPodcastOPMLExportsEverySubscription(t *testing.T) {
 }
 
 func TestApiPodcastOPMLImportsFeedsAndReportsTheResult(t *testing.T) {
+	t.Parallel()
 	feedServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`<rss><channel><title>Show</title></channel></rss>`))
 	}))
@@ -67,6 +69,7 @@ func TestApiPodcastOPMLImportsFeedsAndReportsTheResult(t *testing.T) {
 }
 
 func TestApiPodcastOPMLRejectsGarbageWithoutCrashing(t *testing.T) {
+	t.Parallel()
 	store, err := podcast.Open(t.TempDir()+"/podcasts.json", http.DefaultClient)
 	if err != nil {
 		t.Fatal(err)
@@ -80,6 +83,7 @@ func TestApiPodcastOPMLRejectsGarbageWithoutCrashing(t *testing.T) {
 }
 
 func TestApiPodcastOPML404sWithoutAPodcastStore(t *testing.T) {
+	t.Parallel()
 	m := &multiServer{}
 	w := httptest.NewRecorder()
 	m.apiPodcastOPML(w, httptest.NewRequest(http.MethodGet, "/api/podcast-opml", nil))

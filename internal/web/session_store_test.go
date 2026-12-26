@@ -45,6 +45,7 @@ func openWith(handler http.Handler, cookie *http.Cookie) int {
 }
 
 func TestARememberedSignInSurvivesARestartButAnOrdinaryOneDoesNot(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "sessions.json")
 	_, before := continuity(path)
 	remembered, ordinary := signIn(t, before, true), signIn(t, before, false)
@@ -61,6 +62,7 @@ func TestARememberedSignInSurvivesARestartButAnOrdinaryOneDoesNot(t *testing.T) 
 }
 
 func TestTheSessionFileHoldsOnlyHashesIsPrivateAndDiesWithAPasswordChange(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "sessions.json")
 	_, before := continuity(path)
 	cookie := signIn(t, before, true)
@@ -84,6 +86,7 @@ func TestTheSessionFileHoldsOnlyHashesIsPrivateAndDiesWithAPasswordChange(t *tes
 }
 
 func TestSigningOutRemovesTheRememberedSessionFromDisk(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "sessions.json")
 	_, before := continuity(path)
 	cookie := signIn(t, before, true)
@@ -97,6 +100,7 @@ func TestSigningOutRemovesTheRememberedSessionFromDisk(t *testing.T) {
 }
 
 func TestLogoutReportsFailureAndCanBeRetriedAfterStoreRecovers(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "sessions.json")
 	_, handler := continuity(path)
@@ -157,6 +161,7 @@ func TestLogoutReportsFailureAndCanBeRetriedAfterStoreRecovers(t *testing.T) {
 }
 
 func TestFailedLogoutBlocksLoginUntilRevocationIsPersisted(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "sessions.json")
 	_, handler := continuity(path)
@@ -202,6 +207,7 @@ func TestFailedLogoutBlocksLoginUntilRevocationIsPersisted(t *testing.T) {
 }
 
 func TestConcurrentLoginAndFailedLogoutDoNotOverwriteRevocationCookie(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "sessions.json")
 	continuity, handler := continuity(path)
@@ -222,7 +228,7 @@ func TestConcurrentLoginAndFailedLogoutDoNotOverwriteRevocationCookie(t *testing
 	logoutResponse := httptest.NewRecorder()
 	logoutDone := make(chan struct{})
 	go func() { handler.ServeHTTP(logoutResponse, logout); close(logoutDone) }()
-	deadline := time.After(5 * time.Second)
+	deadline := time.After(testWaitLimit)
 	for {
 		continuity.auth.mu.Lock()
 		_, exists := continuity.auth.sessions[sessionKey(cookie.Value)]
@@ -235,7 +241,8 @@ func TestConcurrentLoginAndFailedLogoutDoNotOverwriteRevocationCookie(t *testing
 			continuity.auth.persistMu.Unlock()
 			t.Fatal("logout did not begin")
 		default:
-			time.Sleep(time.Millisecond)
+			// Poll interval inside this wait-for-condition loop with a 30s limit.
+			time.Sleep(10 * time.Millisecond)
 		}
 	}
 	loginResponse := httptest.NewRecorder()
@@ -250,6 +257,7 @@ func TestConcurrentLoginAndFailedLogoutDoNotOverwriteRevocationCookie(t *testing
 }
 
 func TestLogoutStaysLoggedOutAfterConcurrentPersists(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "sessions.json")
 	identity := accounts.Identity{ID: "acct_reader", Username: "reader", Role: accounts.RoleUser}
 	auth := newSessionAuth("owner", "pw")

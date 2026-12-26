@@ -4,6 +4,7 @@ import (
 	"sync"
 
 	"mochil/internal/accounts"
+	"mochil/internal/jellyfinsource"
 )
 
 // StoreSet is the mutable process state shared by handler generations: who
@@ -17,10 +18,11 @@ import (
 // accepting the old credentials and the device tokens it had already loaded. One
 // set per process, handed to each replacement, removes the second copy entirely.
 type StoreSet struct {
-	accounts        *accounts.Store
-	androidDevices  *androidDeviceStore
-	jellyfinDevices *androidDeviceStore
-	devices         *koReaderDeviceStore
+	accounts            *accounts.Store
+	androidDevices      *androidDeviceStore
+	jellyfinDevices     *androidDeviceStore
+	jellyfinConnections *jellyfinsource.Store
+	devices             *koReaderDeviceStore
 
 	hardcoverMu     sync.Mutex
 	hardcoverStores *hardcoverStores
@@ -127,6 +129,24 @@ func (s *StoreSet) koReaderDevices(open func() (*koReaderDeviceStore, error)) (*
 	store, err := open()
 	if err == nil {
 		s.devices = store
+	}
+	return store, err
+}
+
+// jellyfinConnectionStore returns the single Jellyfin connection store the
+// process has open. A live reload builds a new service around this store
+// instead of opening a second snapshot of jellyfin-connections.json whose
+// writes would erase connections saved through the old generation.
+func (s *StoreSet) jellyfinConnectionStore(open func() (*jellyfinsource.Store, error)) (*jellyfinsource.Store, error) {
+	if s == nil {
+		return open()
+	}
+	if s.jellyfinConnections != nil {
+		return s.jellyfinConnections, nil
+	}
+	store, err := open()
+	if err == nil {
+		s.jellyfinConnections = store
 	}
 	return store, err
 }

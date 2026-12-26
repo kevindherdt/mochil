@@ -13,6 +13,7 @@ import (
 )
 
 func TestModuleRoutesMapToTheirModule(t *testing.T) {
+	t.Parallel()
 	for path, want := range map[string]string{
 		"/videos/a/b": "video", "/api/video-hls/x": "video", "/api/videos": "video", "/api/metadata/video-quality": "video",
 		"/audio/a/b": "audio", "/api/audio-queue": "audio", "/api/audiobook-series": "audio", "/podcast-media/x": "audio", "/api/podcast-feeds": "audio",
@@ -29,6 +30,7 @@ func TestModuleRoutesMapToTheirModule(t *testing.T) {
 }
 
 func TestSwitchedOffModulesAreNotThere(t *testing.T) {
+	t.Parallel()
 	m := &multiServer{cfg: MultiConfig{Modules: map[string]bool{"video": false, "audio": false, "documents": true}}}
 	if m.moduleOn("video") || !m.moduleOn("documents") {
 		t.Fatal("module state not read")
@@ -56,6 +58,7 @@ func TestSwitchedOffModulesAreNotThere(t *testing.T) {
 }
 
 func TestAndroidModuleOwnsItsRoutesAndDefaultsOn(t *testing.T) {
+	t.Parallel()
 	for path, want := range map[string]bool{
 		"/api/android/v1/login": true, "/api/android/v1/books": true, "/pair": true, "/api/android/app.apk": true,
 		"/api/books": false, "/read/a/b": false, "/api/koreader/x": false,
@@ -75,6 +78,7 @@ func TestAndroidModuleOwnsItsRoutesAndDefaultsOn(t *testing.T) {
 }
 
 func TestModulesViewExposesHardcoverGroups(t *testing.T) {
+	t.Parallel()
 	m := &multiServer{cfg: MultiConfig{Modules: map[string]bool{}}}
 	view := httptest.NewRecorder()
 	m.apiModules(view, httptest.NewRequest(http.MethodGet, "/api/modules", nil))
@@ -129,6 +133,7 @@ func TestModulesViewExposesHardcoverGroups(t *testing.T) {
 }
 
 func TestAndroidDocumentAssetsRespectDisabledDocumentsModule(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	pdf := []byte("%PDF-1.7\nfixture bytes\n%%EOF\n")
 	if err := os.WriteFile(filepath.Join(root, "Manual.pdf"), pdf, 0600); err != nil {

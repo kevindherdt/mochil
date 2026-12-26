@@ -16,6 +16,7 @@ import (
 // storable by a browser or a proxy — every other JSON route here says no-store, and this one is the
 // only one that writes its body by hand.
 func TestTheSettingsDocumentIsNotCached(t *testing.T) {
+	t.Parallel()
 	server := &multiServer{settingsService: liveSettings([]byte(`{"libraries":[]}`))}
 	response := httptest.NewRecorder()
 	server.settings(response, httptest.NewRequest(http.MethodGet, "/api/settings", nil))
@@ -27,6 +28,7 @@ func TestTheSettingsDocumentIsNotCached(t *testing.T) {
 // A failed save used to answer with whatever the decoder said, which quotes the file the server was
 // reading. The read path above it already refuses to hand that over.
 func TestAFailedSaveDoesNotRevealServerPaths(t *testing.T) {
+	t.Parallel()
 	service := liveSettings([]byte(`{"libraries":[]}`))
 	service.ApplySource = func([]byte) (settingssvc.ApplyResult, error) {
 		return settingssvc.ApplyResult{}, errors.New(`config/config.json: permission denied`)

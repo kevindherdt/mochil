@@ -15,6 +15,7 @@ import (
 )
 
 func TestVaultTextRevisionPreservesOriginalEncoding(t *testing.T) {
+	t.Parallel()
 	for name, original := range map[string]string{
 		"crlf":  "---\r\ntitle: Note\r\n---\r\n# Note\r\nText\r\n",
 		"bom":   "\xef\xbb\xbf# Note\r\nText\r\n",
@@ -68,6 +69,7 @@ func TestVaultTextRevisionPreservesOriginalEncoding(t *testing.T) {
 // Kevin's call: a .markdown note is editable in the wiki editor like a .md note. Both the exact-byte
 // read (which keeps the editor's revision honest) and the page write go through format gates.
 func TestVaultMarkdownExtensionIsEditableInTheWikiEditor(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	path := filepath.Join(root, "Longform.markdown")
 	original := "---\r\ntitle: Longform\r\n---\r\n# Longform\r\nText\r\n"

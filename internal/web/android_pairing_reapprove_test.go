@@ -5,6 +5,7 @@ import "testing"
 // Once an account approves a code the pairing is spent. approvalToken ignored that, so a second signed-in account could
 // fetch a fresh token for the same code and approve it again, replacing the account the TV was about to receive.
 func TestAnApprovedPairingCannotBeApprovedAgain(t *testing.T) {
+	t.Parallel()
 	store := newAndroidPairingStore()
 	_, code, _, ok := store.create("Living room TV")
 	if !ok {

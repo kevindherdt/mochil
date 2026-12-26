@@ -9,6 +9,7 @@ import (
 )
 
 func TestRestartRequestsCoalesceBehindBackgroundQueue(t *testing.T) {
+	t.Parallel()
 	pool := jobs.New(1, 4)
 	defer pool.Close()
 	m := &multiServer{cfg: MultiConfig{Restart: func() { t.Error("restart should be canceled by test cleanup") }}, backgroundJobs: pool}

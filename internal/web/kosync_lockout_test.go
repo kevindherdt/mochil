@@ -16,6 +16,7 @@ func koSyncAuthRequest(address, user, key string) *http.Request {
 }
 
 func TestKoSyncGuessesAreLimitedPerAddressAndUser(t *testing.T) {
+	t.Parallel()
 	store, err := newKoSyncStore("", false)
 	if err != nil {
 		t.Fatal(err)

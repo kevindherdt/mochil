@@ -12,9 +12,10 @@
 // The endpoint is per-library and answers 409 while a shelf's embedded metadata is still hydrating, with a
 // Retry-After header. That is a real state, not an error to shout about: it renders as "still loading, try again".
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import * as z from "zod/mini";
-import { Page, Stack, Inline, Heading, Text, Card, Async, Button } from "../../../ui";
+import { Async, DestinationRow, EmptyState, ErrorState, FilterChips, Page, PageTitle, Stack, Text } from "../../../ui";
+import { Group, Row } from "../../../ui";
 import { request } from "../../../lib/http";
 import { HttpError } from "../../../lib/http";
 import { useLibraries } from "../../library/useLibraries";
@@ -45,11 +46,13 @@ type Issue = z.infer<typeof issueSchema>;
 
 export function MetadataReviewScreen() {
   const search = useSearch({ strict: false }) as { lib?: string };
+  const navigate = useNavigate();
   const libraries = useLibraries();
   const books = (libraries.data ?? []).filter(
     (library) => library.kind === "books" || library.kind === "manga" || library.kind === "comics" || library.kind === "audiobooks",
   );
   const libraryId = search.lib ?? books[0]?.id;
+  const libraryListFailed = libraries.data === undefined && libraries.isError;
 
   const query = useQuery({
     queryKey: ["metadata", "issues", libraryId],
@@ -69,86 +72,82 @@ export function MetadataReviewScreen() {
 
   return (
     <Page>
-      <Stack gap={16}>
-        <Heading level={1}>Metadata review</Heading>
-        <Text size="13" muted>
-          What the catalogue is missing — titles, authors, series gaps and lookalike editions — as the server sees it.
-          Open a book to fix it; this list only triages.
-        </Text>
+      <Stack gap={24}>
+        <Stack gap={8}>
+          <PageTitle>Metadata review</PageTitle>
+          <Text size="13" muted>
+            What the catalogue is missing — titles, authors, series gaps and lookalike editions — as the server sees it.
+            Open a book to fix it; this list only triages.
+          </Text>
+        </Stack>
 
         {books.length > 1 && (
-          <Inline gap={8} align="center" wrap>
-            {books.map((library) => (
-              <Link key={library.id} to="/settings/metadata/review" search={{ lib: library.id }} style={{ textDecoration: "none" }}>
-                <Button variant={library.id === libraryId ? "primary" : "secondary"}>{library.name}</Button>
-              </Link>
-            ))}
-          </Inline>
+          <FilterChips
+            label="Library"
+            items={books.map((library) => ({ id: library.id, label: library.name }))}
+            activeId={libraryId}
+            onSelect={(id) => void navigate({ to: "/settings/metadata/review", search: { lib: id } })}
+          />
         )}
 
-        <Async query={query}>
-          {(result) => {
-            if (result.kind === "hydrating") {
+        {libraryListFailed ? (
+          <ErrorState onRetry={libraries.refetch} />
+        ) : (
+          <Async query={query}>
+            {(result) => {
+              if (result.kind === "hydrating") {
+                return (
+                  <Group>
+                    <Row>
+                      <Stack gap={8}>
+                        <Text size="14">This shelf is still reading its embedded metadata.</Text>
+                        <Text size="13" muted>
+                          The inspection will be accurate once it finishes — try again in a minute. Nothing is wrong with
+                          the books.
+                        </Text>
+                      </Stack>
+                    </Row>
+                  </Group>
+                );
+              }
+              const report = result.report;
               return (
-                <Card>
-                  <Stack gap={8}>
-                    <Text size="14">This shelf is still reading its embedded metadata.</Text>
-                    <Text size="13" muted>
-                      The inspection will be accurate once it finishes — try again in a minute. Nothing is wrong with
-                      the books.
-                    </Text>
-                  </Stack>
-                </Card>
+                <Stack gap={16}>
+                  {report.issue_count === 0 ? (
+                    <EmptyState message={`No issues found in ${report.books_inspected} books.`} />
+                  ) : (
+                    <>
+                      <Text size="13" muted>
+                        {`${report.issue_count} issues across ${report.books_inspected} books.`}
+                      </Text>
+                      <Group>
+                        {report.issues.map((issue, index) => (
+                          <IssueRow key={`${issue.book_id}-${issue.code}-${index}`} issue={issue} libraryId={libraryId as string} />
+                        ))}
+                      </Group>
+                    </>
+                  )}
+                </Stack>
               );
-            }
-            const report = result.report;
-            return (
-              <Stack gap={16}>
-                <Text size="13" muted>
-                  {report.issue_count === 0
-                    ? `No issues found in ${report.books_inspected} books.`
-                    : `${report.issue_count} issues across ${report.books_inspected} books.`}
-                </Text>
-                {report.issue_count > 0 && (
-                  <Stack gap={8}>
-                    {report.issues.map((issue, index) => (
-                      <IssueRow key={`${issue.book_id}-${issue.code}-${index}`} issue={issue} libraryId={libraryId as string} />
-                    ))}
-                  </Stack>
-                )}
-              </Stack>
-            );
-          }}
-        </Async>
+            }}
+          </Async>
+        )}
       </Stack>
     </Page>
   );
 }
 
 function IssueRow({ issue, libraryId }: { issue: Issue; libraryId: string }) {
-  const tone = issue.confidence === "high" ? "error" : undefined;
+  const meta = [issue.code, issue.format?.toUpperCase(), (issue.authors ?? []).join(", ")]
+    .filter((part) => part !== undefined && part !== "")
+    .join(" · ");
+  const description = [issue.reason, meta].filter((part) => part !== "").join(" · ");
   return (
-    <Link
-      to="/library/book/$libraryId/$bookId"
-      params={{ libraryId, bookId: issue.book_id }}
-      style={{ textDecoration: "none", color: "inherit" }}
-    >
-      <Card>
-        <Stack gap={4}>
-          <Inline justify="space-between" align="center" gap={8}>
-            <Text size="14">{issue.title !== undefined && issue.title !== "" ? issue.title : issue.book_id}</Text>
-            <Text size="11" {...(tone === undefined ? {} : { tone })}>
-              {issue.confidence ?? ""}
-            </Text>
-          </Inline>
-          <Text size="13" muted>
-            {issue.reason}
-          </Text>
-          <Text size="11" muted>
-            {[issue.code, issue.format?.toUpperCase(), (issue.authors ?? []).join(", ")].filter((part) => part !== undefined && part !== "").join(" · ")}
-          </Text>
-        </Stack>
-      </Card>
-    </Link>
+    <DestinationRow
+      to={`/library/book/${encodeURIComponent(libraryId)}/${encodeURIComponent(issue.book_id)}`}
+      title={issue.title !== undefined && issue.title !== "" ? issue.title : issue.book_id}
+      description={description}
+      icon="book"
+    />
   );
 }

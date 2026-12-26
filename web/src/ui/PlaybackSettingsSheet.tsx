@@ -7,7 +7,7 @@
 // usually gets wrong: focus is trapped while it is open and returned to the gear when it closes, and Escape closes it.
 // It renders above the video, so the film keeps playing behind it — the whole point of live preview being unnecessary.
 import * as Dialog from "@radix-ui/react-dialog";
-import { RotateCcw, X } from "lucide-react";
+import { IconButton } from "./IconButton";
 import styles from "./PlaybackSettingsSheet.module.css";
 import type { SubtitlePreferences } from "../lib/subtitlePreferences";
 import {
@@ -77,8 +77,8 @@ export function PlaybackSettingsSheet({ open, onOpenChange, preferences, onChang
       <Dialog.Content className={styles.sheet} aria-describedby={undefined}>
         <div className={styles.header}>
           <Dialog.Title className={styles.title}>Playback settings</Dialog.Title>
-          <Dialog.Close className={styles.close} aria-label="Close">
-            <X size={18} />
+          <Dialog.Close asChild>
+            <IconButton icon="close" label="Close" className={styles.close} />
           </Dialog.Close>
         </div>
 
@@ -127,14 +127,12 @@ export function PlaybackSettingsSheet({ open, onOpenChange, preferences, onChang
           />
         </section>
 
-        <button
-          type="button"
+        <IconButton
+          icon="reset"
+          label="Reset subtitle appearance"
           className={styles.reset}
           onClick={() => onChange({ ...SUBTITLE_DEFAULTS, speed: preferences.speed })}
-        >
-          <RotateCcw size={14} />
-          Reset subtitle appearance
-        </button>
+        />
 </Dialog.Content>
     </Dialog.Root>
   );

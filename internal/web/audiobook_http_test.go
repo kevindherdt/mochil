@@ -14,6 +14,7 @@ import (
 )
 
 func TestAudiobookSeriesSummariesAndPagedGroup(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	for _, name := range []string{
 		"Author/Series 10/Book 2/second.m4b",

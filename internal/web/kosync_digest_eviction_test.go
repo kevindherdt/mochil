@@ -56,6 +56,7 @@ func (b *removableBackend) remove(id string) {
 }
 
 func TestKoSyncDigestsForgotARemovedBook(t *testing.T) {
+	t.Parallel()
 	backend := &removableBackend{books: []catalog.Book{
 		{ID: "a", Path: "Alpha.epub", Title: "Alpha", Size: 5},
 		{ID: "b", Path: "Beta.epub", Title: "Beta", Size: 4},
@@ -82,6 +83,7 @@ func TestKoSyncDigestsForgotARemovedBook(t *testing.T) {
 
 // An interrupted pass must not be read as "every other book was deleted".
 func TestKoSyncDigestsKeepEntriesWhenAnIndexedBookCannotBeRead(t *testing.T) {
+	t.Parallel()
 	backend := &removableBackend{books: []catalog.Book{
 		{ID: "a", Path: "Alpha.epub", Title: "Alpha", Size: 5},
 		{ID: "b", Path: "Beta.epub", Title: "Beta", Size: 4},

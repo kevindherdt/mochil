@@ -82,9 +82,17 @@ export interface NowPlayingStatus {
   togglePlay: () => void;
 }
 
+/** The audio player's media-session claim used by an open video player. */
+export interface VideoSession {
+  /** Pause audio, save its position and release its lock-screen handlers; returns a release for the player close. */
+  claim: () => () => void;
+}
+
 const PlayerContext = createContext<PlayerState | undefined>(undefined);
 const PlayerActionsContext = createContext<PlayerActions | undefined>(undefined);
 const NowPlayingStatusContext = createContext<NowPlayingStatus | undefined>(undefined);
+const VideoSessionContext = createContext<VideoSession | undefined>(undefined);
+const NO_VIDEO_SESSION: VideoSession = { claim: () => () => {} };
 
 // Rows and cards are rendered in isolation by tests and the gallery, without the provider. With no player there is
 // simply nothing playing, so the badge stays absent instead of throwing from a primitive.
@@ -104,6 +112,53 @@ const SAVE_MIN_DELTA_SECONDS = 2;
 
 /** While playing, checkpoint often enough that a lost tab or crash costs only a few seconds. */
 const PROGRESS_CHECKPOINT_MS = 10_000;
+
+/** The distance the in-app skip buttons move, so the lock-screen / Control Centre controls match them. */
+const MEDIA_SESSION_SKIP_SECONDS = 15;
+
+const MEDIA_SESSION_ACTIONS: readonly MediaSessionAction[] = [
+  "play",
+  "pause",
+  "seekbackward",
+  "seekforward",
+  "seekto",
+  "nexttrack",
+  "previoustrack",
+];
+
+/** navigator.mediaSession is absent on some browsers, and jsdom has none at all. */
+function mediaSession(): MediaSession | undefined {
+  if (typeof navigator === "undefined") return undefined;
+  return navigator.mediaSession ?? undefined;
+}
+
+/** MediaMetadata is missing wherever mediaSession is (and in tests that only stub the session). */
+function createMediaMetadata(track: NowPlayingTrack): MediaMetadata | null {
+  const Ctor = globalThis.MediaMetadata;
+  if (typeof Ctor !== "function") return null;
+  try {
+    return new Ctor({
+      title: track.title,
+      artist: track.subtitle,
+      artwork: track.coverUrl === "" ? [] : [{ src: track.coverUrl }],
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Not every browser has every action; an unsupported one throws instead of being ignored. */
+function setMediaSessionHandler(
+  session: MediaSession,
+  action: MediaSessionAction,
+  handler: MediaSessionActionHandler | null,
+): void {
+  try {
+    session.setActionHandler(action, handler);
+  } catch {
+    /* not every browser has every action */
+  }
+}
 
 function trackKeyOf(track: { libraryId: string; id: string }): string {
   return `${track.libraryId}\u0000${track.id}`;
@@ -131,6 +186,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [videoActive, setVideoActive] = useState(false);
+  const videoActiveRef = useRef(false);
   const trackRef = useRef<NowPlayingTrack | undefined>(undefined);
   const isPlayingRef = useRef(false);
   useEffect(() => {
@@ -248,6 +305,34 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     void saveProgress(current, element.currentTime, element.duration);
   }, [saveProgress]);
 
+  // A video opening takes over the single media session: the podcast/music track must stop and let go of lock-screen
+  // and headset handlers, or a system play command keeps going to the audio element instead of the video.
+  const claimVideoSession = useCallback(() => {
+    flushCurrentTrack();
+    const element = audioRef.current;
+    const wasPlaying = isPlayingRef.current || (element !== null && !element.paused);
+    if (wasPlaying) {
+      setPlaying(false);
+      if (element !== null) element.pause();
+    }
+    videoActiveRef.current = true;
+    setVideoActive(true);
+    const session = mediaSession();
+    if (session !== undefined) {
+      for (const action of MEDIA_SESSION_ACTIONS) setMediaSessionHandler(session, action, null);
+      session.metadata = null;
+      session.playbackState = "none";
+    }
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      videoActiveRef.current = false;
+      setVideoActive(false);
+    };
+  }, [flushCurrentTrack, setPlaying]);
+  const videoSession = useMemo<VideoSession>(() => ({ claim: claimVideoSession }), [claimVideoSession]);
+
   // When the incoming track points at the same stream URL the audio element's src does not change, so
   // `loadedmetadata` never fires again. Reset the element (or preserve its position for a same-track retap) and
   // sync the transport from what the element actually knows instead of zeroing duration state.
@@ -334,12 +419,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (playing !== undefined) {
       standaloneRef.current = undefined;
       setStandalone(undefined);
-      setQueue(next.id === playing.id ? [playing] : [playing, next]);
+      setQueue(next.id === playing.id && next.libraryId === playing.libraryId ? [playing] : [playing, next]);
       setCursor(0);
       return;
     }
     setQueue((current) => {
-      if (current.some((item) => item.id === next.id)) return current;
+      if (current.some((item) => item.id === next.id && item.libraryId === next.libraryId)) return current;
       return [...current, next];
     });
   }, []);
@@ -490,6 +575,66 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const hasNext = cursor !== -1 && cursor + 1 < queue.length;
   const hasPrevious = cursor > 0;
 
+  // iPhone lock screen / Control Centre: expose the same track, artwork and transport the in-app player owns.
+  // Everything here is best-effort — a browser without the API, an unsupported action, or a throwing metadata
+  // constructor must never interrupt playback. Cleared whenever the player has no track, which includes stop().
+  useEffect(() => {
+    if (videoActiveRef.current) return;
+    const session = mediaSession();
+    if (session === undefined) return;
+    if (track === undefined) {
+      session.metadata = null;
+      return;
+    }
+    const metadata = createMediaMetadata(track);
+    if (metadata !== null) session.metadata = metadata;
+  }, [track, videoActive]);
+
+  useEffect(() => {
+    if (videoActiveRef.current) return;
+    const session = mediaSession();
+    if (session === undefined) return;
+    session.playbackState = track === undefined ? "none" : isPlaying ? "playing" : "paused";
+  }, [isPlaying, track, videoActive]);
+
+  useEffect(() => {
+    if (videoActiveRef.current) return;
+    const session = mediaSession();
+    if (session === undefined) return;
+    const clear = () => {
+      for (const action of MEDIA_SESSION_ACTIONS) setMediaSessionHandler(session, action, null);
+    };
+    if (track === undefined) {
+      clear();
+      return;
+    }
+    const handlers: Partial<Record<MediaSessionAction, MediaSessionActionHandler>> = {
+      play: () => {
+        if (!isPlayingRef.current) togglePlay();
+      },
+      pause: () => {
+        if (isPlayingRef.current) togglePlay();
+      },
+      seekbackward: () => skip(-MEDIA_SESSION_SKIP_SECONDS),
+      seekforward: () => skip(MEDIA_SESSION_SKIP_SECONDS),
+      seekto: (details) => {
+        const seekTime = details?.seekTime;
+        if (typeof seekTime !== "number" || !Number.isFinite(seekTime)) return;
+        seekTo(Math.max(0, seekTime));
+      },
+    };
+    if (hasNext) handlers.nexttrack = () => next();
+    if (hasPrevious) handlers.previoustrack = () => previous();
+    for (const action of MEDIA_SESSION_ACTIONS) {
+      setMediaSessionHandler(session, action, handlers[action] ?? null);
+    }
+    return () => {
+      // The video player owns the session while it is open; clearing here would wipe its handlers.
+      if (videoActiveRef.current) return;
+      clear();
+    };
+  }, [hasNext, hasPrevious, next, previous, seekTo, skip, togglePlay, track, videoActive]);
+
   const actions = useMemo<PlayerActions>(() => ({ play, playQueue, enqueue }), [play, playQueue, enqueue]);
 
   // A separate context from `value`: this one only changes when the track identity or play/pause changes. A card
@@ -547,6 +692,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   );
 
   return (
+    <VideoSessionContext.Provider value={videoSession}>
     <PlayerActionsContext.Provider value={actions}>
     <NowPlayingStatusContext.Provider value={nowPlaying}>
     <PlayerContext.Provider value={value}>
@@ -595,6 +741,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     </PlayerContext.Provider>
     </NowPlayingStatusContext.Provider>
     </PlayerActionsContext.Provider>
+    </VideoSessionContext.Provider>
   );
 }
 
@@ -624,4 +771,10 @@ export function usePlayerActions(): PlayerActions {
 // eslint-disable-next-line react-refresh/only-export-components
 export function usePlayerStatus(): NowPlayingStatus {
   return useContext(NowPlayingStatusContext) ?? IDLE_NOW_PLAYING;
+}
+
+/** Claim the media session for an open video player; outside a provider this is a harmless no-op. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useVideoSession(): VideoSession {
+  return useContext(VideoSessionContext) ?? NO_VIDEO_SESSION;
 }

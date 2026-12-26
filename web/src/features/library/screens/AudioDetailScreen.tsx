@@ -5,24 +5,34 @@
 // (the shell's docked bar) reflects this exact screen's state — and is hidden while this exact screen is open
 // (features/player/MiniPlayer.tsx), rather than showing two transports for the same track at once.
 //
-// Left out of the mock-up on purpose, and said so rather than faked: AI voice narration / Whispersync (a
-// different subsystem — book narration, not generic audio playback), the favourite heart, and a queue/next-track
-// (nothing here hands the player a playlist to advance through yet). The timeline is draggable once this track is
-// the one playing (a scrub of a track that is not loaded would have nothing to seek); -15/+15 are real seeks.
-//
-// **Chapters** (Kevin: "for the audiobooks that support it also be able to show chapters etc") come from the file
-// itself — `audio.Item.Chapters`, probed from the m4b markers by the scanner and sent on `/api/audio`. They are
-// shown only when the file actually has them: an mp3 audiobook without markers gets no empty "Chapters" heading
-// pretending otherwise. Tapping one seeks *absolutely* (`seekTo`), and starts the track if it is not the one
-// playing, so a chapter is one tap from the big player.
+// 24 Dec 2026 redesign: the shared DetailHeader carries the blurred-poster backdrop, square artwork, display
+// title, facts, description and one row of icon actions — one large round primary play/resume (with its progress
+// ring) plus the server's download link where it exists. The transport below keeps only the timeline and ±15s
+// seeks so there is exactly one primary action on the page.
 import { useParams, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, Music2 } from "lucide-react";
-import { Async, CoverImage, Heading, IconButton, Inline, PlaybackControls, Page, Stack, Text } from "../../../ui";
+import type { ReactElement } from "react";
+import {
+  Async,
+  DetailBody,
+  DetailHeader,
+  DetailHeaderSkeleton,
+  Heading,
+  IconButton,
+  Inline,
+  PlaybackControls,
+  Page,
+  Skeleton,
+  Stack,
+  Text,
+  TextList,
+} from "../../../ui";
+import { formatTimeLeft } from "../../../ui/formatTime";
 import { useAudioDetail } from "../useMediaDetail";
 import { useLibraries } from "../useLibraries";
 import { AddToPlaylistMenu } from "../PlaylistsView";
 import { usePlayer } from "../../player/PlayerContext";
 import { useSwipeDownToDismiss } from "../../player/useSwipeDownToDismiss";
+import { clock } from "../videoResume";
 
 /** h:mm:ss when there are hours, m:ss otherwise — the same shape the transport uses. */
 function formatClock(seconds: number): string {
@@ -43,22 +53,26 @@ export function AudioDetailScreen() {
   // go into a playlist at all — audiobook and podcast items are rejected by the server (validMusicEntry).
   const libraryKind = libraries.data?.find((library) => library.id === libraryId)?.kind ?? "";
   const player = usePlayer();
-  const isThisTrack = player.track?.id === itemId;
+  const isThisTrack = player.track?.id === itemId && player.track?.libraryId === libraryId;
   const swipe = useSwipeDownToDismiss(() => router.history.back());
 
   return (
     <div onPointerDown={swipe.onPointerDown} onPointerMove={swipe.onPointerMove} onPointerUp={swipe.onPointerUp} style={swipe.style}>
-    <Page>
-      <Stack gap={24}>
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-8)" }}>
-          <IconButton icon={ArrowLeft} label="Back" onClick={() => router.history.back()} />
-          <div style={{ flex: 1, textAlign: "center" }}>
-            <Heading>Now Playing</Heading>
-          </div>
-          {/* Balances the back button's width so the title above sits in the true centre, not shifted right. */}
-          <div style={{ width: "var(--space-32)", flexShrink: 0 }} aria-hidden="true" />
-        </div>
-        <Async query={query}>
+      <Page wide flush>
+        <Async
+          query={query}
+          skeleton={
+            <>
+              <DetailHeaderSkeleton posterRatio="1x1" />
+              <DetailBody>
+                <Stack gap={16}>
+                  <Skeleton width="100%" height="var(--chrome-touch-min)" />
+                  <Skeleton width="60%" height="var(--font-size-14)" />
+                </Stack>
+              </DetailBody>
+            </>
+          }
+        >
           {(item) => {
             const title = item.title;
             const subtitle = item.artist ?? item.album_artist ?? item.album ?? "";
@@ -68,174 +82,194 @@ export function AudioDetailScreen() {
               start: chapter.start_seconds,
               end: chapter.end_seconds,
             }));
+            const position = item.progress?.position_seconds ?? 0;
+            const duration = item.progress?.duration_seconds ?? item.duration_seconds ?? 0;
+            const savedFraction = duration > 0 ? Math.min(1, Math.max(0, position / duration)) : 0;
+            const finished = item.progress?.finished === true || savedFraction >= 0.98;
+            const canResume =
+              position > 5 && !finished && (duration <= 0 || position < duration - 10);
+            const timeLeft =
+              canResume && duration > 0 ? formatTimeLeft(position, duration) : undefined;
+            const fractionNow =
+              isThisTrack && player.duration > 0
+                ? Math.min(1, Math.max(0, player.position / player.duration))
+                : savedFraction;
+            const playingThis = isThisTrack && player.isPlaying;
+            const primaryLabel = playingThis
+              ? "Pause"
+              : !isThisTrack && canResume
+                ? `Resume at ${clock(position)}`
+                : "Play";
+            const primaryProgress =
+              playingThis || (isThisTrack && player.duration > 0)
+                ? fractionNow
+                : canResume
+                  ? savedFraction
+                  : undefined;
+            const startPlaying = () => {
+              if (isThisTrack) {
+                player.togglePlay();
+                return;
+              }
+              if (item.stream_url === undefined) return;
+              player.play({
+                id: item.id,
+                libraryId: libraryId!,
+                title,
+                subtitle,
+                coverUrl: item.artwork_url ?? "",
+                formatLabel,
+                streamUrl: item.stream_url,
+                ...(canResume ? { startAt: position } : {}),
+              });
+            };
+            const primaryIcon =
+              playingThis
+                ? "pause"
+                : isThisTrack
+                  ? "play"
+                  : libraryKind === "music" || libraryKind === ""
+                    ? "play"
+                    : "audiobook";
+            const facts = [
+              subtitle !== "" ? <span key="subtitle">{subtitle}</span> : null,
+              item.album !== undefined && item.album !== "" && item.album !== subtitle ? (
+                <span key="album">{item.album}</span>
+              ) : null,
+              formatLabel !== undefined ? <span key="format">{formatLabel}</span> : null,
+              timeLeft !== undefined ? <span key="left">{timeLeft}</span> : null,
+            ].filter((fact): fact is ReactElement => fact !== null);
             // The queue, on the right at desktop width and below the transport on a phone. It only exists when the
             // shelf that started playback handed its list in — a single file played on its own has nothing after it,
             // and an empty "Up next" panel would be a control with nothing behind it.
             const upNext = (() => {
-              const at = player.queue.findIndex((candidate) => candidate.id === player.track?.id);
+              const current = player.track;
+              const at =
+                current === undefined
+                  ? -1
+                  : player.queue.findIndex(
+                      (candidate) => candidate.id === current.id && candidate.libraryId === current.libraryId,
+                    );
               return at === -1 ? [] : player.queue.slice(at + 1);
             })();
+            const actions = (
+              <>
+                <IconButton
+                  icon={primaryIcon}
+                  variant="primary"
+                  size="primary"
+                  large
+                  label={primaryLabel}
+                  progress={primaryProgress}
+                  disabled={item.stream_url === undefined}
+                  onClick={startPlaying}
+                />
+                {item.download_url !== undefined && item.download_url !== "" && (
+                  <IconButton icon="download" href={item.download_url} label="Download" tooltip="Download audio" />
+                )}
+              </>
+            );
             return (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-24)", alignItems: "flex-start" }}>
-              <div style={{ flex: "1 1 420px", minWidth: 0 }}>
-              <Stack gap={24} align="center">
-                {/* A framed card behind the artwork, the same raised surface a Card uses — the mock-up's album
-                    art sits on a pale mat rather than directly on the page background. */}
-                <div style={{ width: "min(260px, 70%)", padding: "var(--space-16)", background: "var(--color-raised)", borderRadius: "var(--radius-16)" }}>
-                  <CoverImage src={item.artwork_url ?? ""} alt={title} ratio="1x1" kindIcon={Music2} radius="8" />
-                </div>
-                {formatLabel !== undefined && (
-                  <div style={{ padding: "var(--space-4) var(--space-12)", background: "var(--color-raised)", borderRadius: "var(--radius-pill)" }}>
-                    <Text size="11" muted>{formatLabel}</Text>
-                  </div>
-                )}
-                <Stack gap={4} align="center">
-                  <Heading level={1}>{title}</Heading>
-                  <Text muted>{subtitle}</Text>
-                  {item.album !== undefined && item.album !== "" && (
-                    <Text size="13" muted>{item.album}</Text>
-                  )}
-                </Stack>
-                {item.stream_url !== undefined && (
-                  <div style={{ width: "100%" }}>
-                    <PlaybackControls
-                      isPlaying={isThisTrack && player.isPlaying}
-                      position={isThisTrack ? player.position : 0}
-                      duration={isThisTrack ? player.duration : 0}
-                      onTogglePlay={() =>
-                        isThisTrack
-                          ? player.togglePlay()
-                          : player.play({
-                              id: item.id,
-                              libraryId: libraryId!,
-                              title,
-                              subtitle,
-                              coverUrl: item.artwork_url ?? "",
-                              formatLabel,
-                              streamUrl: item.stream_url!,
-                            })
-                      }
-                      onSkip={player.skip}
-                      onSeek={isThisTrack ? player.seekTo : undefined}
-                    />
-                  </div>
-                )}
-                {/* Saving a track to a playlist belongs here rather than on every card in the grid: this is the
-                    screen where a track is actually heard, and the album grid has no menu affordance to hang it on.
-                    Music only — the server's playlist entries reject audiobook and podcast items with 400. */}
-                {libraryKind === "music" && libraryId !== undefined && (
-                  <AddToPlaylistMenu entry={{ libraryId, itemId: item.id }} />
-                )}
-                {item.description !== undefined && item.description !== "" && <Text size="14">{item.description}</Text>}
+              <>
+                <DetailHeader
+                  title={title}
+                  facts={facts}
+                  description={item.description}
+                  backdropUrl={item.backdrop_url}
+                  posterUrl={item.artwork_url ?? ""}
+                  posterAlt={title}
+                  posterRatio="1x1"
+                  onBack={() => router.history.back()}
+                  actions={actions}
+                />
+                <DetailBody>
+                  <Stack gap={24}>
+                    {item.stream_url !== undefined && (
+                      <PlaybackControls
+                        isPlaying={playingThis}
+                        position={isThisTrack ? player.position : 0}
+                        duration={isThisTrack ? player.duration : 0}
+                        onTogglePlay={startPlaying}
+                        onSkip={player.skip}
+                        onSeek={isThisTrack ? player.seekTo : undefined}
+                        showPrimary={false}
+                      />
+                    )}
+                    {/* Saving a track to a playlist belongs here rather than on every card in the grid: this is the
+                        screen where a track is actually heard, and the album grid has no menu affordance to hang it on.
+                        Music only — the server's playlist entries reject audiobook and podcast items with 400. */}
+                    {libraryKind === "music" && libraryId !== undefined && (
+                      <AddToPlaylistMenu entry={{ libraryId, itemId: item.id }} />
+                    )}
 
-                {upNext.length > 0 && (
-                  <div style={{ width: "100%" }}>
-                  <Stack gap={8}>
-                    <Heading>Up next</Heading>
-                    <div>
-                      {upNext.map((queued, offset) => (
-                        <button
-                          key={queued.id}
-                          type="button"
-                          onClick={() => {
-                            const index = player.queue.findIndex((candidate) => candidate.id === queued.id);
-                            if (index !== -1) player.playQueue(player.queue, index);
-                          }}
-                          style={{
-                            all: "unset",
-                            cursor: "pointer",
-                            display: "flex",
-                            alignItems: "baseline",
-                            gap: "var(--space-12)",
-                            width: "100%",
-                            boxSizing: "border-box",
-                            padding: "var(--space-8) 0",
-                            borderBottom: "1px solid var(--color-line)",
-                          }}
-                        >
+                    {upNext.length > 0 && (
+                      <Stack gap={8}>
+                        <Heading>Up next</Heading>
+                        <TextList
+                          label="Up next"
+                          items={upNext.map((queued, offset) => ({
+                            id: `${queued.libraryId}/${queued.id}`,
+                            leading: String(offset + 1),
+                            title: queued.title,
+                            subtitle: queued.subtitle,
+                            onClick: () => {
+                              const index = player.queue.findIndex(
+                                (candidate) => candidate.id === queued.id && candidate.libraryId === queued.libraryId,
+                              );
+                              if (index !== -1) player.playQueue(player.queue, index);
+                            },
+                          }))}
+                        />
+                      </Stack>
+                    )}
+
+                    {chapters.length > 0 && (
+                      <Stack gap={8}>
+                        <Inline justify="space-between" align="center">
+                          <Heading>Chapters</Heading>
                           <Text size="11" muted>
-                            {offset + 1}
+                            {chapters.length}
                           </Text>
-                          <Stack gap={4}>
-                            <Text size="13">{queued.title}</Text>
-                            {queued.subtitle !== undefined && queued.subtitle !== "" && (
-                              <Text size="11" muted>{queued.subtitle}</Text>
-                            )}
-                          </Stack>
-                        </button>
-                      ))}
-                    </div>
+                        </Inline>
+                        <TextList
+                          label="Chapters"
+                          items={chapters.map((chapter, index) => {
+                            // The chapter playing right now gets the accent bar, so "where am I" is answerable from
+                            // this list without looking at the transport.
+                            const active = isThisTrack && player.position >= chapter.start && player.position < chapter.end;
+                            return {
+                              id: `${chapter.start}-${index}`,
+                              leading: formatClock(chapter.start),
+                              title: chapter.title,
+                              active,
+                              onClick: () => {
+                                if (!isThisTrack) {
+                                  if (item.stream_url === undefined) return;
+                                  player.play({
+                                    id: item.id,
+                                    libraryId: libraryId!,
+                                    title,
+                                    subtitle,
+                                    coverUrl: item.artwork_url ?? "",
+                                    formatLabel,
+                                    streamUrl: item.stream_url,
+                                  });
+                                }
+                                // The element needs a tick to pick up a freshly-set src before a seek lands.
+                                window.setTimeout(() => player.seekTo(chapter.start), isThisTrack ? 0 : 250);
+                              },
+                            };
+                          })}
+                        />
+                      </Stack>
+                    )}
                   </Stack>
-                  </div>
-                )}
-
-                {chapters.length > 0 && (
-                  <Stack gap={8}>
-                    <Inline justify="space-between" align="center">
-                      <Heading>Chapters</Heading>
-                      <Text size="11" muted>
-                        {chapters.length}
-                      </Text>
-                    </Inline>
-                    <div>
-                      {chapters.map((chapter, index) => {
-                        // The chapter playing right now gets the accent bar, so "where am I" is answerable from
-                        // this list without looking at the transport.
-                        const active = isThisTrack && player.position >= chapter.start && player.position < chapter.end;
-                        return (
-                          <button
-                            key={`${chapter.start}-${index}`}
-                            type="button"
-                            onClick={() => {
-                              if (!isThisTrack) {
-                                if (item.stream_url === undefined) return;
-                                player.play({
-                                  id: item.id,
-                                  libraryId: libraryId!,
-                                  title,
-                                  subtitle,
-                                  coverUrl: item.artwork_url ?? "",
-                                  formatLabel,
-                                  streamUrl: item.stream_url,
-                                });
-                              }
-                              // The element needs a tick to pick up a freshly-set src before a seek lands.
-                              window.setTimeout(() => player.seekTo(chapter.start), isThisTrack ? 0 : 250);
-                            }}
-                            style={{
-                              all: "unset",
-                              cursor: "pointer",
-                              display: "flex",
-                              alignItems: "baseline",
-                              gap: "var(--space-12)",
-                              width: "100%",
-                              boxSizing: "border-box",
-                              padding: "var(--space-12) 0",
-                              borderBottom: "1px solid var(--color-line)",
-                              borderLeft: active ? "3px solid var(--color-accent)" : "3px solid transparent",
-                              paddingLeft: "var(--space-8)",
-                            }}
-                          >
-                            <Text as="span" size="11" muted>
-                              {formatClock(chapter.start)}
-                            </Text>
-                            <span style={{ flex: 1, minWidth: 0 }}>
-                              <Text size="14">{chapter.title}</Text>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </Stack>
-                )}
-              </Stack>
-              </div>
-              </div>
+                </DetailBody>
+              </>
             );
           }}
         </Async>
-      </Stack>
-    </Page>
+      </Page>
     </div>
   );
 }

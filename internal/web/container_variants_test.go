@@ -17,6 +17,7 @@ import (
 // Every one of these differences is invisible at build time and only shows up as "my server is
 // empty" after a deploy, so they are checked here.
 func TestTheNarrationImageRunsTheSameServerAsTheStandardOne(t *testing.T) {
+	t.Parallel()
 	root := repoRoot(t)
 	standard := readContainerfile(t, filepath.Join(root, "Containerfile"))
 	narration := readContainerfile(t, filepath.Join(root, "Containerfile.narration"))

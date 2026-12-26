@@ -20,6 +20,7 @@ func (deliveryTestAudioProber) Probe(string) (audio.Metadata, error) {
 }
 
 func TestDirectAudioDeliverySupportsRangesAndDownloads(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	source := filepath.Join(root, "track.mp3")
 	if err := os.WriteFile(source, []byte("0123456789"), 0o640); err != nil {
@@ -66,6 +67,7 @@ func TestDirectAudioDeliverySupportsRangesAndDownloads(t *testing.T) {
 }
 
 func TestAudioArtworkRejectsUnsupportedMethodsBeforeWork(t *testing.T) {
+	t.Parallel()
 	response := httptest.NewRecorder()
 	(&multiServer{}).audioArtworkHTTP(response, httptest.NewRequest(http.MethodPost, "/api/audio-artwork/music/item", nil))
 	if response.Code != http.StatusMethodNotAllowed {
@@ -74,6 +76,7 @@ func TestAudioArtworkRejectsUnsupportedMethodsBeforeWork(t *testing.T) {
 }
 
 func TestMissingArtworkAnswerIsRememberedByTheBrowser(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "track.mp3"), []byte("0123456789"), 0o640); err != nil {
 		t.Fatal(err)

@@ -9,6 +9,7 @@ import (
 )
 
 func TestAnEpisodeTheServerDownloadedIsMarkedAsSavedOnTheServer(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	downloader := podcast.NewDownloader(root, nil, 1<<20)
 	defer downloader.Close()

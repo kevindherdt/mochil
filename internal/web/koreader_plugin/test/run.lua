@@ -93,7 +93,7 @@ test("a position the reader declined to replace is not pushed back over it", fun
     end
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{position = {koreader_locator = "/body/DocFragment[7]/p[1]", updated_at = 50, fraction = 0.6}} end
-        return 200, H.encode{saved = true, linked = true}
+        return 200, H.encode{saved = true, linked = true, updated_at = 1400000}
     end
     plugin:pull(false)
     local prompt = H.shown[#H.shown]
@@ -124,7 +124,7 @@ test("closing a freshly opened book before its pull sends no stale position", fu
     end
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{position = {koreader_locator = "/body/DocFragment[9]/p[1]", updated_at = 50, fraction = 0.62}} end
-        return 200, H.encode{saved = true, linked = true}
+        return 200, H.encode{saved = true, linked = true, updated_at = 1400000}
     end
     plugin:onReaderReady()
     plugin:onCloseDocument()
@@ -156,9 +156,27 @@ test("a push does not store the device clock as the server seen watermark", func
     assert(prompt and prompt.ok_callback, "a server position newer than the push was ignored because of clock skew")
 end)
 
+test("a successful push keeps an older server position from being offered as new", function()
+    local plugin, _, settings = H.newPlugin()
+    -- The literal answers the server sends: PUT acknowledges the stored updated_at (milliseconds),
+    -- and GET wraps the stored position in "position".
+    H.respond = function(req)
+        if req.method == "PUT" then
+            return 200, '{"linked":true,"saved":true,"updated_at":1400000}'
+        end
+        return 200, '{"position":{"library_id":"books","book_id":"a1","fraction":0.62,"updated_at":1399000,"revision":4,"device_id":"other","device_name":"Tablet","koreader_locator":"/body/DocFragment[9]/p[1]"}}'
+    end
+    plugin:push(true)
+    eq(settings.mochil_seen_at, 1400000, "the push did not remember the server's stored updated_at")
+    H.requests, H.shown, H.events = {}, {}, {}
+    plugin:pull(false)
+    eq(#H.shown, 0, "an older server position was offered after the successful push")
+    eq(#H.events, 0, "an older server position moved the reader after the successful push")
+end)
+
 test("switching to another book does not reuse the previous book's push deduplication", function()
     local plugin, ui = H.newPlugin()
-    H.respond = function() return 200, H.encode{saved = true, linked = true} end
+    H.respond = function() return 200, H.encode{saved = true, linked = true, updated_at = 1400000} end
     plugin:push(false)
     eq(#H.requests, 1)
     ui.document.file = "/books/b.epub"
@@ -167,7 +185,7 @@ test("switching to another book does not reuse the previous book's push deduplic
     -- A declined remote position in one book must not suppress a push in the next.
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{position = {koreader_locator = "/body/DocFragment[9]/p[1]", updated_at = 50, fraction = 0.62}} end
-        return 200, H.encode{saved = true, linked = true}
+        return 200, H.encode{saved = true, linked = true, updated_at = 1400000}
     end
     local plugin2, ui2 = H.newPlugin()
     plugin2:pull(false)

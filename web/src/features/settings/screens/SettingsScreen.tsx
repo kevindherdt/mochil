@@ -13,14 +13,15 @@
 //
 // Rows stay in one column at every width. Two columns of a one-line row left a visible hole in every incomplete
 // pair, and a row's job — be scanned top to bottom, in order — is what a single column does better than any grid.
-import { Palette, Puzzle, Info, Users, LibraryBig, MonitorPlay, Activity, Sparkles, RefreshCw, Volume2, ListChecks, Bot } from "lucide-react";
-import { Page, Stack, Heading, Text, DestinationRow } from "../../../ui";
+import { Page, Stack, Text, DestinationRow, PageTitle } from "../../../ui";
+import type { IconName } from "../../../ui/icons";
+import { Divider, Group } from "../../../ui";
 
 type Panel = {
   to: string;
   label: string;
   description: string;
-  icon: typeof Palette;
+  icon: IconName;
 };
 
 type Section = {
@@ -34,32 +35,38 @@ const SECTIONS: Section[] = [
   {
     title: "Look and feel",
     panels: [
-      { to: "/settings/appearance", label: "Appearance", description: "Theme and light or dark mode.", icon: Palette },
-      { to: "/settings/playback", label: "Playback", description: "Streaming quality and default languages.", icon: MonitorPlay },
-      { to: "/settings/narration", label: "Narration", description: "The voice that reads books aloud.", icon: Volume2 },
+      { to: "/settings/appearance", label: "Appearance", description: "Theme and light or dark mode.", icon: "palette" },
+      { to: "/settings/playback", label: "Playback", description: "Streaming quality and default languages.", icon: "playback" },
+      { to: "/settings/narration", label: "Narration", description: "The voice that reads books aloud.", icon: "speaker" },
+    ],
+  },
+  {
+    title: "Sources",
+    panels: [
+      { to: "/settings/jellyfin", label: "Jellyfin", description: "Connect to a Jellyfin server you own.", icon: "server" },
     ],
   },
   {
     title: "Books",
     panels: [
-      { to: "/settings/libraries", label: "Libraries", description: "Folders of books, comics, audio and video.", icon: LibraryBig },
-      { to: "/settings/metadata", label: "Metadata", description: "Tokens for covers and details.", icon: Sparkles },
-      { to: "/settings/sync", label: "Reading sync", description: "Progress between KOReader and this server.", icon: RefreshCw },
+      { to: "/settings/libraries", label: "Libraries", description: "Folders of books, comics, audio and video.", icon: "libraries" },
+      { to: "/settings/metadata", label: "Metadata", description: "Tokens for covers and details.", icon: "key" },
+      { to: "/settings/sync", label: "Reading sync", description: "Progress between KOReader and this server.", icon: "sync" },
     ],
   },
   {
     title: "Features",
     panels: [
-      { to: "/settings/assistant", label: "Assistant", description: "The model endpoint the chat talks to. Optional.", icon: Bot },
-      { to: "/settings/modules", label: "Modules", description: "Turn optional features on or off.", icon: Puzzle },
+      { to: "/settings/assistant", label: "Assistant", description: "The model endpoint the chat talks to. Optional.", icon: "assistant" },
+      { to: "/settings/modules", label: "Modules", description: "Turn optional features on or off.", icon: "puzzle" },
     ],
   },
   {
     title: "This server",
     panels: [
-      { to: "/settings/accounts", label: "Accounts", description: "Everyone who can sign in, and their role.", icon: Users },
-      { to: "/settings/activity", label: "Activity", description: "Scans, downloads and transcoding, live.", icon: ListChecks },
-      { to: "/settings/diagnostics", label: "Diagnostics", description: "Uptime, memory and what has been failing.", icon: Activity },
+      { to: "/settings/accounts", label: "Accounts", description: "Everyone who can sign in, and their role.", icon: "users" },
+      { to: "/settings/activity", label: "Activity", description: "Scans, downloads and transcoding, live.", icon: "liveActivity" },
+      { to: "/settings/diagnostics", label: "Diagnostics", description: "Uptime, memory and what has been failing.", icon: "activity" },
     ],
   },
 ];
@@ -68,22 +75,16 @@ const SECTIONS: Section[] = [
 // once and never come back to. As a fourth row in "This server" it belonged to the wrong group; as its own section
 // it would be a heading over one line. It is a footer row instead — the last thing on the page, where "about"
 // belongs, behind a hairline that says "this is the end" better than another h2.
-const ABOUT: Panel = { to: "/settings/about", label: "About", description: "Build, version and the signed-in account.", icon: Info };
+const ABOUT: Panel = { to: "/settings/about", label: "About", description: "Build, version and the signed-in account.", icon: "info" };
 
 export function SettingsScreen() {
   return (
     <Page>
-      <Stack gap={48}>
-        <Heading level={1}>Settings</Heading>
+      <Stack gap={32}>
+        <PageTitle>Settings</PageTitle>
 
         {SECTIONS.map(({ title, panels }) => (
-          <Stack key={title} gap={4}>
-            {/* A section label, not a section title. At 13px/600 it was the exact size and weight of the row names
-                below it, so the rank rested on whitespace alone; at 16px it competed with the page h1. The eyebrow
-                treatment gives it a rank of its own and is what the sidebar, the menu and the task list already use. */}
-            <Heading level={2} variant="eyebrow">
-              {title}
-            </Heading>
+          <Group key={title} title={title}>
             {panels.map((panel) => (
               <DestinationRow
                 key={panel.to}
@@ -93,12 +94,13 @@ export function SettingsScreen() {
                 icon={panel.icon}
               />
             ))}
-          </Stack>
+          </Group>
         ))}
 
-        <div style={{ borderTop: "var(--chrome-hairline) solid var(--color-line)", paddingTop: "var(--space-8)" }}>
+        <Stack gap={8}>
+          <Divider />
           <DestinationRow to={ABOUT.to} title={ABOUT.label} description={ABOUT.description} icon={ABOUT.icon} />
-        </div>
+        </Stack>
 
         {/* This line used to say accounts/libraries/metadata/playback/narration "are still to come" — every one of
             those panels has since shipped, so it was telling a visitor the app was missing what it was showing.

@@ -1,7 +1,6 @@
 package net.kdhmedia.mochil.video
 
 import android.app.Application
-import android.content.Intent
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -21,7 +20,6 @@ import net.kdhmedia.mochil.auth.DeviceCredentialStore
 import net.kdhmedia.mochil.jellyfin.jellyfinCollectionLibraryId
 import net.kdhmedia.mochil.jellyfin.jellyfinIsConnectionLibrary
 import net.kdhmedia.mochil.jellyfin.jellyfinVideoSources
-import net.kdhmedia.mochil.playback.PlaybackQuality
 import net.kdhmedia.mochil.playback.PlaybackQualityPreferences
 import net.kdhmedia.mochil.video.source.VideoPlaybackVersion
 import net.kdhmedia.mochil.video.source.VideoSource
@@ -42,7 +40,7 @@ class VideoViewModel internal constructor(
 
     private val preferences = VideoBrowsePreferences(application)
     private val playbackQuality = PlaybackQualityPreferences(application)
-    private val versionChoices = VideoVersionChoices(application)
+    internal val versionChoices = VideoVersionChoices(application)
     private var loadJob: Job? = null
     private var playbackJob: Job? = null
     private var versionJob: Job? = null
@@ -63,6 +61,7 @@ class VideoViewModel internal constructor(
 
     fun open(libraryId: String, kind: String) {
         if (mutableState.value.libraryId == libraryId && mutableState.value.libraryKind == kind) return
+        cancelPendingPlayback()
         detailsLibraryGeneration++
         // A Jellyfin connection is a list of catalogs, not a catalogue: its screen draws the rows from the directory,
         // so there is nothing to ask a server for and no loading state to show.
@@ -87,6 +86,39 @@ class VideoViewModel internal constructor(
         loadRoot()
     }
 
+    /**
+     * Opens a catalog at its root even when it is already the open library.
+     *
+     * A hub row must show the grid, never a series or collection left behind by an earlier visit: [open]'s
+     * same-library early return would otherwise keep that stale state on screen.
+     */
+    fun openRoot(libraryId: String, kind: String) {
+        if (mutableState.value.libraryId == libraryId && mutableState.value.libraryKind == kind) {
+            clearLibrary()
+        }
+        open(libraryId, kind)
+    }
+
+    /** Clears the open library, its series and its collection without asking a source for anything. */
+    fun clearLibrary() {
+        loadJob?.cancel()
+        pageJob?.cancel()
+        cancelPendingPlayback()
+        contentRequests.advance()
+        mutableState.value = VideoState()
+    }
+
+    /**
+     * Leaving a catalogue or switching libraries must also abandon a Play or version lookup still waiting on
+     * the server: otherwise its answer starts a player or opens a chooser after the viewer has moved on.
+     */
+    private fun cancelPendingPlayback() {
+        playbackJob?.cancel()
+        playbackJob = null
+        versionJob?.cancel()
+        versionJob = null
+    }
+
     fun openShow(show: VideoShow, season: Int? = show.seasons.firstOrNull()) {
         mutableState.update { it.copy(selectedShow = show, selectedSeason = season, loading = true, error = null, items = emptyList()) }
         loadItems(show, season)
@@ -105,6 +137,7 @@ class VideoViewModel internal constructor(
      */
     fun openCollection(item: VideoItem) {
         if (!item.folder) return
+        cancelPendingPlayback()
         val current = mutableState.value
         val collectionLibraryId = jellyfinCollectionLibraryId(current.libraryId, item.id)
         mutableState.value = VideoState(
@@ -139,6 +172,7 @@ class VideoViewModel internal constructor(
      */
     fun openCatalogShow(catalogId: String, kind: String, show: VideoShow, season: Int? = show.seasons.firstOrNull()) {
         if (mutableState.value.libraryId != catalogId) {
+            cancelPendingPlayback()
             mutableState.value = VideoState(
                 libraryId = catalogId,
                 libraryKind = kind,
@@ -225,31 +259,6 @@ class VideoViewModel internal constructor(
     }
 
     /**
-     * The queue for one title, asking for the version the person chose — or, when none was named, the one they chose last
-     * time while the server still lists it.
-     *
-     * A remembered version that has since disappeared (the title was re-resolved and its sources changed) is dropped and
-     * the title plays the way the server ranks it now, rather than failing on a choice that no longer exists.
-     */
-    private fun preparedQueue(
-        items: List<VideoItem>,
-        item: VideoItem,
-        source: VideoSource,
-        quality: PlaybackQuality,
-        version: String?,
-    ): VideoPlaybackQueue {
-        val remembered = version ?: versionChoices.remembered(item.libraryId, item.id)
-        if (remembered == null) return videoPlaybackQueue(items, item, source, quality)
-        return try {
-            videoPlaybackQueue(items, item, source, quality, remembered)
-        } catch (unplayable: Throwable) {
-            if (unplayable is CancellationException || version != null) throw unplayable
-            versionChoices.forget(item.libraryId, item.id)
-            videoPlaybackQueue(items, item, source, quality)
-        }
-    }
-
-    /**
      * Opens the version chooser for [item], asking the server for its list now — this is the only fetch the chooser makes
      * and it happens when the list is opened, so a details page costs nothing to browse.
      *
@@ -302,27 +311,6 @@ class VideoViewModel internal constructor(
     fun closeVersions() {
         versionJob?.cancel()
         mutableState.update { it.copy(versionChoice = null) }
-    }
-
-    /** Starts the player for the entry a queue says is current; a queue with nothing playable opens no player. */
-    private fun startPlayer(item: VideoItem, queue: VideoPlaybackQueue) {
-        val entry = queue.entries.getOrNull(queue.currentIndex) ?: return
-        val intent = Intent(getApplication(), VideoPlayerActivity::class.java).apply {
-            putExtra(VideoPlayerActivity.EXTRA_LIBRARY_ID, item.libraryId)
-            putExtra(VideoPlayerActivity.EXTRA_ITEM_ID, item.id)
-            putExtra(VideoPlayerActivity.EXTRA_TITLE, item.displayTitle)
-            putExtra(VideoPlayerActivity.EXTRA_URL, entry.url)
-            if (entry.fallbackUrl.isNotBlank()) putExtra(VideoPlayerActivity.EXTRA_FALLBACK_URL, entry.fallbackUrl)
-            putExtra(VideoPlayerActivity.EXTRA_POSITION_MS, (item.resumeSeconds * 1_000).toLong())
-            putExtra(VideoPlayerActivity.EXTRA_REVISION, item.revision)
-            putExtra(VideoPlayerActivity.EXTRA_PROGRESS_REVISION, item.progressRevision)
-            putExtra(VideoPlayerActivity.EXTRA_FINISHED, item.finished)
-            putExtra(VideoPlayerActivity.EXTRA_DURATION_SECONDS, item.durationSeconds)
-            putExtra(VideoPlayerActivity.EXTRA_SUBTITLES, item.encodedVideoSubtitles())
-            putExtra(VideoPlayerActivity.EXTRA_QUEUE, encodeVideoPlaybackQueue(queue))
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        getApplication<Application>().startActivity(intent)
     }
 
     /**
@@ -522,22 +510,4 @@ internal class DeviceCredentialCache(application: Application) {
         }
         return value
     }
-}
-
-private data class VideoNextPage(
-    val shows: VideoPage<VideoShow> = VideoPage(emptyList(), null),
-    val items: VideoPage<VideoItem> = VideoPage(emptyList(), null),
-    val watching: List<VideoItem> = emptyList(),
-)
-
-internal fun VideoItem.withWatched(watched: Boolean) = copy(
-    resumeSeconds = if (watched) durationSeconds else 0.0,
-    finished = watched,
-    dismissed = false,
-)
-
-internal fun videoWatchedDelta(previous: Boolean, watched: Boolean): Int = when {
-    watched && !previous -> 1
-    !watched && previous -> -1
-    else -> 0
 }

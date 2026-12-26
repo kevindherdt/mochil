@@ -14,6 +14,7 @@ import (
 )
 
 func TestCoverCacheMaintainLeavesSourceWhenDestinationStatFails(t *testing.T) {
+	t.Parallel()
 	cache := newCoverCache(t.TempDir(), 1<<30, 300, 450, 75, nil)
 	legacy := cache.legacyPath("books", "loop")
 	if err := os.MkdirAll(filepath.Dir(legacy), 0o750); err != nil {
@@ -38,6 +39,7 @@ func TestCoverCacheMaintainLeavesSourceWhenDestinationStatFails(t *testing.T) {
 }
 
 func TestCoverCacheMaintainSkipsEvictionScanWhenCacheIsStable(t *testing.T) {
+	t.Parallel()
 	cache := newCoverCache(t.TempDir(), 1<<30, 300, 450, 75, nil)
 	path := cache.path("books", "stable")
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
@@ -61,6 +63,7 @@ func TestCoverCacheMaintainSkipsEvictionScanWhenCacheIsStable(t *testing.T) {
 }
 
 func TestCoverCacheMaintainDoesNotHoldLockDuringOptimize(t *testing.T) {
+	t.Parallel()
 	cache := newCoverCache(t.TempDir(), 0, 300, 450, 75, nil)
 	legacy := cache.legacyPath("books", "slow")
 	if err := os.MkdirAll(filepath.Dir(legacy), 0o750); err != nil {
@@ -90,7 +93,7 @@ func TestCoverCacheMaintainDoesNotHoldLockDuringOptimize(t *testing.T) {
 	}()
 	select {
 	case <-started:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testWaitLimit):
 		t.Fatal("maintenance optimization never started")
 	}
 
@@ -111,7 +114,7 @@ func TestCoverCacheMaintainDoesNotHoldLockDuringOptimize(t *testing.T) {
 	}()
 	select {
 	case <-lockAcquired:
-	case <-time.After(200 * time.Millisecond):
+	case <-time.After(testWaitLimit):
 		releaseOptimize()
 		t.Fatal("cover cache lock was held during maintenance image optimization")
 	}
@@ -119,7 +122,7 @@ func TestCoverCacheMaintainDoesNotHoldLockDuringOptimize(t *testing.T) {
 	releaseOptimize()
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testWaitLimit):
 		t.Fatal("maintenance never completed")
 	}
 	if _, err := os.Stat(cache.path("books", "slow")); err != nil {
@@ -132,6 +135,7 @@ func TestCoverCacheMaintainDoesNotHoldLockDuringOptimize(t *testing.T) {
 // which would serialize all concurrent cover generation onto one goroutine.
 // write() already computes outside the lock; read() must do the same.
 func TestCoverCacheReadDoesNotHoldLockDuringOptimize(t *testing.T) {
+	t.Parallel()
 	cache := newCoverCache(t.TempDir(), 0, 300, 450, 75, nil)
 	legacy := cache.legacyPath("books", "slow")
 	if err := os.MkdirAll(filepath.Dir(legacy), 0o750); err != nil {
@@ -156,7 +160,7 @@ func TestCoverCacheReadDoesNotHoldLockDuringOptimize(t *testing.T) {
 
 	select {
 	case <-started:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testWaitLimit):
 		t.Fatal("optimize never started")
 	}
 
@@ -174,14 +178,14 @@ func TestCoverCacheReadDoesNotHoldLockDuringOptimize(t *testing.T) {
 	}()
 	select {
 	case <-lockAcquired:
-	case <-time.After(200 * time.Millisecond):
+	case <-time.After(testWaitLimit):
 		t.Fatal("cover cache lock was held during optimize; cover generation is serialized")
 	}
 
 	close(release)
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testWaitLimit):
 		t.Fatal("read never completed")
 	}
 	if cached, ok := cache.read("books", "slow"); !ok || len(cached) == 0 {
@@ -205,6 +209,7 @@ func testJPEG(t *testing.T, width, height int, seed uint8) []byte {
 }
 
 func TestCoverCacheResizesAndEncodesJPEG(t *testing.T) {
+	t.Parallel()
 	cache := &coverCache{maximumWidth: 600, maximumHeight: 900, jpegQuality: 82}
 	optimized, ok := cache.optimize(testJPEG(t, 1200, 1800, 7))
 	if !ok {
@@ -220,6 +225,7 @@ func TestCoverCacheResizesAndEncodesJPEG(t *testing.T) {
 }
 
 func TestCoverCacheEvictsLeastRecentlyUsed(t *testing.T) {
+	t.Parallel()
 	cache := &coverCache{directory: t.TempDir(), maximumBytes: 1 << 30, maximumWidth: 300, maximumHeight: 450, jpegQuality: 75}
 	if _, ok := cache.write("books", "old", testJPEG(t, 400, 600, 1)); !ok {
 		t.Fatal("write old cover")
@@ -245,6 +251,7 @@ func TestCoverCacheEvictsLeastRecentlyUsed(t *testing.T) {
 }
 
 func TestCoverThumbnailIsSmallerAndCached(t *testing.T) {
+	t.Parallel()
 	source := image.NewRGBA(image.Rect(0, 0, 600, 900))
 	for i := range source.Pix {
 		source.Pix[i] = byte(i % 251)

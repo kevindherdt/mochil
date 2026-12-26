@@ -3,6 +3,7 @@ package web
 import "testing"
 
 func TestCursorStalenessOnlyAppliesToARequestThatContinues(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name        string
 		kind        string

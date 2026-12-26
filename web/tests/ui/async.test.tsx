@@ -44,7 +44,7 @@ describe("Async", () => {
     expect(screen.getByText("The Bellwether Line, A Quiet Harbor")).toBeDefined();
     expect(screen.getByRole("status").textContent).toContain("Couldn't refresh");
     expect(screen.queryByText("Something went wrong.")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 

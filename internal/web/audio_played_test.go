@@ -7,6 +7,7 @@ import (
 )
 
 func TestMatchesPlayedFilter(t *testing.T) {
+	t.Parallel()
 	played := &audio.Progress{Finished: true}
 	inProgress := &audio.Progress{Position: 42, Duration: 100}
 	tests := []struct {

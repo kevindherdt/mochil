@@ -43,7 +43,27 @@ export const themeModes: Record<CanonicalTheme, ThemeMode[]> = {
   "latte": ["light"],
   "eink": ["dark", "light"],
 };
-export const fontSizeKeys = ["10", "11", "12", "13", "14", "16", "18", "22", "26", "30"] as const;
+// The page background each palette paints, for the browser theme-color meta tag. Mirrors the generated Go
+// appconfig.ThemeBackground / ThemeBackgroundLight; single-mode palettes use the one mode they define.
+export const themeBackground: Record<CanonicalTheme, string> = {
+  "mochil": "#3b1b10",
+  "kiln": "#013133",
+  "magenta-cream": "#480923",
+  "dusk": "#351845",
+  "mocha": "#22243a",
+  "latte": "#eff2f9",
+  "eink": "#000000",
+};
+export const themeBackgroundLight: Record<CanonicalTheme, string> = {
+  "mochil": "#fcf1df",
+  "kiln": "#e5f7f6",
+  "magenta-cream": "#feeeef",
+  "dusk": "#f6effe",
+  "mocha": "#22243a",
+  "latte": "#eff2f9",
+  "eink": "#ffffff",
+};
+export const fontSizeKeys = ["10", "11", "12", "13", "14", "15", "16", "18", "20", "22", "26", "30", "36", "44"] as const;
 export type FontSizeKey = (typeof fontSizeKeys)[number];
 export const spaceKeys = [4, 8, 12, 16, 24, 32, 48] as const;
 export type SpaceKey = (typeof spaceKeys)[number];

@@ -39,7 +39,7 @@ func TestAccountExportStalledClientReturns(t *testing.T) {
 	}()
 	select {
 	case <-finished:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testWaitLimit):
 		writer.release()
 		<-finished
 		t.Fatal("account export stayed blocked on a stalled client")

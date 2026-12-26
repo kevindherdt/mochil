@@ -1,0 +1,52 @@
+/* CatalogRow — a full-width destination row on a connection hub (name, right-aligned count, chevron).
+   Tokens only (L3); the row is a button so Enter/Space and D-pad focus reach it as one target. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-12) var(--space-8);
+  border: none;
+  border-radius: var(--radius-8);
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-size-14);
+  text-align: left;
+  cursor: pointer;
+  min-height: var(--chrome-touch-min);
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+.row:hover {
+  background: var(--color-surface);
+}
+
+.row:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset-inset);
+  background: var(--color-surface);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Dim and tabular so a column of counts lines up down the section instead of ragging with the catalog names. */
+.count {
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--font-size-12);
+  font-variant-numeric: tabular-nums;
+}
+
+.chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-muted);
+}

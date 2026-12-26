@@ -16,6 +16,7 @@ import (
 )
 
 func TestEmptyCatalogIsValidAtom(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	cache := filepath.Join(t.TempDir(), "cache.json")
 	store := catalog.NewStore(dir, cache)
@@ -50,6 +51,7 @@ func (b streamingBackend) Page(context.Context, catalog.Book, int) (catalog.Page
 }
 
 func TestFeedAdvertisesPageStreaming(t *testing.T) {
+	t.Parallel()
 	backend := streamingBackend{book: catalog.Book{
 		ID: "comic", Path: "Comic.cbz", Title: "Comic", Authors: []string{"Writer"},
 		Format: "cbz", MediaType: "application/vnd.comicbook+zip", PageCount: 3,
@@ -69,6 +71,7 @@ func TestFeedAdvertisesPageStreaming(t *testing.T) {
 }
 
 func TestBookViewAdvertisesUsablePageStreaming(t *testing.T) {
+	t.Parallel()
 	book := catalog.Book{ID: "comic", Path: "Comic.cbz", Title: "Comic", Format: "cbz", PageCount: 3, PageMediaType: "image/jpeg"}
 	backend := streamingBackend{book: book}
 	server := &multiServer{}
@@ -83,6 +86,7 @@ func TestBookViewAdvertisesUsablePageStreaming(t *testing.T) {
 }
 
 func TestBasicAuth(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := catalog.NewStore(dir, filepath.Join(t.TempDir(), "c.json"))
 	_, _ = store.Scan()
@@ -96,6 +100,7 @@ func TestBasicAuth(t *testing.T) {
 }
 
 func TestOPDSEntryTellsAReadAlongBookApart(t *testing.T) {
+	t.Parallel()
 	server := &Server{cfg: Config{AcquisitionPath: "/download"}}
 	plain := server.bookEntry(catalog.Book{ID: "a", Title: "Plain", Path: "plain.epub"}, false)
 	narrated := server.bookEntry(catalog.Book{ID: "b", Title: "Narrated", Path: "narrated.epub", ReadAlong: true, Description: "A story."}, false)
@@ -136,6 +141,7 @@ func (b *countingBooksBackend) Acquire(context.Context, catalog.Book) (catalog.A
 // catalogue (store.Books() deep-copies it) more than once while serving a
 // single request.
 func TestOPDSHandlersCloneTheCatalogueOnlyOnce(t *testing.T) {
+	t.Parallel()
 	backend := &countingBooksBackend{books: []catalog.Book{
 		{ID: "one", Title: "One", Series: "Saga", AuthorSort: []string{"Writer"}},
 		{ID: "two", Title: "Two", Series: "Saga", AuthorSort: []string{"Other"}},

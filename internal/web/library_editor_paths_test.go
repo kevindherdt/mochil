@@ -7,6 +7,7 @@ import (
 )
 
 func TestTheEditorSaysWhereTheLibraryLivesAndCanSortByPath(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	server.libraries[0].SourcePath = "/media/calibre/books"
 	response := editorCall(server, http.MethodGet, "/api/metadata/editor/books?library=books&sort=path&dir=desc", "")
@@ -32,6 +33,7 @@ func TestTheEditorSaysWhereTheLibraryLivesAndCanSortByPath(t *testing.T) {
 }
 
 func TestEveryEditorColumnCanBeSorted(t *testing.T) {
+	t.Parallel()
 	rows := []editorRow{
 		{ID: "a", Title: "A", Identifiers: "isbn:2", TitleSort: "b", AuthorSort: "y", Description: "zeta", IsbnFound: "222", Match: &matchCandidate{Score: 0.5}, Issues: []string{"x", "y"}},
 		{ID: "b", Title: "B", Identifiers: "isbn:1", TitleSort: "a", AuthorSort: "x", Description: "alpha", IsbnFound: "111", Match: &matchCandidate{Score: 0.9}, Issues: []string{"x"}},

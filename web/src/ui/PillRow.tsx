@@ -17,18 +17,18 @@
 //   3. the active pill is scrolled into view on mount, so a picker whose selection sits at position 24 does not
 //      open showing the start of the list and leave you hunting for the tick.
 //
-// The scrollbar stays hidden: 30 pills above a visible scrollbar reads as a table column, and the right-edge fade
-// is the affordance instead. `trailing` is pinned outside the scroll box so a control placed there stays reachable
-// at any width.
-import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+// The scrollbar stays hidden: 30 pills above a visible scrollbar reads as a table column, and the cleanly clipped
+// next pill at the scroll edge is the affordance instead (there is deliberately no edge fade or mask).
+// `trailing` is pinned outside the scroll box so a control placed there stays reachable at any width.
+import { useEffect, useRef, type ReactNode } from "react";
+import { Icon, type IconName } from "./icons";
 import styles from "./PillRow.module.css";
 
 export interface PillRowItem {
   id: string;
   label: string;
-  /** Lucide-style glyph. `strokeWidth` is allowed because a 12px glyph needs a slightly heavier stroke to stay
-      legible at the mock-up's pill size. */
-  icon?: ComponentType<{ size?: number; strokeWidth?: number }>;
+  /** A meaning from ui/icons — screens never pass a library glyph. */
+  icon?: IconName;
 }
 
 export interface PillRowProps {
@@ -46,19 +46,11 @@ export interface PillRowProps {
 
 export function PillRow({ items, activeId, onSelect, trailing, wrap = false }: PillRowProps) {
   const scroller = useRef<HTMLDivElement | null>(null);
-  // Fade the right edge only while something is actually hidden there; a row that fits should look finished.
-  const [fading, setFading] = useState(false);
   // Drag state lives here rather than in the pointer handlers below so the effect can clear it: a drag that never
   // sees its pointerup must not survive into a later hover.
   const drag = useRef<{ startX: number; startLeft: number; moved: boolean; pointerId: number } | null>(null);
   // Set when a drag ends so the click closing that gesture does not select a pill.
   const justDragged = useRef(false);
-
-  const measure = useCallback(() => {
-    const el = scroller.current;
-    if (el === null) return;
-    setFading(el.scrollWidth - el.clientWidth > 2 && el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
-  }, []);
 
   useEffect(() => {
     const el = scroller.current;
@@ -79,7 +71,6 @@ export function PillRow({ items, activeId, onSelect, trailing, wrap = false }: P
     }
 
     el.addEventListener("wheel", onWheel, { passive: false });
-    el.addEventListener("scroll", measure, { passive: true });
     // Capture should guarantee these, but a release during a re-render (or a browser that drops capture) must never
     // leave the rail dragging. One window-level listener is cheap insurance.
     const forgetDrag = () => {
@@ -90,19 +81,13 @@ export function PillRow({ items, activeId, onSelect, trailing, wrap = false }: P
     };
     window.addEventListener("pointerup", forgetDrag);
     window.addEventListener("pointercancel", forgetDrag);
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-
-    measure();
 
     return () => {
       el.removeEventListener("wheel", onWheel);
-      el.removeEventListener("scroll", measure);
       window.removeEventListener("pointerup", forgetDrag);
       window.removeEventListener("pointercancel", forgetDrag);
-      observer.disconnect();
     };
-  }, [items.length, measure]);
+  }, [items.length]);
 
   // Keep the selection visible without moving the rail under the cursor.
   //
@@ -195,7 +180,7 @@ export function PillRow({ items, activeId, onSelect, trailing, wrap = false }: P
     <div className={styles.row}>
       <div
         ref={scroller}
-        className={wrap ? styles.wrap : fading ? `${styles.scroll} ${styles.fading}` : styles.scroll}
+        className={wrap ? styles.wrap : styles.scroll}
         role="tablist"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -203,7 +188,6 @@ export function PillRow({ items, activeId, onSelect, trailing, wrap = false }: P
         onPointerCancel={onPointerUp}
       >
         {items.map((item) => {
-          const Icon = item.icon;
           const active = item.id === activeId;
           return (
             <button
@@ -217,7 +201,7 @@ export function PillRow({ items, activeId, onSelect, trailing, wrap = false }: P
                 onSelect?.(item.id);
               }}
             >
-              {Icon && <Icon size={12} strokeWidth={2} />}
+              {item.icon !== undefined && <Icon name={item.icon} size="inline" />}
               <span>{item.label}</span>
             </button>
           );

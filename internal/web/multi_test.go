@@ -46,6 +46,7 @@ func (s *versionedStaticBackend) Books() []catalog.Book {
 }
 
 func TestRequestIdentityIsolatesReadingStateBetweenLocalAccounts(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	readingPath := filepath.Join(directory, "reading.json")
 	accountStore, err := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "owner password")
@@ -158,6 +159,7 @@ func (s *versionedTestBackend) replace(books []catalog.Book) {
 }
 
 func TestMultiLibraryRootAndRouting(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	var libraries []Library
 	for _, id := range []string{"books", "manga"} {
@@ -189,6 +191,7 @@ func TestMultiLibraryRootAndRouting(t *testing.T) {
 }
 
 func TestMetadataIssuesAPI(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{
 		ID: "books", Name: "Books", Kind: "books",
@@ -205,6 +208,7 @@ func TestMetadataIssuesAPI(t *testing.T) {
 }
 
 func TestMetadataSuggestionsRequireOptInAndReturnProvenance(t *testing.T) {
+	t.Parallel()
 	libraries := []Library{{ID: "books", Name: "Books", Kind: "books", MetadataProvider: "openlibrary", Store: staticBackend{books: []catalog.Book{{ID: "one", Title: "A Book", Authors: []string{"Unknown"}}}}}}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true}, libraries, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -234,6 +238,7 @@ func TestMetadataSuggestionsRequireOptInAndReturnProvenance(t *testing.T) {
 }
 
 func TestHardcoverSuggestionsUseWriteOnlyServerToken(t *testing.T) {
+	t.Parallel()
 	library := Library{ID: "manga", Name: "Manga", Kind: "manga", MetadataProvider: "hardcover", Store: staticBackend{books: []catalog.Book{{ID: "one", Title: "Dune", Authors: []string{"Frank Herbert"}}}}}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, HardcoverToken: "private-token"}, []Library{library}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -259,6 +264,7 @@ func TestHardcoverSuggestionsUseWriteOnlyServerToken(t *testing.T) {
 }
 
 func TestProviderConnectionReportsUsageWithoutLeakingToken(t *testing.T) {
+	t.Parallel()
 	libraries := []Library{{ID: "books", Name: "My Books", Kind: "books", MetadataProvider: "hardcover", Store: staticBackend{books: []catalog.Book{{ID: "one", Title: "Dune"}}}}}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, HardcoverToken: "private-token"}, libraries, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -284,6 +290,7 @@ func TestProviderConnectionReportsUsageWithoutLeakingToken(t *testing.T) {
 // the request arrived on, because the app stores that address for every later call. This used to
 // answer 501, which the app reports as "Mochil is temporarily unavailable. Try again."
 func TestAndroidLoginWithoutPublicURLUsesTheRequestAddress(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{
 		Username:     "reader",
 		Password:     "private-password",
@@ -307,6 +314,7 @@ func TestAndroidLoginWithoutPublicURLUsesTheRequestAddress(t *testing.T) {
 }
 
 func TestAndroidLoginExchangesBasicCredentialsForDeviceToken(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{
 		Username:     "reader",
 		Password:     "private-password",
@@ -336,6 +344,7 @@ func TestAndroidLoginExchangesBasicCredentialsForDeviceToken(t *testing.T) {
 }
 
 func TestAndroidTVPairingRequiresBrowserApprovalAndIssuesOneToken(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{
 		Username: "reader", Password: "private-password", PublicURL: "https://books.example.com",
 		ReadingState: filepath.Join(t.TempDir(), "reading.json"),
@@ -404,6 +413,7 @@ func TestAndroidTVPairingRequiresBrowserApprovalAndIssuesOneToken(t *testing.T) 
 }
 
 func TestAndroidDeviceTokenProtectsNativeCatalogue(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{
 		Username: "reader", Password: "private-password", PublicURL: "https://books.example.com",
 		ReadingState:        filepath.Join(t.TempDir(), "reading.json"),
@@ -561,6 +571,7 @@ func TestAndroidDeviceTokenProtectsNativeCatalogue(t *testing.T) {
 }
 
 func TestHardcoverPublicationCoverOverrideIsValidatedAndReversible(t *testing.T) {
+	t.Parallel()
 	state := filepath.Join(t.TempDir(), "reviews.json")
 	library := Library{ID: "books", Name: "Books", Kind: "books", MetadataProvider: "hardcover", Store: staticBackend{books: []catalog.Book{{ID: "one", Title: "Dune"}}}}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, MetadataReviewState: state}, []Library{library}, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -594,6 +605,7 @@ func TestHardcoverPublicationCoverOverrideIsValidatedAndReversible(t *testing.T)
 }
 
 func TestOpenLibraryPublicationCoverOverrideIsValidatedAndProviderBound(t *testing.T) {
+	t.Parallel()
 	state := filepath.Join(t.TempDir(), "reviews.json")
 	library := Library{ID: "books", Name: "Books", Kind: "books", MetadataProvider: "openlibrary", Store: staticBackend{books: []catalog.Book{{ID: "one", Title: "Dune"}}}}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, MetadataReviewState: state}, []Library{library}, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -626,6 +638,7 @@ func TestOpenLibraryPublicationCoverOverrideIsValidatedAndProviderBound(t *testi
 }
 
 func TestTMDBSuggestionsUseVideoIdentityAndKeepTokenOffResponse(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "Arrival (2016).mp4"), []byte("video"), 0o600); err != nil {
 		t.Fatal(err)
@@ -655,6 +668,7 @@ func TestTMDBSuggestionsUseVideoIdentityAndKeepTokenOffResponse(t *testing.T) {
 }
 
 func TestVideoMetadataOverrideIsReviewableAndAppearsInCatalogue(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "Original.mp4"), []byte("video"), 0o600); err != nil {
 		t.Fatal(err)
@@ -694,6 +708,7 @@ func TestVideoMetadataOverrideIsReviewableAndAppearsInCatalogue(t *testing.T) {
 }
 
 func TestShowMetadataOverridePreservesSourceGrouping(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "Original Show"), 0o750); err != nil {
 		t.Fatal(err)
@@ -738,6 +753,7 @@ func TestShowMetadataOverridePreservesSourceGrouping(t *testing.T) {
 }
 
 func TestMetadataInspectionWaitsForRemoteHydration(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	state := filepath.Join(t.TempDir(), "metadata-reviews.json")
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, MetadataReviewState: state}, []Library{{
@@ -760,6 +776,7 @@ func TestMetadataInspectionWaitsForRemoteHydration(t *testing.T) {
 }
 
 func TestMetadataReviewJobsAPI(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	state := filepath.Join(t.TempDir(), "metadata-reviews.json")
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, MetadataReviewState: state}, []Library{{
@@ -799,6 +816,7 @@ func TestMetadataReviewJobsAPI(t *testing.T) {
 }
 
 func TestIngestPreviewIsReadOnlyBoundedAndLocal(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{
 		ID: "books", Name: "Books", Kind: "books", SourceType: "filesystem",
 		Store: staticBackend{books: []catalog.Book{{ID: "one", Path: "Ursula K. Le Guin/Earthsea/Earthsea - Vol 01 - A Wizard of Earthsea [isbn=9780547773742].epub", Authors: []string{"Unknown"}}}},
@@ -824,6 +842,7 @@ func TestIngestPreviewIsReadOnlyBoundedAndLocal(t *testing.T) {
 }
 
 func TestIngestPreviewReusesOnePlanPerCatalogueGeneration(t *testing.T) {
+	t.Parallel()
 	backend := &versionedStaticBackend{staticBackend: staticBackend{books: []catalog.Book{{ID: "one", Path: "Writer/Series/Series - Vol 01 - One.epub"}}}, version: 7}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "books", Name: "Books", Kind: "books", SourceType: "filesystem", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -848,6 +867,7 @@ func TestIngestPreviewReusesOnePlanPerCatalogueGeneration(t *testing.T) {
 }
 
 func TestMetadataApplyUsesCatalogueOverrideForReadOnlyPDF(t *testing.T) {
+	t.Parallel()
 	stateDir := t.TempDir()
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, MetadataReviewState: filepath.Join(stateDir, "reviews.json")}, []Library{{
 		ID: "pdfs", Name: "PDFs", Kind: "books", SourceType: "readonly",
@@ -885,6 +905,7 @@ func TestMetadataApplyUsesCatalogueOverrideForReadOnlyPDF(t *testing.T) {
 }
 
 func TestMetadataApplyRequiresConfirmationAndUpdatesTemporaryEPUB(t *testing.T) {
+	t.Parallel()
 	libraryDir := t.TempDir()
 	writeWebTestEPUB(t, filepath.Join(libraryDir, "one.epub"), "One")
 	store := catalog.NewStore(libraryDir, filepath.Join(t.TempDir(), "catalog.json"))
@@ -954,6 +975,7 @@ func writeWebTestEPUB(t *testing.T, target, title string) {
 }
 
 func TestOPDSContinueReading(t *testing.T) {
+	t.Parallel()
 	statePath := filepath.Join(t.TempDir(), "reading.json")
 	state, err := reading.Open(statePath)
 	if err != nil {
@@ -983,6 +1005,7 @@ func TestOPDSContinueReading(t *testing.T) {
 }
 
 func TestOPDSContinueReadingIsBoundedToNewestHundred(t *testing.T) {
+	t.Parallel()
 	statePath := filepath.Join(t.TempDir(), "reading.json")
 	state, _ := reading.Open(statePath)
 	books := make([]catalog.Book, 0, 101)
@@ -1012,6 +1035,7 @@ func TestOPDSContinueReadingIsBoundedToNewestHundred(t *testing.T) {
 }
 
 func TestOPDSContinueReadingIsAccountScoped(t *testing.T) {
+	t.Parallel()
 	statePath := filepath.Join(t.TempDir(), "reading.json")
 	state, _ := reading.Open(statePath)
 	if _, err := state.Put("alice", readingPosition{LibraryID: "books", BookID: "one", Fraction: .2}, 0); err != nil {
@@ -1038,6 +1062,7 @@ func TestOPDSContinueReadingIsAccountScoped(t *testing.T) {
 }
 
 func TestKoSyncProgressPopulatesCurrentlyReading(t *testing.T) {
+	t.Parallel()
 	book := catalog.Book{ID: "one", Path: "Series/One.epub", Title: "One", Authors: []string{"Author"}, MediaType: "application/epub+zip", Modified: time.Unix(10, 0)}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true,
 		KoSyncEnabled: true, KoSyncDatabase: filepath.Join(t.TempDir(), "kosync.json"), KoSyncUsername: "reader", KoSyncPassword: "secret",
@@ -1063,6 +1088,7 @@ func TestKoSyncProgressPopulatesCurrentlyReading(t *testing.T) {
 }
 
 func TestBooksAPIIncludesAccountReadingProgress(t *testing.T) {
+	t.Parallel()
 	book := catalog.Book{ID: "one", Path: "Series/One.epub", Title: "One", Authors: []string{"Author"}, Series: "Series", MediaType: "application/epub+zip"}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -1081,6 +1107,7 @@ func TestBooksAPIIncludesAccountReadingProgress(t *testing.T) {
 }
 
 func TestReadingAPIAcknowledgesEquivalentStalePositionWithoutReplacingCurrent(t *testing.T) {
+	t.Parallel()
 	book := catalog.Book{ID: "one", Path: "Series/One.epub", Title: "One", MediaType: "application/epub+zip"}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -1111,6 +1138,7 @@ func TestReadingAPIAcknowledgesEquivalentStalePositionWithoutReplacingCurrent(t 
 }
 
 func TestReadingAPIConflictsOnAdjacentFixedLayoutPages(t *testing.T) {
+	t.Parallel()
 	book := catalog.Book{ID: "one", Path: "Series/One.cbz", Title: "One", MediaType: "application/vnd.comicbook+zip"}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "comics", Name: "Comics", Kind: "comics", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -1129,6 +1157,7 @@ func TestReadingAPIConflictsOnAdjacentFixedLayoutPages(t *testing.T) {
 }
 
 func TestDisabledWebReaderBridgeDoesNotDisableKoSync(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{AllowOpen: true,
 		KoSyncEnabled: true, DisableKoSyncWebReaderBridge: true, KoSyncDatabase: filepath.Join(t.TempDir(), "kosync.json"), KoSyncUsername: "reader", KoSyncPassword: "secret",
 		ReadingState: filepath.Join(t.TempDir(), "reading.json"),
@@ -1149,6 +1178,7 @@ func TestDisabledWebReaderBridgeDoesNotDisableKoSync(t *testing.T) {
 }
 
 func TestWebLibraryAndEmptyBooksAPI(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	store := catalog.NewStore(t.TempDir(), filepath.Join(t.TempDir(), "empty.json"))
 	if _, err := store.Scan(); err != nil {
@@ -1182,6 +1212,7 @@ func TestWebLibraryAndEmptyBooksAPI(t *testing.T) {
 }
 
 func TestKoSyncFallsBackCredentialsIndependently(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	handler, err := NewMulti(MultiConfig{
 		Username:       "reader",
@@ -1202,6 +1233,7 @@ func TestKoSyncFallsBackCredentialsIndependently(t *testing.T) {
 }
 
 func TestWebIndexRefreshesAfterBackendPublishesSnapshot(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	store := &versionedTestBackend{}
 	store.replace([]catalog.Book{{ID: "z", Title: "The Zebra", Authors: []string{"First Author"}}})
@@ -1231,6 +1263,7 @@ func TestWebIndexRefreshesAfterBackendPublishesSnapshot(t *testing.T) {
 }
 
 func TestWebIndexProvidesStableSingleLibraryOrdering(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	store := staticBackend{books: []catalog.Book{
 		{ID: "b", Title: "The Same"},
@@ -1253,6 +1286,7 @@ func TestWebIndexProvidesStableSingleLibraryOrdering(t *testing.T) {
 }
 
 func TestDashboardDismissPreservesAndRestoresReadingState(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	store := staticBackend{books: []catalog.Book{{ID: "one", Title: "One"}}}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, logger)
@@ -1287,6 +1321,7 @@ func TestDashboardDismissPreservesAndRestoresReadingState(t *testing.T) {
 }
 
 func TestSeriesAPIGroupingBucketsAndOrdering(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	one, oneHalf, two := 1.0, 1.5, 2.0
 	store := staticBackend{books: []catalog.Book{
@@ -1341,6 +1376,7 @@ func TestSeriesAPIGroupingBucketsAndOrdering(t *testing.T) {
 // The series list files books with no series under "Standalone books", and the phone opens that group like any other
 // series. Matched as a series name it selected nothing, so the group opened on a blank page with a title over it.
 func TestStandaloneGroupOpensItsBooks(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	store := staticBackend{books: []catalog.Book{
 		{ID: "a", Title: "Loose Book"},
@@ -1379,6 +1415,7 @@ func TestStandaloneGroupOpensItsBooks(t *testing.T) {
 // replaced it, so a server announcing https://mochil.example.net in every plugin it built still showed a
 // LAN address on its own page and looked like the change had not taken.
 func TestSettingsReportThePublicAddressInForce(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	config := []byte(`{"public_url":"http://192.0.2.14:8099","libraries":[]}`)
 	handler, err := NewMulti(MultiConfig{
@@ -1407,6 +1444,7 @@ func TestSettingsReportThePublicAddressInForce(t *testing.T) {
 
 // Without the environment variable the file's value is the one in force, and nothing claims otherwise.
 func TestSettingsReportTheFileAddressWhenNothingOverridesIt(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	config := []byte(`{"public_url":"https://books.example","libraries":[]}`)
 	handler, err := NewMulti(MultiConfig{
@@ -1436,6 +1474,7 @@ func TestSettingsReportTheFileAddressWhenNothingOverridesIt(t *testing.T) {
 // environment owns the address, and the config decoder is strict: saving appearance in that state failed
 // with `unknown field "public_url_source"` and nothing could be saved at all.
 func TestSavingBackWhatSettingsShowedDoesNotFail(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	config := []byte(`{"public_url":"http://192.0.2.14:8099","scan_every":"0","libraries":[]}`)
 	handler, err := NewMulti(MultiConfig{
@@ -1493,6 +1532,7 @@ func TestSavingBackWhatSettingsShowedDoesNotFail(t *testing.T) {
 }
 
 func TestSettingsRedactsAndPreservesKoSyncPassword(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	config := []byte(`{"kosync":{"provider":"external","server_url":"https://sync.example","username":"reader","password":"secret"},"libraries":[]}`)
 	handler, err := NewMulti(MultiConfig{AllowOpen: true,
@@ -1516,6 +1556,7 @@ func TestSettingsRedactsAndPreservesKoSyncPassword(t *testing.T) {
 }
 
 func TestSettingsUsesLiveApplyWhenAvailable(t *testing.T) {
+	t.Parallel()
 	config := []byte(`{"scan_every":"10m","libraries":[]}`)
 	called := false
 	handler, err := NewMulti(MultiConfig{AllowOpen: true,
@@ -1537,6 +1578,7 @@ func TestSettingsUsesLiveApplyWhenAvailable(t *testing.T) {
 }
 
 func TestKoSyncFindsBookByContentHashWhenFilenameDiffers(t *testing.T) {
+	t.Parallel()
 	book := catalog.Book{ID: "one", Path: "Series/One.epub", Title: "One", Authors: []string{"Author"}, MediaType: "application/epub+zip", Modified: time.Unix(10, 0)}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true,
 		KoSyncEnabled: true, KoSyncDatabase: filepath.Join(t.TempDir(), "kosync.json"), KoSyncUsername: "reader", KoSyncPassword: "secret",
@@ -1556,18 +1598,11 @@ func TestKoSyncFindsBookByContentHashWhenFilenameDiffers(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("KoSync update returned %d: %s", response.Code, response.Body.String())
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for {
+	waitForCondition(t, "content-hash KoSync book to reach the dashboard", func() bool {
 		dashboard := httptest.NewRecorder()
 		handler.ServeHTTP(dashboard, httptest.NewRequest(http.MethodGet, "/api/reading", nil))
-		if strings.Contains(dashboard.Body.String(), `"fraction":0.42`) {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("content-hash KoSync book never reached the dashboard: %s", dashboard.Body.String())
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
+		return strings.Contains(dashboard.Body.String(), `"fraction":0.42`)
+	})
 }
 
 // opdsContinueHandler builds the OPDS handler for a reading state file holding the given
@@ -1597,6 +1632,7 @@ func opdsContinueHandler(t *testing.T, positions map[string]reading.Position) ht
 // "Continue Reading" lists what is being read. A book only opened at page one was never read, and
 // one parked as on hold or dropped was put aside on purpose: neither belongs in the feed.
 func TestOPDSContinueReadingSkipsUnreadAndParkedBooks(t *testing.T) {
+	t.Parallel()
 	handler := opdsContinueHandler(t, map[string]reading.Position{
 		"books\x00reading": {LibraryID: "books", BookID: "reading", UpdatedAt: 400, Fraction: .42},
 		"books\x00opened":  {LibraryID: "books", BookID: "opened", UpdatedAt: 300},
@@ -1621,6 +1657,7 @@ func TestOPDSContinueReadingSkipsUnreadAndParkedBooks(t *testing.T) {
 
 // The navigation entry follows the feed: with nothing actually being read there is nothing to list.
 func TestOPDSRootOmitsContinueNavigationWhenNothingIsBeingRead(t *testing.T) {
+	t.Parallel()
 	handler := opdsContinueHandler(t, map[string]reading.Position{
 		"books\x00opened":  {LibraryID: "books", BookID: "opened", UpdatedAt: 200},
 		"books\x00dropped": {LibraryID: "books", BookID: "dropped", UpdatedAt: 100, Fraction: .5, Status: reading.StatusDropped},
@@ -1633,6 +1670,7 @@ func TestOPDSRootOmitsContinueNavigationWhenNothingIsBeingRead(t *testing.T) {
 }
 
 func TestKoSyncCandidateDoesNotFallBackToOwnerForOtherAccount(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	accountsPath := filepath.Join(directory, "accounts.json")
 	accountStore, err := accounts.Open(accountsPath, "owner", "owner password")

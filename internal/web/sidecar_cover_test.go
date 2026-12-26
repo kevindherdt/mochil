@@ -17,6 +17,7 @@ import (
 )
 
 func TestABookWithoutItsOwnCoverUsesTheImageBesideIt(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	directory := filepath.Join(root, "Author", "Book")
 	if err := os.MkdirAll(directory, 0o755); err != nil {

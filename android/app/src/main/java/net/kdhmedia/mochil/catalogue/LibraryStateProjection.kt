@@ -12,8 +12,11 @@ data class LibraryVisibilityProjection(
 
 fun LibraryState.shellProjection() = LibraryShellProjection(libraries, selected)
 
-fun LibraryState.visibilityProjection() = LibraryVisibilityProjection(
-    allLibraries = allLibraries,
-    visibleLibraryIds = libraries.mapTo(linkedSetOf()) { it.id },
-)
+fun LibraryState.visibilityProjection(): LibraryVisibilityProjection {
+    val visible = visibleSourceLibraries.ifEmpty { libraries }
+    return LibraryVisibilityProjection(
+        allLibraries = allLibraries,
+        visibleLibraryIds = visible.mapTo(linkedSetOf()) { it.id },
+    )
+}
 

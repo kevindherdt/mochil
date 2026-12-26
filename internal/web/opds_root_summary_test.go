@@ -46,6 +46,7 @@ func (b *summaryBackend) Acquire(context.Context, catalog.Book) (catalog.Acquisi
 }
 
 func TestOPDSRootFeedUsesTheCatalogueSummaryInsteadOfCopyingBooks(t *testing.T) {
+	t.Parallel()
 	latest := time.Date(2026, 11, 2, 10, 15, 0, 0, time.UTC)
 	backend := &summaryBackend{count: 4321, latest: latest}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{
@@ -72,6 +73,7 @@ func TestOPDSRootFeedUsesTheCatalogueSummaryInsteadOfCopyingBooks(t *testing.T) 
 }
 
 func TestBrowseFeedReadsThePublishedSnapshotWithoutCopyingBooks(t *testing.T) {
+	t.Parallel()
 	backend := &summaryBackend{books: []catalog.Book{
 		{ID: "one", Path: "One.epub", Title: "One", MediaType: "application/epub+zip"},
 	}, count: 1}

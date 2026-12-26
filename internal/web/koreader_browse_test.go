@@ -48,6 +48,7 @@ func browseRequest(t *testing.T, server *multiServer, token, query string) koRea
 }
 
 func TestKoReaderBookReadAlongMetadata(t *testing.T) {
+	t.Parallel()
 	for _, readAlong := range []bool{false, true} {
 		book := koReaderBookOf("library", catalog.Book{ID: "a", Title: "Neuromancer", Path: "book.epub", ReadAlong: readAlong})
 		data, err := json.Marshal(book)
@@ -65,6 +66,7 @@ func TestKoReaderBookReadAlongMetadata(t *testing.T) {
 }
 
 func TestKoReaderBrowseAdvertisesStreamingOnlyWhenLibraryHasPageStreamingEnabled(t *testing.T) {
+	t.Parallel()
 	for _, pageStreaming := range []bool{false, true} {
 		server, token := updateTestServer(t)
 		backend := streamingBackend{book: catalog.Book{
@@ -93,6 +95,7 @@ func TestKoReaderBrowseAdvertisesStreamingOnlyWhenLibraryHasPageStreamingEnabled
 }
 
 func TestKoReaderBrowseResumesAtLastReadPageForStreamableBooks(t *testing.T) {
+	t.Parallel()
 	server, token := updateTestServer(t)
 	backend := streamingBackend{book: catalog.Book{
 		ID: "comic", Path: "Comic.cbz", Title: "Comic", Format: "cbz",
@@ -117,6 +120,7 @@ func TestKoReaderBrowseResumesAtLastReadPageForStreamableBooks(t *testing.T) {
 }
 
 func TestPluginBrowseNeedsAPairedDeviceAndOnlyReads(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	if response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/browse?kind=books", ""); response.Code != http.StatusUnauthorized {
 		t.Fatalf("browse without a token = %d", response.Code)
@@ -130,6 +134,7 @@ func TestPluginBrowseNeedsAPairedDeviceAndOnlyReads(t *testing.T) {
 }
 
 func TestPluginBrowseHugeGroupOffsetReturnsEmptyPage(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	offset := int(^uint(0) >> 1)
 	got := browseRequest(t, server, token, fmt.Sprintf("kind=series&offset=%d", offset))
@@ -139,6 +144,7 @@ func TestPluginBrowseHugeGroupOffsetReturnsEmptyPage(t *testing.T) {
 }
 
 func TestPluginBrowseListsBooksSeriesAndAuthors(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	books := browseRequest(t, server, token, "kind=books")
 	if books.Total != 3 || len(books.Books) != 3 {
@@ -159,6 +165,7 @@ func TestPluginBrowseListsBooksSeriesAndAuthors(t *testing.T) {
 }
 
 func TestPluginBrowseOpensASeriesInVolumeOrderAndPages(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	inSeries := browseRequest(t, server, token, "kind=series&series="+url.QueryEscape("Dune")+"&library=books")
 	if len(inSeries.Books) != 2 || inSeries.Books[0].ID != "a1" || inSeries.Books[1].ID != "a2" || inSeries.Kind != "books" {
@@ -175,6 +182,7 @@ func TestPluginBrowseOpensASeriesInVolumeOrderAndPages(t *testing.T) {
 }
 
 func TestPluginBrowseLargeSeriesPagesInVolumeOrder(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	books := make([]catalog.Book, 502)
 	for i := range books {
@@ -208,6 +216,7 @@ func TestPluginBrowseLargeSeriesPagesInVolumeOrder(t *testing.T) {
 // every matching group, not just the first MaxPageSize of them, now that koReaderGroups asks the query
 // layer for the whole set in one unlimited call instead of paging through it in MaxPageSize chunks.
 func TestPluginBrowseSeriesGroupListExceedsMaxPageSizeWithoutTruncation(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	const seriesCount = 600
 	books := make([]catalog.Book, seriesCount)
@@ -228,6 +237,7 @@ func TestPluginBrowseSeriesGroupListExceedsMaxPageSizeWithoutTruncation(t *testi
 }
 
 func TestPluginBrowseSeriesSortsAcrossLibrariesAndMissingVolumes(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	a := staticBackend{books: []catalog.Book{
 		{ID: "later", Title: "A", Series: "Saga", SeriesIndex: ptr(2)},
@@ -251,6 +261,7 @@ func TestPluginBrowseSeriesSortsAcrossLibrariesAndMissingVolumes(t *testing.T) {
 }
 
 func TestPluginBrowseRejectsAnUnknownView(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	if response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/browse?kind=videos", token); response.Code != http.StatusBadRequest {
 		t.Fatalf("unknown view = %d", response.Code)
@@ -258,6 +269,7 @@ func TestPluginBrowseRejectsAnUnknownView(t *testing.T) {
 }
 
 func TestPluginDownloadSendsTheBookFileOrNotFound(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/download/books/n1", token)
 	if response.Code != http.StatusOK || response.Body.String() != "Neuromancer" {
@@ -274,6 +286,7 @@ func TestPluginDownloadSendsTheBookFileOrNotFound(t *testing.T) {
 }
 
 func TestPluginHomeCountsMatchTheListsItOpens(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	home := server.koReaderHomeView("reader", "https://books.example")
 	if series := browseRequest(t, server, token, "kind=series"); home.Series != series.Total || home.Series != 1 {
@@ -285,6 +298,7 @@ func TestPluginHomeCountsMatchTheListsItOpens(t *testing.T) {
 }
 
 func TestPluginHomeContinueReadingSaysWhichBookItIs(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	if _, err := server.reading.Put("reader", reading.Position{LibraryID: "books", BookID: "a1", Fraction: 0.4, UpdatedAt: 100}, 0); err != nil {
 		t.Fatal(err)
@@ -300,6 +314,7 @@ func TestPluginHomeContinueReadingSaysWhichBookItIs(t *testing.T) {
 }
 
 func TestPluginHomeHTTPIncludesMangaSeriesAndEditionMetadata(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	backend := staticBackend{books: []catalog.Book{
 		{ID: "chapter", Path: "chapter.cbz", Title: "Chapter 0", Series: "Aku no Kyouten", ReadAlong: true},
@@ -327,6 +342,7 @@ func TestPluginHomeHTTPIncludesMangaSeriesAndEditionMetadata(t *testing.T) {
 }
 
 func TestPluginLibrariesAreChosenFirstAndFilterTheirSeriesAndAuthors(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	second := staticBackend{books: []catalog.Book{
 		{ID: "r1", Path: "Rebuild/Rebuild 1.epub", Title: "Rebuild World 1", Authors: []string{"Nahuse"}, Series: "Rebuild World", SeriesIndex: ptr(1), Size: 5},
@@ -371,6 +387,7 @@ func TestPluginLibrariesAreChosenFirstAndFilterTheirSeriesAndAuthors(t *testing.
 }
 
 func TestKoReaderBrowseReportsWhetherABookIsMarkedFinished(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	unfinished := browseRequest(t, server, token, "kind=books")
 	for _, book := range unfinished.Books {
@@ -401,6 +418,7 @@ func TestKoReaderBrowseReportsWhetherABookIsMarkedFinished(t *testing.T) {
 // A paging request that names an offset past the end of the list must answer an
 // empty page, not overflow the offset+limit arithmetic and panic while slicing.
 func TestKoReaderCollectionBrowseClampsHugeOffset(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	if _, err := server.collections.create("reader", "Picks", "books", nil); err != nil {
 		t.Fatal(err)

@@ -1,8 +1,9 @@
-// VideoCard — shared by Movies and TV (shelf-card parity). No pill (unlike BookCard): a format/status strip on
-// the artwork (e.g. "4K HDR · Direct Play") and one muted metadata line below the title does the same job.
-import { Bookmark } from "lucide-react";
+// VideoCard — shared by Movies and TV (shelf-card parity). Artwork (2:3, radius 12, soft shadow) is the card;
+// title below at 15/600 on one line, one muted metadata line at 13. No pill: the format label sits quietly on the
+// artwork and reading/watching progress is a slim bar flush with its bottom edge.
+import { IconButton } from "./IconButton";
 import { CoverImage } from "./CoverImage";
-import styles from "./VideoCard.module.css";
+import { MediaCard } from "./MediaCard";
 
 export interface VideoCardProps {
   title: string;
@@ -19,35 +20,34 @@ export interface VideoCardProps {
 
 export function VideoCard({ title, meta, coverUrl, formatLabel, progress, saved, onToggleSave, onClick }: VideoCardProps) {
   return (
-    <button type="button" className={styles.card} onClick={onClick}>
-      <CoverImage
-        src={coverUrl}
-        alt=""
-        ratio="2x3"
-        radius="8"
-        formatLabel={formatLabel}
-        progress={progress}
-        topRight={
-          onToggleSave && (
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                onToggleSave();
-              }}
-              aria-label={saved ? "Remove bookmark" : "Save"}
-              aria-pressed={saved}
-              style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: "#fff", display: "flex" }}
-            >
-              <Bookmark size={15} fill={saved ? "currentColor" : "none"} />
-            </button>
-          )
-        }
-      />
-      <div className={styles.textBlock}>
-        <p className={styles.title}>{title}</p>
-        <p className={styles.meta}>{meta}</p>
-      </div>
-    </button>
+    <MediaCard
+      interactiveDescendants
+      onClick={onClick}
+      title={title}
+      subtitle={meta}
+      artwork={
+        <CoverImage
+          src={coverUrl}
+          alt=""
+          ratio="2x3"
+          radius="12"
+          fallbackTitle={title}
+          formatLabel={formatLabel}
+          progress={progress}
+          topRight={
+            onToggleSave && (
+              <IconButton
+                icon="bookmark"
+                label={saved ? "Remove bookmark" : "Save bookmark"}
+                filled={saved}
+                pressed={saved}
+                size="inline"
+                onClick={() => onToggleSave()}
+              />
+            )
+          }
+        />
+      }
+    />
   );
 }

@@ -17,6 +17,7 @@ import (
 // report it finished rather than overflow offset+limit into a negative slice
 // bound and panic.
 func TestVideoMetadataMatchClampsHugeOffset(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "Arrival (2016).mp4"), []byte("video"), 0o600); err != nil {
 		t.Fatal(err)

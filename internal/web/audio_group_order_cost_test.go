@@ -22,6 +22,7 @@ func previousAudioGroupSort(groups []androidAudioGroup) {
 }
 
 func TestAudioGroupSortPreparedKeysPreserveOrder(t *testing.T) {
+	t.Parallel()
 	names := []string{"The Album 2", "Album 02", "Album 10", "AN Album 2", "Été", "été", "123", "", "音楽", "  A Record 9  "}
 	for seed := int64(0); seed < 30; seed++ {
 		items := make([]androidAudioGroup, 100)

@@ -1,0 +1,14 @@
+/* Group — quiet grouped rows separated by hairlines. Tokens only (L3). */
+.divider {
+  border-top: var(--chrome-hairline) solid var(--color-divider);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  padding-top: var(--space-12);
+  padding-bottom: var(--space-12);
+}

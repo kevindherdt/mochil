@@ -49,23 +49,23 @@ var ThemeModes = map[string][]string{
 // it before any CSS runs, so it has to match the page's own --color-bg: a hardcoded value is wrong for every palette
 // but the one it was copied from.
 var ThemeBackground = map[string]string{
-	"mochil":        "#443c34",
-	"kiln":          "#0b2b2c",
-	"magenta-cream": "#2e2735",
-	"dusk":          "#2b1e3a",
-	"mocha":         "#1e1e2e",
-	"latte":         "#e8ebf0",
+	"mochil":        "#3b1b10",
+	"kiln":          "#013133",
+	"magenta-cream": "#480923",
+	"dusk":          "#351845",
+	"mocha":         "#22243a",
+	"latte":         "#eff2f9",
 	"eink":          "#000000",
 }
 
 // ThemeBackgroundLight is the same for light mode; a light page under a dark status bar looks like a bug.
 var ThemeBackgroundLight = map[string]string{
-	"mochil":        "#f9edde",
-	"kiln":          "#e6f3f3",
-	"magenta-cream": "#faece2",
-	"dusk":          "#f7e9e6",
-	"mocha":         "#1e1e2e",
-	"latte":         "#e8ebf0",
+	"mochil":        "#fcf1df",
+	"kiln":          "#e5f7f6",
+	"magenta-cream": "#feeeef",
+	"dusk":          "#f6effe",
+	"mocha":         "#22243a",
+	"latte":         "#eff2f9",
 	"eink":          "#ffffff",
 }
 

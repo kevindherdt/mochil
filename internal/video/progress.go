@@ -115,7 +115,10 @@ func (s *ProgressStore) PatchStatus(account, libraryID, itemID string, duration 
 		updated.Finished = *finished
 		if *finished {
 			updated.Position = updated.Duration
-		} else if updated.Position >= updated.Duration {
+		} else if updated.Position >= updated.Duration || updated.Duration > 0 && updated.Position/updated.Duration >= .95 {
+			// The web (and the 95% rule in put) treats anything at/above 95% as
+			// finished even when the persisted Finished flag is false, so an
+			// un-finish has to move a near-end position back to the start too.
 			updated.Position = 0
 		}
 	}

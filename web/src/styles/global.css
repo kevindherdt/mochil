@@ -41,6 +41,16 @@ body {
   overflow: hidden;
 }
 
+/* Native controls do not inherit the document font by default (a bare <button>, <input>, <select> or <textarea>
+   falls back to the browser's system face). The app's own primitives set `font-family: inherit`; this reset
+   catches the remaining native controls so no visible text renders in Arial. Class rules still override it. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 body {
   background: var(--color-bg);
   color: var(--color-text);

@@ -14,6 +14,30 @@ func TestAndroidModuleRunsUnlessSwitchedOff(t *testing.T) {
 	}
 }
 
+func TestVideoCountsAJellyfinConnectionAsNeeded(t *testing.T) {
+	cfg := Config{Libraries: []Library{{ID: "books", Kind: "books"}}}
+	if cfg.ModuleEnabledWithJellyfin("video", false) {
+		t.Fatal("books only, no connection: video must stay off")
+	}
+	if !cfg.ModuleEnabledWithJellyfin("video", true) {
+		t.Fatal("a Jellyfin connection needs the video module")
+	}
+	if cfg.ModuleEnabledWithJellyfin("audio", true) || cfg.ModuleEnabledWithJellyfin("documents", true) {
+		t.Fatal("a Jellyfin connection must not turn on unrelated modules")
+	}
+	if cfg.EnabledModulesWithJellyfin(true)["video"] != true || cfg.EnabledModulesWithJellyfin(false)["video"] != false {
+		t.Fatalf("effective modules did not follow the connection: %v / %v", cfg.EnabledModulesWithJellyfin(true), cfg.EnabledModulesWithJellyfin(false))
+	}
+	explicitOff := Config{Libraries: []Library{{ID: "books", Kind: "books"}}, Modules: map[string]bool{"video": false}}
+	if explicitOff.ModuleEnabledWithJellyfin("video", true) {
+		t.Fatal("an explicit off must still win with a Jellyfin connection")
+	}
+	explicitOn := Config{Libraries: []Library{{ID: "books", Kind: "books"}}, Modules: map[string]bool{"video": true}}
+	if !explicitOn.ModuleEnabledWithJellyfin("video", false) {
+		t.Fatal("an explicit on must still win without a connection")
+	}
+}
+
 // The two Hardcover extras are switches on the Hardcover card, not peer cards.
 func TestHardcoverExtrasGroupUnderOneCard(t *testing.T) {
 	byID := map[string]Module{}

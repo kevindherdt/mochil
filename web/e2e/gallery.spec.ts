@@ -18,7 +18,7 @@ const VIEWPORTS = [
 ] as const;
 
 /** The sections worth their own shot — a full-page image makes a one-pixel spacing change look like a rewrite. */
-const SECTIONS = ["colors", "scale", "buttons", "media-grid-books", "media-grid-music", "states"] as const;
+const SECTIONS = ["colors", "scale", "buttons", "icons", "icon-buttons", "media-grid-books", "media-grid-music", "filterchips", "discover", "detail", "states", "page-title"] as const;
 
 for (const viewport of VIEWPORTS) {
   // Tagged @visual and excluded from `npm run test:e2e` (see package.json), because these are pixel

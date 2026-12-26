@@ -41,6 +41,7 @@ func present(root, rel string) bool {
 }
 
 func TestTransferPreviewChangesNothingAndAMoveCarriesEditsAndReadingAndCanBeUndone(t *testing.T) {
+	t.Parallel()
 	server, one, two := transferServer(t)
 	if err := server.metadataOverrides.Apply("books", map[string]map[string]string{"a1": {"title": "Dune (corrected)"}}); err != nil {
 		t.Fatal(err)
@@ -98,6 +99,7 @@ func TestTransferPreviewChangesNothingAndAMoveCarriesEditsAndReadingAndCanBeUndo
 }
 
 func TestTransferCopyKeepsTheOriginalAndAClashChangesNothing(t *testing.T) {
+	t.Parallel()
 	server, one, two := transferServer(t)
 	if err := os.WriteFile(filepath.Join(two, "n.epub"), []byte("someone else"), 0o644); err != nil {
 		t.Fatal(err)
@@ -116,6 +118,7 @@ func TestTransferCopyKeepsTheOriginalAndAClashChangesNothing(t *testing.T) {
 }
 
 func TestTransferRefusesLibrariesThatAreNotFolders(t *testing.T) {
+	t.Parallel()
 	server, _, _ := transferServer(t)
 	server.libraries = append(server.libraries, Library{ID: "cal", Name: "Calibre", Kind: "books", SourceType: "calibre", SourcePath: t.TempDir()})
 	for _, body := range []string{
@@ -136,6 +139,7 @@ func TestTransferRefusesLibrariesThatAreNotFolders(t *testing.T) {
 // library, and a later file that gets the same book id in the old one inherits
 // them. A copy is a new book, so it starts clean, like its reading place.
 func TestAMoveCarriesHighlightsAndNotesWithTheBook(t *testing.T) {
+	t.Parallel()
 	server, _, _ := transferServer(t)
 	store, err := annotations.Open("")
 	if err != nil {
@@ -174,6 +178,7 @@ func TestAMoveCarriesHighlightsAndNotesWithTheBook(t *testing.T) {
 }
 
 func TestACopyLeavesTheSourceHighlightsAloneAndStartsTheCopyClean(t *testing.T) {
+	t.Parallel()
 	server, _, _ := transferServer(t)
 	store, err := annotations.Open("")
 	if err != nil {

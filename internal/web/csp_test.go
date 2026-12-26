@@ -15,6 +15,7 @@ import (
 // policy builder keeps it, because a page that grew one would otherwise be silently blocked and the failure looks like
 // "my theme is wrong", not "my script was refused". Assert the builder itself rather than a page that no longer exists.
 func TestPolicyCarriesTheHashOfAnInlineScript(t *testing.T) {
+	t.Parallel()
 	inline := `document.documentElement.dataset.palette = "eink";`
 	body := `<!doctype html><html><head><script>` + inline + `</script></head><body></body></html>`
 
@@ -28,6 +29,7 @@ func TestPolicyCarriesTheHashOfAnInlineScript(t *testing.T) {
 
 // A page with no inline script must not carry a stray empty hash directive.
 func TestPolicyOmitsTheHashWhenThereIsNoInlineScript(t *testing.T) {
+	t.Parallel()
 	policy := documentPolicy(inlineScriptHashes(`<!doctype html><html><body></body></html>`), policyOptions{})
 	if strings.Contains(policy, "sha256-") {
 		t.Fatalf("policy %q carries a hash for a page with no inline script", policy)
@@ -37,6 +39,7 @@ func TestPolicyOmitsTheHashWhenThereIsNoInlineScript(t *testing.T) {
 // The reader ships and draws covers as data: and blob: images — the navigator paints stand-in covers and scene
 // backgrounds that way, and a policy of img-src 'self' alone renders them blank.
 func TestTheReaderStillAllowsGeneratedCovers(t *testing.T) {
+	t.Parallel()
 	server := &multiServer{}
 	response := httptest.NewRecorder()
 	server.serveStatic(response, httptest.NewRequest(http.MethodGet, "/reader", nil), "static/reader-readium.html")
@@ -55,6 +58,7 @@ func TestTheReaderStillAllowsGeneratedCovers(t *testing.T) {
 // refuses them when frame-ancestors is 'none'. The reader route must allow its own frames; every
 // other page keeps 'none'.
 func TestTheReaderAllowsItsOwnBlobFrames(t *testing.T) {
+	t.Parallel()
 	server := &multiServer{}
 	response := httptest.NewRecorder()
 	server.reader(response, httptest.NewRequest(http.MethodGet, "/reader/library/book", nil))
@@ -68,6 +72,7 @@ func TestTheReaderAllowsItsOwnBlobFrames(t *testing.T) {
 }
 
 func TestEveryOtherPageKeepsFrameAncestorsNone(t *testing.T) {
+	t.Parallel()
 	themes := openThemeStore(filepath.Join(t.TempDir(), "theme.json"), func() string { return "" })
 	server := &multiServer{themes: themes, androidPairings: newAndroidPairingStore()}
 
@@ -96,6 +101,7 @@ func TestEveryOtherPageKeepsFrameAncestorsNone(t *testing.T) {
 // The sign-in page draws its field icons from data: images and was refusing them, so the lock and the user
 // icon were broken on the screen that asks for a password.
 func TestTheSignInPageAllowsItsOwnIcons(t *testing.T) {
+	t.Parallel()
 	auth := newSessionAuth("someone", "a-password")
 	response := httptest.NewRecorder()
 	auth.loginPage(response, httptest.NewRequest(http.MethodGet, "/login", nil), http.StatusOK, "")

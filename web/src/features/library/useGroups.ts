@@ -11,6 +11,8 @@ export interface GroupsState {
   hasMore: boolean;
   loadMore: () => void;
   isLoadingMore: boolean;
+  /** True when fetching the next page failed; the pages already loaded are still good. */
+  loadMoreError: boolean;
 }
 
 export function useGroups(kind: GroupKind, libraryId: string | undefined, q = ""): GroupsState {
@@ -21,6 +23,8 @@ export function useGroups(kind: GroupKind, libraryId: string | undefined, q = ""
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     enabled: libraryId !== undefined,
     staleTime: 60_000,
+    // Keep loaded pages through a trip to a detail screen so Back returns to the same shelf, not page one.
+    gcTime: 30 * 60_000,
   });
 
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
@@ -36,5 +40,6 @@ export function useGroups(kind: GroupKind, libraryId: string | undefined, q = ""
     hasMore: query.hasNextPage,
     loadMore: () => void query.fetchNextPage(),
     isLoadingMore: query.isFetchingNextPage,
+    loadMoreError: query.isFetchNextPageError,
   };
 }

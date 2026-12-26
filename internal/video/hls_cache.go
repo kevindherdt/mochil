@@ -110,7 +110,7 @@ func (s *HLSStore) seedCacheStatsLocked() {
 	s.statsTotal = 0
 	directories, _ := os.ReadDir(s.root)
 	for _, directory := range directories {
-		if !directory.IsDir() {
+		if !directory.IsDir() || strings.HasPrefix(directory.Name(), remoteHLSDirectoryPrefix) {
 			continue
 		}
 		info, err := directory.Info()

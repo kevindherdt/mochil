@@ -19,6 +19,7 @@ import (
 
 	"mochil/internal/accounts"
 	"mochil/internal/acquisition"
+	"mochil/internal/added"
 	"mochil/internal/annotations"
 	"mochil/internal/appconfig"
 	"mochil/internal/audio"
@@ -28,6 +29,7 @@ import (
 	"mochil/internal/externallibrary"
 	"mochil/internal/health"
 	"mochil/internal/ingest"
+	"mochil/internal/jellyfinsource"
 	"mochil/internal/jobs"
 	"mochil/internal/metadata"
 	"mochil/internal/podcast"
@@ -74,7 +76,18 @@ type MultiConfig struct {
 	ConfigJSON   func() ([]byte, error)
 	// Modules is the effective on/off state of each optional module. Nil means
 	// every module is on, which keeps single-library and test setups unchanged.
-	Modules                map[string]bool
+	Modules map[string]bool
+	// BaseModules is the module state from local libraries and explicit switches
+	// only, before stored Jellyfin connections are counted. The runtime uses it to
+	// turn video back off when the last connection is removed.
+	BaseModules map[string]bool
+	// ExplicitModules keeps only the module switches written in the configuration,
+	// so a module that was off because no local library needed it can turn on when
+	// a Jellyfin connection appears at runtime. An explicit false always wins.
+	ExplicitModules map[string]bool
+	// VideoFactory builds the optional video runtime the first time it is needed.
+	// Nil uses the explicit video fields above (test compositions).
+	VideoFactory           func() *VideoServices
 	SaveConfig             func([]byte) error
 	ApplyConfig            func([]byte) (SettingsApplyResult, error)
 	ScanLibrary            func(string) (string, error)
@@ -98,6 +111,10 @@ type MultiConfig struct {
 	KoSyncUsername               string
 	KoSyncPassword               string
 	ReadingState                 string
+	// AddedState is the first-seen time state file used by the Recently added
+	// row. Added, when set, is the process's live store handed over by a reload.
+	AddedState string
+	Added      *added.Store
 	// ReadingStore, when set, is the process's live reading store. A live
 	// settings reload hands the running one over instead of opening the same file
 	// a second time: two stores over one path each hold their own snapshot, so a
@@ -149,6 +166,9 @@ type MultiConfig struct {
 	// TransferJournalState is the file that records transfers whose bookkeeping
 	// steps have not all finished, so they can be completed after a restart.
 	TransferJournalState string
+	// jellyfinQuickConnect tunes the server-side Quick Connect poller; zero
+	// uses production defaults. Tests shorten timings here.
+	jellyfinQuickConnect jellyfinsource.Options
 }
 
 type SettingsApplyResult = settingssvc.ApplyResult
@@ -167,6 +187,7 @@ type multiServer struct {
 	readingOwned      bool // false when a live reload handed its store over
 	readingSync       *reading.SyncCoordinator
 	annotations       *annotations.Store
+	added             *added.Store
 	videoProgress     *video.ProgressStore
 	audioProgress     *audio.ProgressStore
 	hermesPlays       *hermesPlayStore
@@ -179,12 +200,11 @@ type multiServer struct {
 	videoPreferences  *video.PreferenceStore
 	videoMetadata     *video.MetadataStore
 	metadataArtwork   *enrichment.ArtworkCache
-	subtitles         video.SubtitleExtractor
-	subtitleImages    *video.SubtitleImageStore
-	hls               *video.HLSStore
+	video             atomic.Pointer[VideoServices]
+	videoFactory      func() *VideoServices
+	videoInitMu       sync.Mutex
+	videoInitTried    bool
 	videoViewers      videoViewers
-	videoArtwork      *video.ArtworkStore
-	videoPreviews     *video.PreviewStore
 	audioArtwork      *audio.ArtworkStore
 	audioHLS          *audio.HLSStore
 	audioAnalysis     *audio.AnalysisQueue
@@ -233,11 +253,22 @@ type multiServer struct {
 	dropSessions           func(account string) error // signs an account out of every browser
 	forgetBasicAuth        func()                     // drops memoized Basic-auth results after account changes
 	jellyfinDevices        *androidDeviceStore
+	jellyfinSource         *jellyfinsource.Service
 	jellyfinLogins         jellyfinLimiter
+	jellyfinStreamLogMu    sync.Mutex
+	jellyfinStreamLogAt    map[string]time.Time
 	androidPairings        *androidPairingStore
 	androidDiagnosticStore *androidDiagnosticStore
 	narration              *narration.Engine
 	narrationVoices        *narration.Voices
+	// Look-ahead generations and prepared sentence audio belong to this server: servers can
+	// share a process (or an id for a book), and one must not stop or satisfy another's
+	// look-ahead. Generations are per book, so a reader moving through another book cannot
+	// cancel the sentences being prepared for this one.
+	narrationLookaheadMu sync.Mutex
+	narrationLookahead   map[string]int64
+	narrationClipsOnce   sync.Once
+	narrationClips       *narrationClips
 	// accountsStore is read on every request and written once when the first account is created, or when a live
 	// reload adopts the previous store. A plain field made that a data race, and a request that sampled nil was
 	// treated as administrator because isAdministrator returns true while there is no account store.
@@ -332,11 +363,6 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 		root:            &Server{cfg: Config{PublicURL: strings.TrimRight(cfg.PublicURL, "/"), BasePath: "/opds"}, log: logger},
 		coverSlots:      make(chan struct{}, 3),
 		subtitleSlots:   make(chan struct{}, 2),
-		subtitles:       cfg.SubtitleExtractor,
-		subtitleImages:  cfg.SubtitleImages,
-		hls:             cfg.HLS,
-		videoArtwork:    cfg.VideoArtwork,
-		videoPreviews:   cfg.VideoPreviews,
 		audioArtwork:    cfg.AudioArtwork,
 		audioHLS:        cfg.AudioHLS,
 		audioAnalysis:   cfg.AudioAnalysis,
@@ -348,6 +374,16 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 		hardcover:       enrichment.NewHardcover(cfg.HardcoverToken, nil),
 		metadataArtwork: enrichment.NewArtworkCache(cfg.VideoMetadataArtworkCache, cfg.VideoMetadataArtworkBytes, nil),
 		managedIngest:   cfg.ManagedIngest,
+		videoFactory:    cfg.VideoFactory,
+	}
+	if cfg.SubtitleExtractor != nil || cfg.SubtitleImages != nil || cfg.HLS != nil || cfg.VideoArtwork != nil || cfg.VideoPreviews != nil {
+		m.video.Store(&VideoServices{
+			Subtitles:      cfg.SubtitleExtractor,
+			SubtitleImages: cfg.SubtitleImages,
+			HLS:            cfg.HLS,
+			VideoArtwork:   cfg.VideoArtwork,
+			VideoPreviews:  cfg.VideoPreviews,
+		})
 	}
 	if shared := stores.existingHardcoverStores(); shared != nil {
 		m.useHardcoverStores(shared)
@@ -396,6 +432,10 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 	if err := m.configurePersistentStores(cfg); err != nil {
 		return nil, err
 	}
+	// Boot creates the video runtime only when the module is already effective
+	// (local video libraries or a stored Jellyfin connection). Otherwise the
+	// factory waits for the first request that actually needs it.
+	m.moduleOn("video")
 	if err := m.configureKoSync(cfg); err != nil {
 		return nil, err
 	}
@@ -445,18 +485,16 @@ func (m *multiServer) close() {
 	if m.narration != nil {
 		m.narration.Close()
 	}
+	if m.jellyfinSource != nil {
+		m.jellyfinSource.Close()
+	}
 	if m.podcastDownloads != nil {
 		m.podcastDownloads.Close()
 	}
 	if m.backgroundJobs != nil {
 		m.backgroundJobs.Close()
 	}
-	if m.videoArtwork != nil {
-		m.videoArtwork.Close()
-	}
-	if m.videoPreviews != nil {
-		m.videoPreviews.Close()
-	}
+	m.videoState().Close()
 	if m.audioArtwork != nil {
 		m.audioArtwork.Close()
 	}
@@ -465,9 +503,6 @@ func (m *multiServer) close() {
 	}
 	if m.audioAnalysis != nil {
 		m.audioAnalysis.Close()
-	}
-	if m.hls != nil {
-		m.hls.Close()
 	}
 }
 

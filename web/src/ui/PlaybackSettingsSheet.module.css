@@ -77,20 +77,13 @@
 }
 
 .close {
-  display: grid;
-  place-items: center;
-  width: var(--chrome-touch-min);
-  height: var(--chrome-touch-min);
   margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-8)) calc(-1 * var(--space-8)) 0;
-  border: none;
   border-radius: var(--radius-pill);
-  background: transparent;
   color: #fff;
-  cursor: pointer;
-}
 
-.close:hover {
-  background: var(--sheet-hover);
+  --icon-button-color: #fff;
+  --icon-button-hover: var(--sheet-hover);
+  --icon-button-hover-color: #fff;
 }
 
 /* The preview uses the very custom properties the ::cue rule reads, so what it shows is what the film shows. */
@@ -174,22 +167,11 @@
 }
 
 .reset {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-8);
   align-self: flex-start;
-  min-height: 36px;
-  padding: 0 var(--space-12);
-  border: none;
   border-radius: var(--radius-pill);
-  background: transparent;
   color: var(--sheet-label);
-  font-family: var(--font-ui);
-  font-size: var(--font-size-13);
-  cursor: pointer;
-}
 
-.reset:hover {
-  color: #fff;
-  background: var(--sheet-hover);
+  --icon-button-color: var(--sheet-label);
+  --icon-button-hover: var(--sheet-hover);
+  --icon-button-hover-color: #fff;
 }

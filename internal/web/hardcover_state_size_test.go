@@ -12,6 +12,7 @@ import (
 // the next start failed with "open Hardcover link store" and the server did not come up at all.
 
 func TestTheIgnoredListOutgrowsAMegabyteAndStillOpens(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "hardcover-ignored.json")
 	var store hardcoverIgnored
 	if err := store.open(path); err != nil {
@@ -43,6 +44,7 @@ func TestTheIgnoredListOutgrowsAMegabyteAndStillOpens(t *testing.T) {
 }
 
 func TestAFailedSaveLeavesTheIgnoredListAsItWas(t *testing.T) {
+	t.Parallel()
 	blocker := filepath.Join(t.TempDir(), "not-a-directory")
 	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -61,6 +63,7 @@ func TestAFailedSaveLeavesTheIgnoredListAsItWas(t *testing.T) {
 }
 
 func TestTheLinkListOutgrowsAMegabyteAndStillOpens(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "hardcover-links.json")
 	const books = 40000
 	links := make(map[string]string, books)

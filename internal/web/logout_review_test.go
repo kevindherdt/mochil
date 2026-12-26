@@ -13,6 +13,7 @@ import (
 )
 
 func TestCookieLessConcurrentLoginWaitsForFailedLogout(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "sessions.json")
 	sessions, handler := continuity(path)
@@ -34,7 +35,7 @@ func TestCookieLessConcurrentLoginWaitsForFailedLogout(t *testing.T) {
 		handler.ServeHTTP(response, logout)
 		logoutResult <- response
 	}()
-	deadline := time.After(5 * time.Second)
+	deadline := time.After(testWaitLimit)
 	for {
 		sessions.auth.mu.Lock()
 		_, pending := sessions.auth.pendingRevocations[sessionKey(cookie.Value)]
@@ -64,6 +65,7 @@ func TestCookieLessConcurrentLoginWaitsForFailedLogout(t *testing.T) {
 }
 
 func TestSnapshotDoesNotClearLaterRevocation(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "sessions.json")
 	sessions, handler := continuity(path)
@@ -74,7 +76,7 @@ func TestSnapshotDoesNotClearLaterRevocation(t *testing.T) {
 	sessions.auth.store.mu.Lock()
 	persistDone := make(chan error, 1)
 	go func() { persistDone <- sessions.auth.persist() }()
-	deadline := time.After(5 * time.Second)
+	deadline := time.After(testWaitLimit)
 	for {
 		sessions.auth.mu.Lock()
 		snapshotted := sessions.auth.lastSaved.After(previousSave)
@@ -125,6 +127,7 @@ func TestSnapshotDoesNotClearLaterRevocation(t *testing.T) {
 }
 
 func TestPersistedButEvictedSessionCanBeRevokedDuringStoreFailure(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "sessions.json")
 	sessions, handler := continuity(path)
@@ -164,6 +167,7 @@ func TestPersistedButEvictedSessionCanBeRevokedDuringStoreFailure(t *testing.T) 
 }
 
 func TestSuccessfulPersistenceClearsOnlyRevocationsInItsSnapshot(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "sessions.json")
 	sessions, handler := continuity(path)
@@ -209,6 +213,7 @@ func TestSuccessfulPersistenceClearsOnlyRevocationsInItsSnapshot(t *testing.T) {
 }
 
 func TestCookieLessLoginFailsClosedWhileRevocationCannotPersist(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "sessions.json")
 	sessions, handler := continuity(path)
@@ -258,6 +263,7 @@ func TestCookieLessLoginFailsClosedWhileRevocationCannotPersist(t *testing.T) {
 }
 
 func TestUnknownLogoutCookiesDoNotAccumulatePendingRevocations(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "sessions.json")
 	continuity, handler := continuity(path)

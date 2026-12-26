@@ -36,6 +36,9 @@ func (w *slowSteadyResponseWriter) SetWriteDeadline(deadline time.Time) error {
 }
 
 func (w *slowSteadyResponseWriter) Write(p []byte) (int, error) {
+	// The slow reader itself is the thing under test: Write blocks for delay so the
+	// write-deadline refresh path is exercised, and the test checks the chunks and
+	// deadlines it saw. Do not turn this into a condition wait.
 	time.Sleep(w.delay)
 	w.mu.Lock()
 	defer w.mu.Unlock()

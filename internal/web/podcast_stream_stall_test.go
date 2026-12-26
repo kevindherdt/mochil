@@ -102,7 +102,7 @@ func TestPodcastMediaStalledClientIsReleased(t *testing.T) {
 
 	select {
 	case <-returned:
-	case <-time.After(3 * time.Second):
+	case <-time.After(testWaitLimit):
 		_ = clientConn.Close()
 		<-returned
 		t.Fatal("podcast relay stayed blocked after the client stopped reading")
@@ -153,7 +153,7 @@ func TestPodcastMediaDownloadedFileStalledClientIsReleased(t *testing.T) {
 
 	select {
 	case <-returned:
-	case <-time.After(3 * time.Second):
+	case <-time.After(testWaitLimit):
 		_ = clientConn.Close()
 		<-returned
 		t.Fatal("downloaded podcast stream stayed blocked after the client stopped reading")

@@ -8,6 +8,7 @@ import (
 )
 
 func TestAndroidAudioGroupIdentityUsesAlbumArtistFallbacks(t *testing.T) {
+	t.Parallel()
 	item := audio.Item{Album: "After Laughter", Artist: "Paramore", AlbumArtist: "Paramore"}
 	if name, subtitle := androidAudioGroupIdentity(item, "albums"); name != "After Laughter" || subtitle != "Paramore" {
 		t.Fatalf("album identity=%q %q", name, subtitle)
@@ -22,6 +23,7 @@ func TestAndroidAudioGroupIdentityUsesAlbumArtistFallbacks(t *testing.T) {
 }
 
 func TestAudioGroupIDIsNormalizedAndAlbumFoldersDefineEditions(t *testing.T) {
+	t.Parallel()
 	first := audioGroupID("Music", "albums", " Shared Album ", "Artist A")
 	if first != audioGroupID("music", "ALBUMS", "shared album", " artist a ") || len(first) != 32 {
 		t.Fatalf("unstable group id %q", first)
@@ -41,6 +43,7 @@ func TestAudioGroupIDIsNormalizedAndAlbumFoldersDefineEditions(t *testing.T) {
 }
 
 func TestAndroidAudioGroupIdentitySupportsAudiobooks(t *testing.T) {
+	t.Parallel()
 	item := audio.Item{Title: "Volume 2", Artist: "An Author", Album: "Fallback Saga", Series: "Main Saga"}
 	if name, subtitle := androidAudioGroupIdentity(item, "series"); name != "Main Saga" || subtitle != "An Author" {
 		t.Fatalf("series identity=%q %q", name, subtitle)
@@ -58,6 +61,7 @@ func TestAndroidAudioGroupIdentitySupportsAudiobooks(t *testing.T) {
 }
 
 func TestAndroidAudioPageBoundsInvalidInput(t *testing.T) {
+	t.Parallel()
 	request := httptest.NewRequest("GET", "/?offset=999&limit=999", nil)
 	offset, limit := boundedAndroidAudioPage(request, 12)
 	if offset != 12 || limit != 60 {
@@ -66,6 +70,7 @@ func TestAndroidAudioPageBoundsInvalidInput(t *testing.T) {
 }
 
 func TestAndroidArtistAlbumGroupsAreScopedAndNaturallySorted(t *testing.T) {
+	t.Parallel()
 	items := []audio.Item{
 		{ID: "p2", Album: "Album 10", Artist: "Paramore"},
 		{ID: "other", Album: "Album 1", Artist: "Other"},
@@ -82,6 +87,7 @@ func TestAndroidArtistAlbumGroupsAreScopedAndNaturallySorted(t *testing.T) {
 }
 
 func TestArtistAlbumEditionOrderMatchesRootGroups(t *testing.T) {
+	t.Parallel()
 	items := []audio.Item{
 		{ID: "one", Album: "Album 2", Artist: "Artist", Path: "First/one.flac"},
 		{ID: "two", Album: "Album 2", Artist: "Artist", Path: "Second/two.flac"},

@@ -6,7 +6,9 @@
 // clickable cannot be reached by keyboard, and a button whose visible label is "Correct…" needs its own aria-label to say
 // which book it corrects.
 import type { ReactNode } from "react";
+import type { IconName } from "./icons";
 import styles from "./DataTable.module.css";
+import { IconButton } from "./IconButton";
 
 export interface DataTableColumn {
   key: string;
@@ -26,6 +28,8 @@ export interface DataTableCell {
 
 export interface DataTableRowAction {
   label: string;
+  /** A meaning glyph for an icon-only row action. */
+  icon?: IconName | undefined;
   /** What the button is for, in words a screen reader can use on its own: "Correct <title>". */
   ariaLabel: string;
   onClick: () => void;
@@ -53,7 +57,8 @@ export function DataTable({
 }) {
   const hasActions = rows.some((row) => row.action !== undefined);
   return (
-    <table className={styles.table}>
+    <div className={styles.wrap}>
+      <table className={styles.table}>
       {caption ? <caption className={styles.caption}>{caption}</caption> : null}
       <thead>
         <tr>
@@ -91,21 +96,33 @@ export function DataTable({
             {hasActions ? (
               <td data-align="end">
                 {row.action ? (
-                  <button
-                    type="button"
-                    className={styles.rowAction}
-                    aria-label={row.action.ariaLabel}
-                    aria-pressed={row.selected ?? false}
-                    onClick={row.action.onClick}
-                  >
-                    {row.action.label}
-                  </button>
+                  row.action.icon !== undefined ? (
+                    <IconButton
+                      icon={row.action.icon}
+                      label={row.action.ariaLabel}
+                      tooltip={row.action.label}
+                      active={row.selected ?? false}
+                      pressed={row.selected ?? false}
+                      onClick={row.action.onClick}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      className={styles.rowAction}
+                      aria-label={row.action.ariaLabel}
+                      aria-pressed={row.selected ?? false}
+                      onClick={row.action.onClick}
+                    >
+                      {row.action.label}
+                    </button>
+                  )
                 ) : null}
               </td>
             ) : null}
           </tr>
         ))}
       </tbody>
-    </table>
+      </table>
+    </div>
   );
 }

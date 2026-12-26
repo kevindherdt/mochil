@@ -17,6 +17,7 @@ import (
 )
 
 func TestDocumentCataloguePagesSearchesAndServesFiles(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "First note.md"), []byte("# First"), 0o600); err != nil {
 		t.Fatal(err)
@@ -110,6 +111,7 @@ func TestDocumentCataloguePagesSearchesAndServesFiles(t *testing.T) {
 }
 
 func TestVaultTreeReturnsCompleteReadOnlyHierarchy(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	for name, content := range map[string]string{
 		"Home.md":            "# Home",

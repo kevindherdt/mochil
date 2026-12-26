@@ -9,6 +9,7 @@ import (
 )
 
 func TestOpenRecoveringMovesAsideAUnreadableFileAndStartsEmpty(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "queue.json")
 	if err := os.WriteFile(path, []byte("{cut off"), 0o600); err != nil {
 		t.Fatal(err)
@@ -35,6 +36,7 @@ func TestOpenRecoveringMovesAsideAUnreadableFileAndStartsEmpty(t *testing.T) {
 }
 
 func TestOpenRecoveringLeavesAHealthyOrMissingFileAlone(t *testing.T) {
+	t.Parallel()
 	missing := filepath.Join(t.TempDir(), "none.json")
 	if _, err := openRecovering("x", missing, func() (int, error) { return 0, errors.New("permission denied") }); err == nil {
 		t.Fatal("an error with no file to move aside must be returned")

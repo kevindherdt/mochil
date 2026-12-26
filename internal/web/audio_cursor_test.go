@@ -15,6 +15,7 @@ import (
 )
 
 func TestAudioCursorPagesAndExpiresWithCatalogueSnapshot(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	for _, name := range []string{"Alpha.mp3", "Bravo.mp3", "Charlie.mp3"} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte(name), 0o600); err != nil {
@@ -66,6 +67,7 @@ func TestAudioCursorPagesAndExpiresWithCatalogueSnapshot(t *testing.T) {
 }
 
 func TestAudioCursorCodecRejectsMalformedValues(t *testing.T) {
+	t.Parallel()
 	cursor := audioCursor{AudioVersion: 4, PodcastVersion: 2, ProgressVersion: 7, View: "view", ItemID: "item"}
 	encoded := encodeAudioCursor(cursor)
 	decoded, err := decodeAudioCursor(encoded)

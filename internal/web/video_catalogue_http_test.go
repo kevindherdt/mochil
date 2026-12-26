@@ -18,6 +18,7 @@ import (
 // show that showed up on Home carried a book badge, because audioView already sent library_kind
 // and videoView never did.
 func TestVideoProgressCarriesLibraryKindForTheHomeRail(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "Film.mp4"), []byte("video"), 0o600); err != nil {
 		t.Fatal(err)

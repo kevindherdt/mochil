@@ -11,6 +11,7 @@ import (
 // that the door answers in a form the panel can hand straight to the review, and that it refuses a library whose
 // metadata the editor will not let anyone change.
 func TestTheCleanupEndpointProposesInTheShapeTheEditorStages(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 
 	response := editorCall(server, http.MethodPost, "/api/metadata/editor/tidy", `{"library":"books"}`)
@@ -59,6 +60,7 @@ func TestTheCleanupEndpointProposesInTheShapeTheEditorStages(t *testing.T) {
 }
 
 func TestTheCleanupEndpointRefusesAWrongMethod(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	if response := editorCall(server, http.MethodGet, "/api/metadata/editor/tidy", ""); response.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("GET tidy = %d, want 405", response.Code)

@@ -18,6 +18,7 @@ import (
 // position at face value: the book is already part-way through, and the push would rewind it for every other
 // device. The stored position wins, and the device is offered it on its next pull.
 func TestPluginFirstLinkDoesNotRewindAnExistingPosition(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	dir := t.TempDir()
 	store, err := reading.Open(filepath.Join(dir, "reading.json"))
@@ -67,6 +68,7 @@ func TestPluginFirstLinkDoesNotRewindAnExistingPosition(t *testing.T) {
 // A device that closes an already-linked book right after opening it at page one pushes 0%. That push is a
 // passive open too, not a reading, and must not erase the book's real progress on the server.
 func TestPluginKnownDocumentDoesNotRewindToZero(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	store, err := reading.Open(filepath.Join(t.TempDir(), "reading.json"))
 	if err != nil {
@@ -101,6 +103,7 @@ func TestPluginKnownDocumentDoesNotRewindToZero(t *testing.T) {
 // passive open: a passive open can only ever be behind the position it is compared with, so discarding this would
 // throw away real reading in the name of protecting real reading.
 func TestPluginFirstLinkKeepsProgressReadOffline(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	store, err := reading.Open(filepath.Join(t.TempDir(), "reading.json"))
 	if err != nil {

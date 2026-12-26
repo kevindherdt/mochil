@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"mochil/internal/catalog"
+	"mochil/internal/jellyfinsource"
 	catalogquery "mochil/internal/query"
 	"mochil/internal/video"
 )
@@ -28,6 +29,17 @@ type videoView struct {
 	Year        int                     `json:"year,omitempty"`
 	Overview    string                  `json:"overview,omitempty"`
 	Metadata    *video.MetadataOverride `json:"metadata_override,omitempty"`
+	// Favorite is present on Jellyfin-srv items only: nil (omitted) for local
+	// libraries, true/false from Jellyfin UserData.IsFavorite otherwise.
+	Favorite *bool `json:"favorite,omitempty"`
+	// Versions is present on the Jellyfin item detail lookup only, and only
+	// when the item has more than one MediaSource.
+	Versions []jellyfinsource.MediaSourceVersion `json:"versions,omitempty"`
+	// AudioTrackIndex and SubtitleTrackIndex are the server-resolved starting
+	// tracks for this account; a missing subtitle index means subtitles off.
+	AudioTrackIndex    *int   `json:"audio_track_index,omitempty"`
+	SubtitleTrackIndex *int   `json:"subtitle_track_index,omitempty"`
+	PreferenceKey      string `json:"preference_key,omitempty"`
 }
 
 type videoSeasonView struct {
@@ -50,6 +62,31 @@ type videoShowView struct {
 	Year             int                     `json:"year,omitempty"`
 	Overview         string                  `json:"overview,omitempty"`
 	MetadataOverride *video.MetadataOverride `json:"metadata_override,omitempty"`
+	// Favorite is present on Jellyfin-srv shows only; omitted for local ones.
+	Favorite *bool `json:"favorite,omitempty"`
+}
+
+// parseVideoPlayedFilter reads the `played` query parameter with the same
+// vocabulary as the audio endpoint: played and unplayed filter, while all,
+// absent and unknown values mean no filter.
+func parseVideoPlayedFilter(raw string) string {
+	switch normalized := strings.ToLower(strings.TrimSpace(raw)); normalized {
+	case "played", "unplayed":
+		return normalized
+	default:
+		return ""
+	}
+}
+
+func matchesVideoPlayedFilter(filter string, finished bool) bool {
+	switch filter {
+	case "played":
+		return finished
+	case "unplayed":
+		return !finished
+	default:
+		return true
+	}
 }
 
 func (m *multiServer) apiVideos(w http.ResponseWriter, r *http.Request) {
@@ -57,9 +94,28 @@ func (m *multiServer) apiVideos(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	library, ok := m.library(r.URL.Query().Get("library"))
+	libraryID := r.URL.Query().Get("library")
+	if jellyfinsource.IsLibraryID(libraryID) {
+		m.apiJellyfinSourceVideos(w, r)
+		return
+	}
+	library, ok := m.library(libraryID)
 	if !ok || library.Video == nil {
 		http.Error(w, "Unknown video library", http.StatusNotFound)
+		return
+	}
+	if itemID := strings.TrimSpace(r.URL.Query().Get("item")); itemID != "" {
+		item, exists := library.Video.Item(itemID)
+		if !exists {
+			http.NotFound(w, r)
+			return
+		}
+		view := m.videoView(m.readingAccount(r), library, item)
+		if item.Show != "" {
+			view = m.withEpisodeDetail(r.Context(), library, view)
+		}
+		w.Header().Set("X-Total-Count", "1")
+		writeJSON(w, http.StatusOK, []videoView{view})
 		return
 	}
 	limit := 120
@@ -96,6 +152,15 @@ func (m *multiServer) apiVideos(w http.ResponseWriter, r *http.Request) {
 			season, seasonSet = parsed, true
 		}
 	}
+	playedFilter := parseVideoPlayedFilter(r.URL.Query().Get("played"))
+	progressByItem := map[string]video.Progress{}
+	if playedFilter != "" && m.videoProgress != nil {
+		for _, saved := range m.videoProgress.List(m.readingAccount(r)) {
+			if saved.LibraryID == library.ID {
+				progressByItem[saved.ItemID] = saved
+			}
+		}
+	}
 	items := library.Video.Items()
 	filtered := make([]video.Item, 0, len(items))
 	for _, item := range items {
@@ -107,6 +172,12 @@ func (m *multiServer) apiVideos(w http.ResponseWriter, r *http.Request) {
 		}
 		if seasonSet && item.Season != season {
 			continue
+		}
+		if playedFilter != "" {
+			saved, exists := progressByItem[item.ID]
+			if !matchesVideoPlayedFilter(playedFilter, exists && saved.Finished) {
+				continue
+			}
 		}
 		if query == "" || strings.Contains(strings.ToLower(item.Title), query) || strings.Contains(strings.ToLower(item.Path), query) || strings.Contains(strings.ToLower(item.Show), query) || strings.Contains(strings.ToLower(displayShowName(item.Show)), query) {
 			filtered = append(filtered, item)
@@ -134,12 +205,18 @@ func (m *multiServer) apiVideoShows(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	library, ok := m.library(r.URL.Query().Get("library"))
+	libraryID := r.URL.Query().Get("library")
+	if jellyfinsource.IsLibraryID(libraryID) {
+		m.apiJellyfinSourceShows(w, r)
+		return
+	}
+	library, ok := m.library(libraryID)
 	if !ok || library.Video == nil || (library.Kind != "tv" && library.Kind != "anime") {
 		http.Error(w, "Unknown episodic video library", http.StatusNotFound)
 		return
 	}
 	query := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
+	playedFilter := parseVideoPlayedFilter(r.URL.Query().Get("played"))
 	progressByItem := map[string]video.Progress{}
 	if m.videoProgress != nil {
 		for _, saved := range m.videoProgress.List(m.readingAccount(r)) {
@@ -210,6 +287,17 @@ func (m *multiServer) apiVideoShows(w http.ResponseWriter, r *http.Request) {
 		}
 		return catalog.SortKey(displayShowName(names[i])) < catalog.SortKey(displayShowName(names[j]))
 	})
+	if playedFilter != "" {
+		kept := make([]string, 0, len(names))
+		for _, name := range names {
+			group := groups[name]
+			finished := group.total > 0 && group.watched == group.total
+			if matchesVideoPlayedFilter(playedFilter, finished) {
+				kept = append(kept, name)
+			}
+		}
+		names = kept
+	}
 	total := len(names)
 	offset := 0
 	if value, err := strconv.Atoi(r.URL.Query().Get("offset")); err == nil && value > 0 {
@@ -267,20 +355,26 @@ func (m *multiServer) apiVideoShows(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *multiServer) videoView(account string, library Library, item video.Item) videoView {
-	streamURL := ""
-	if item.DirectPlay {
-		streamURL = "/videos/" + url.PathEscape(library.ID) + "/" + url.PathEscape(item.ID) + "/" + url.PathEscape(path.Base(item.Path))
-	}
+	resolved := m.resolveVideoTracks(account, library.ID, item)
+	defaultAudioIndex, hasDefaultAudio := video.DefaultAudioIndex(item.Audio)
 	hlsURL := ""
-	if m.hls != nil && len(item.Audio) > 0 && len(item.Video) > 0 {
-		audioIndex := item.Audio[0].Index
-		for _, audio := range item.Audio {
-			if audio.Default {
-				audioIndex = audio.Index
-				break
-			}
+	if m.videoState().HLS != nil && len(item.Audio) > 0 && len(item.Video) > 0 {
+		audioIndex := resolved.audioIndex
+		if !resolved.hasAudio && hasDefaultAudio {
+			audioIndex = defaultAudioIndex
 		}
 		hlsURL = "/api/video-hls/" + url.PathEscape(library.ID) + "/" + url.PathEscape(item.ID) + "/" + strconv.Itoa(audioIndex) + "/index.m3u8"
+	}
+	// Direct play always plays the file's own default audio. When the wanted
+	// audio is another track and a converted stream is available, use that
+	// stream instead; otherwise keep direct play so the film still starts.
+	directPlay := item.DirectPlay && (hlsURL == "" || !resolved.hasAudio || !hasDefaultAudio || resolved.audioIndex == defaultAudioIndex)
+	if item.DirectPlay && directPlay && hasDefaultAudio {
+		resolved.audioIndex = defaultAudioIndex
+	}
+	streamURL := ""
+	if directPlay {
+		streamURL = "/videos/" + url.PathEscape(library.ID) + "/" + url.PathEscape(item.ID) + "/" + url.PathEscape(path.Base(item.Path))
 	}
 	var progress *video.Progress
 	if m.videoProgress != nil {
@@ -305,7 +399,15 @@ func (m *multiServer) videoView(account string, library Library, item video.Item
 			}
 		}
 	}
-	view := videoView{Item: item, LibraryName: library.Name, LibraryKind: library.Kind, StreamURL: streamURL, HLSURL: hlsURL, Progress: progress, ArtworkURL: artworkURL, BackdropURL: backdropURL, Metadata: override}
+	view := videoView{Item: item, LibraryName: library.Name, LibraryKind: library.Kind, StreamURL: streamURL, HLSURL: hlsURL, Progress: progress, ArtworkURL: artworkURL, BackdropURL: backdropURL, Metadata: override, PreferenceKey: resolved.preferenceKey}
+	if resolved.hasAudio {
+		index := resolved.audioIndex
+		view.AudioTrackIndex = &index
+	}
+	if resolved.hasSubtitle {
+		index := resolved.subtitleIndex
+		view.SubtitleTrackIndex = &index
+	}
 	if override != nil {
 		view.Year, view.Overview = override.Year, override.Overview
 	}
@@ -324,6 +426,10 @@ func (m *multiServer) streamVideo(w http.ResponseWriter, r *http.Request) {
 	}
 	libraryID, libraryErr := url.PathUnescape(parts[0])
 	itemID, itemErr := url.PathUnescape(parts[1])
+	if libraryErr == nil && itemErr == nil && jellyfinsource.IsLibraryID(libraryID) {
+		m.jellyfinSourceStreamHTTP(w, r, libraryID, itemID)
+		return
+	}
 	library, ok := m.library(libraryID)
 	if libraryErr != nil || itemErr != nil || !ok || library.Video == nil {
 		http.NotFound(w, r)

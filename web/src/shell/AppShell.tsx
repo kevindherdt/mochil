@@ -60,7 +60,7 @@ export function AppShell({ children, hermes, player, bare = false }: AppShellPro
           <HeaderSlotContext.Provider value={headerNode}>
             <main className={styles.main}>{children}</main>
           </HeaderSlotContext.Provider>
-          {player}
+          {player && <div className={styles.player}>{player}</div>}
         </div>
       </div>
     );
@@ -72,7 +72,7 @@ export function AppShell({ children, hermes, player, bare = false }: AppShellPro
       <HeaderSlotContext.Provider value={headerNode}>
         <main className={styles.main}>{children}</main>
       </HeaderSlotContext.Provider>
-      {player}
+      {player && <div className={styles.player}>{player}</div>}
       <div className={styles.dock}>
         <Dock hermes={showLyana} />
       </div>

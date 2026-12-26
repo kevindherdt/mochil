@@ -10,6 +10,7 @@ import (
 )
 
 func TestAndroidPublicationPageRequiresDeviceTokenAndServesPageBytes(t *testing.T) {
+	t.Parallel()
 	backend := streamingBackend{book: catalog.Book{
 		ID: "comic", Path: "Comic.cbz", Title: "Comic", Format: "cbz",
 		MediaType: "application/vnd.comicbook+zip", PageCount: 3, PageMediaType: "image/jpeg",
@@ -64,6 +65,7 @@ func TestAndroidPublicationPageRequiresDeviceTokenAndServesPageBytes(t *testing.
 }
 
 func TestAndroidPublicationPageIsNotAdvertisedWhenPageStreamingIsDisabled(t *testing.T) {
+	t.Parallel()
 	backend := streamingBackend{book: catalog.Book{
 		ID: "comic", Path: "Comic.cbz", Title: "Comic", Format: "cbz",
 		MediaType: "application/vnd.comicbook+zip", PageCount: 3, PageMediaType: "image/jpeg",

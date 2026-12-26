@@ -7,9 +7,12 @@
 // Everything computed here becomes ordinary pending edits in the same changes map the cells use, so a batch is reviewed,
 // saved and undone exactly like a single cell. "Reset to files" is the one exception: it asks the server to forget the
 // book's edits, so it travels as the request's `reset` list instead of as a field change.
+//
+// 24 Dec 2026: the dialog shell, title, selects and error line all come from shared ui/ primitives (Modal,
+// SelectField, Text) — no inline borders, card fills or shadows.
 import { useState } from "react";
-import { useModalFocus } from "../../lib/useModalFocus";
-import { Button, Heading, Inline, Stack, Text, TextField } from "../../ui";
+import { Button, Inline, SelectField, Stack, Text, TextField } from "../../ui";
+import { Modal } from "../../ui/Modal";
 import {
   FIELD_LABELS,
   mergeChanges,
@@ -54,6 +57,7 @@ export function BulkEditDialog({
   });
   const [chosen, setOperation] = useState<Operation>("field");
   const operation: Operation = available.some((entry) => entry.id === chosen) ? chosen : "field";
+  const operationHint = available.find((entry) => entry.id === operation)?.hint ?? "";
   const [field, setField] = useState<EditorField>(editable.includes("series") ? "series" : (editable[0] ?? "series"));
   const [value, setValue] = useState("");
   const [series, setSeries] = useState("");
@@ -66,18 +70,6 @@ export function BulkEditDialog({
   const [prefixOnly, setPrefixOnly] = useState(false);
   const [matchCase, setMatchCase] = useState(false);
   const [problem, setProblem] = useState<string | undefined>(undefined);
-
-  const inputStyle = {
-    width: "100%",
-    boxSizing: "border-box",
-    padding: "6px 8px",
-    border: "1px solid var(--color-line)",
-    borderRadius: "var(--radius-8)",
-    background: "var(--color-bg)",
-    color: "var(--color-text)",
-    font: "inherit",
-    fontSize: "var(--font-size-12)",
-  } as const;
 
   function submit() {
     if (operation === "reset") {
@@ -140,182 +132,126 @@ export function BulkEditDialog({
     onApply(setAllOn(books, field, value), false);
   }
 
-  const dialogRef = useModalFocus<HTMLDivElement>(onCancel);
-
   return (
-    <div
-      data-bulk-dialog
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 40,
-        background: "color-mix(in srgb, #000 55%, transparent)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "var(--space-16)",
-      }}
+    <Modal
+      onClose={onCancel}
+      title={`Bulk edit ${books.length} books`}
+      description="Nothing is written yet — this stages the change so you can review it first."
+      size="md"
     >
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Bulk edit the selected books"
-        style={{
-          width: "min(560px, 100%)",
-          maxHeight: "85vh",
-          overflowY: "auto",
-          background: "var(--color-bg)",
-          border: "1px solid var(--color-line)",
-          borderRadius: "var(--radius-16)",
-          padding: "var(--space-24)",
-          boxShadow: "0 24px 60px rgba(0,0,0,0.35)",
-        }}
-      >
-        <Stack gap={16}>
-          <Stack gap={4}>
-            <Heading size="18">Bulk edit {books.length} books</Heading>
-            <Text size="12" muted>
-              Nothing is written yet — this stages the change so you can review it first.
-            </Text>
-          </Stack>
-
-          <Stack gap={8}>
-            <Text size="11" muted>
-              What to do
-            </Text>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "var(--space-8)" }}>
-              {available.map((entry) => {
-                const active = operation === entry.id;
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    onClick={() => {
-                      setOperation(entry.id);
-                      setProblem(undefined);
-                    }}
-                    style={{
-                      textAlign: "left",
-                      padding: "8px 10px",
-                      borderRadius: "var(--radius-10, 10px)",
-                      border: active ? "1px solid var(--color-accent)" : "1px solid var(--color-line)",
-                      background: active ? "color-mix(in srgb, var(--color-accent) 12%, transparent)" : "transparent",
-                      color: "var(--color-text)",
-                      font: "inherit",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <div style={{ fontSize: "var(--font-size-12)" }}>{entry.label}</div>
-                    <div style={{ fontSize: "10px", opacity: 0.6 }}>{entry.hint}</div>
-                  </button>
-                );
-              })}
-            </div>
-          </Stack>
-
-          {operation === "field" && (
-            <Stack gap={8}>
-              <label style={{ display: "block" }}>
-                <Text size="11" muted>
-                  Field
-                </Text>
-                <select value={field} onChange={(event) => setField(event.target.value as EditorField)} style={inputStyle}>
-                  {editable.map((name) => (
-                    <option key={name} value={name}>
-                      {FIELD_LABELS[name]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <TextField
-                label="New value (empty takes the field back to what the files say)"
-                value={value}
-                onChange={(event) => setValue(event.target.value)}
-              />
-            </Stack>
-          )}
-
-          {operation === "series" && (
-            <Stack gap={8}>
-              <TextField label="Series" value={series} onChange={(event) => setSeries(event.target.value)} />
-              <TextField
-                label="Position (optional — leave empty to keep each book's number)"
-                value={position}
-                onChange={(event) => setPosition(event.target.value)}
-              />
-            </Stack>
-          )}
-
-          {operation === "author" && (
-            <TextField label="Author (use “ & ” between several)" value={author} onChange={(event) => setAuthor(event.target.value)} />
-          )}
-
-          {operation === "renumber" && (
-            <Stack gap={8}>
-              <Inline gap={12}>
-                <TextField label="First number" value={start} onChange={(event) => setStart(event.target.value)} />
-                <TextField label="Step" value={step} onChange={(event) => setStep(event.target.value)} />
-              </Inline>
-              <Text size="11" muted>
-                The selected books get consecutive numbers in the order they are listed.
-              </Text>
-            </Stack>
-          )}
-
-          {operation === "replace" && (
-            <Stack gap={8}>
-              <label style={{ display: "block" }}>
-                <Text size="11" muted>
-                  In
-                </Text>
-                <select value={field} onChange={(event) => setField(event.target.value as EditorField)} style={inputStyle}>
-                  {editable.map((name) => (
-                    <option key={name} value={name}>
-                      {FIELD_LABELS[name]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <TextField label="Find" value={find} onChange={(event) => setFind(event.target.value)} />
-              <TextField
-                label="Replace with (empty removes it)"
-                value={replacement}
-                onChange={(event) => setReplacement(event.target.value)}
-              />
-              <label style={{ display: "flex", gap: "var(--space-8)", alignItems: "center", fontSize: "var(--font-size-12)" }}>
-                <input type="checkbox" checked={prefixOnly} onChange={(event) => setPrefixOnly(event.target.checked)} />
-                Only at the start (strips a prefix like “Series - ”)
-              </label>
-              <label style={{ display: "flex", gap: "var(--space-8)", alignItems: "center", fontSize: "var(--font-size-12)" }}>
-                <input type="checkbox" checked={matchCase} onChange={(event) => setMatchCase(event.target.checked)} />
-                Match case
-              </label>
-            </Stack>
-          )}
-
-          {operation === "reset" && (
-            <Text size="12" muted>
-              This forgets every edit Mochil holds for the selected books, so their files decide the metadata again. It
-              is staged like any other change and only happens when you save.
-            </Text>
-          )}
-
-          {problem !== undefined && (
-            <div style={{ fontSize: "var(--font-size-12)", color: "var(--color-error)" }}>{problem}</div>
-          )}
-
-          <Inline gap={8}>
-            <Button variant="primary" onClick={submit}>
-              Stage on {books.length}
-            </Button>
-            <Button variant="secondary" onClick={onCancel}>
-              Cancel
-            </Button>
-          </Inline>
+      <Stack gap={16}>
+        <Stack gap={4}>
+          <SelectField
+            label="What to do"
+            value={operation}
+            onChange={(event) => {
+              setOperation(event.target.value as Operation);
+              setProblem(undefined);
+            }}
+          >
+            {available.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.label}
+              </option>
+            ))}
+          </SelectField>
+          <Text size="11" muted>
+            {operationHint}
+          </Text>
         </Stack>
-      </div>
-    </div>
+
+        {operation === "field" && (
+          <Stack gap={8}>
+            <SelectField label="Field" value={field} onChange={(event) => setField(event.target.value as EditorField)}>
+              {editable.map((name) => (
+                <option key={name} value={name}>
+                  {FIELD_LABELS[name]}
+                </option>
+              ))}
+            </SelectField>
+            <TextField
+              label="New value (empty takes the field back to what the files say)"
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+            />
+          </Stack>
+        )}
+
+        {operation === "series" && (
+          <Stack gap={8}>
+            <TextField label="Series" value={series} onChange={(event) => setSeries(event.target.value)} />
+            <TextField
+              label="Position (optional — leave empty to keep each book's number)"
+              value={position}
+              onChange={(event) => setPosition(event.target.value)}
+            />
+          </Stack>
+        )}
+
+        {operation === "author" && (
+          <TextField label="Author (use “ & ” between several)" value={author} onChange={(event) => setAuthor(event.target.value)} />
+        )}
+
+        {operation === "renumber" && (
+          <Stack gap={8}>
+            <Inline gap={12}>
+              <TextField label="First number" value={start} onChange={(event) => setStart(event.target.value)} />
+              <TextField label="Step" value={step} onChange={(event) => setStep(event.target.value)} />
+            </Inline>
+            <Text size="11" muted>
+              The selected books get consecutive numbers in the order they are listed.
+            </Text>
+          </Stack>
+        )}
+
+        {operation === "replace" && (
+          <Stack gap={8}>
+            <SelectField label="In" value={field} onChange={(event) => setField(event.target.value as EditorField)}>
+              {editable.map((name) => (
+                <option key={name} value={name}>
+                  {FIELD_LABELS[name]}
+                </option>
+              ))}
+            </SelectField>
+            <TextField label="Find" value={find} onChange={(event) => setFind(event.target.value)} />
+            <TextField
+              label="Replace with (empty removes it)"
+              value={replacement}
+              onChange={(event) => setReplacement(event.target.value)}
+            />
+            <label style={{ display: "flex", gap: "var(--space-8)", alignItems: "center", fontSize: "var(--font-size-12)" }}>
+              <input type="checkbox" checked={prefixOnly} onChange={(event) => setPrefixOnly(event.target.checked)} />
+              Only at the start (strips a prefix like “Series - ”)
+            </label>
+            <label style={{ display: "flex", gap: "var(--space-8)", alignItems: "center", fontSize: "var(--font-size-12)" }}>
+              <input type="checkbox" checked={matchCase} onChange={(event) => setMatchCase(event.target.checked)} />
+              Match case
+            </label>
+          </Stack>
+        )}
+
+        {operation === "reset" && (
+          <Text size="12" muted>
+            This forgets every edit Mochil holds for the selected books, so their files decide the metadata again. It
+            is staged like any other change and only happens when you save.
+          </Text>
+        )}
+
+        {problem !== undefined && (
+          <Text size="12" tone="error">
+            {problem}
+          </Text>
+        )}
+
+        <Inline gap={8}>
+          <Button variant="primary" onClick={submit}>
+            Stage on {books.length}
+          </Button>
+          <Button variant="secondary" onClick={onCancel}>
+            Cancel
+          </Button>
+        </Inline>
+      </Stack>
+    </Modal>
   );
 }

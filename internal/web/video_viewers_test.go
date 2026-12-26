@@ -6,6 +6,7 @@ import (
 )
 
 func TestStoppingAnEncodeLeavesAnotherViewersStreamAlone(t *testing.T) {
+	t.Parallel()
 	var viewers videoViewers
 	const key = "video/episode1/0/720p"
 	viewers.observe(key, "alice")
@@ -20,6 +21,7 @@ func TestStoppingAnEncodeLeavesAnotherViewersStreamAlone(t *testing.T) {
 // The viewer that closes has just been fetching segments, so relying on the most
 // recent observer alone honoured its stop even while another account was watching.
 func TestTheViewerThatClosesLastStillSeesTheOtherViewer(t *testing.T) {
+	t.Parallel()
 	var viewers videoViewers
 	const key = "video/episode1/0/720p"
 	viewers.observe(key, "bob")
@@ -30,6 +32,7 @@ func TestTheViewerThatClosesLastStillSeesTheOtherViewer(t *testing.T) {
 }
 
 func TestAStaleViewerDoesNotHoldTheEncoderOpen(t *testing.T) {
+	t.Parallel()
 	var viewers videoViewers
 	const key = "video/episode1/0/720p"
 	viewers.observe(key, "alice")

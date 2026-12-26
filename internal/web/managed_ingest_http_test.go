@@ -18,6 +18,7 @@ import (
 )
 
 func TestManagedIngestStatusIsQuietlyDisabled(t *testing.T) {
+	t.Parallel()
 	m := &multiServer{}
 	response := httptest.NewRecorder()
 	m.apiManagedIngest(response, httptest.NewRequest(http.MethodGet, "/api/metadata/managed-ingest", nil))
@@ -27,6 +28,7 @@ func TestManagedIngestStatusIsQuietlyDisabled(t *testing.T) {
 }
 
 func TestManagedIngestPlanCanBeDiscardedBeforeCopy(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	incoming, managed := filepath.Join(root, "incoming"), filepath.Join(root, "managed")
 	if err := os.MkdirAll(incoming, 0o700); err != nil {
@@ -55,6 +57,7 @@ func TestManagedIngestPlanCanBeDiscardedBeforeCopy(t *testing.T) {
 }
 
 func TestManagedIngestDiscoveryIsReadOnlyAndFilterable(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	incoming, managed := filepath.Join(root, "incoming"), filepath.Join(root, "managed")
 	if err := os.MkdirAll(incoming, 0o700); err != nil {
@@ -86,6 +89,7 @@ func TestManagedIngestDiscoveryIsReadOnlyAndFilterable(t *testing.T) {
 }
 
 func TestManagedIngestBatchPreviewReportsConflictsWithoutPlanning(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	incoming, managed := filepath.Join(root, "incoming"), filepath.Join(root, "managed")
 	if err := os.MkdirAll(incoming, 0o700); err != nil {
@@ -115,6 +119,7 @@ func TestManagedIngestBatchPreviewReportsConflictsWithoutPlanning(t *testing.T) 
 }
 
 func TestManagedIngestPlanRequiresExactConfirmationAndRunsAsJob(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	incoming, managed := filepath.Join(root, "incoming"), filepath.Join(root, "managed")
 	if err := os.MkdirAll(incoming, 0o700); err != nil {
@@ -166,6 +171,7 @@ func TestManagedIngestPlanRequiresExactConfirmationAndRunsAsJob(t *testing.T) {
 }
 
 func TestManagedIngestWritesSidecarsPerBookAndNeverReplacesThem(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	incoming, managed := filepath.Join(root, "incoming"), filepath.Join(root, "managed")
 	os.MkdirAll(incoming, 0o700)
@@ -208,6 +214,7 @@ func TestManagedIngestWritesSidecarsPerBookAndNeverReplacesThem(t *testing.T) {
 }
 
 func TestManagedIngestDiscoveryAcceptsOnlyKnownNamingPresets(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	incoming := filepath.Join(root, "incoming")
 	os.MkdirAll(incoming, 0o700)
@@ -226,6 +233,7 @@ func TestManagedIngestDiscoveryAcceptsOnlyKnownNamingPresets(t *testing.T) {
 }
 
 func TestManagedIngestEmbedsMetadataIntoCopiedEPUBsOnly(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	incoming, managed := filepath.Join(root, "incoming"), filepath.Join(root, "managed")
 	os.MkdirAll(incoming, 0o700)
@@ -266,6 +274,7 @@ func TestManagedIngestEmbedsMetadataIntoCopiedEPUBsOnly(t *testing.T) {
 }
 
 func TestImportCopiesIntoTheChosenLibraryWithItsOwnJournal(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	incoming, managed, shelf := filepath.Join(root, "incoming"), filepath.Join(root, "managed"), filepath.Join(root, "shelf")
 	os.MkdirAll(incoming, 0o700)

@@ -12,10 +12,27 @@
 //  * **Every write quotes the revision it read**, and the revision the server answers with replaces it. Without the
 //    second half, two moves in a row send the second with a stale ETag and fail with 412 against the screen's own
 //    previous write, which reads like a conflict with another device and is not one.
+//
+// 24 Dec 2026 direction: the list draws the shared square artwork cards; the tracklist draws the shared media
+// rows with their actions in the row's action slot. The title uses the shared display-face PageTitle/PageHeader,
+// and every control is icon-only except where words carry a form save/cancel or a destructive confirmation.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, ListMusic, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { Async, Button, Card, GroupCard, Heading, Inline, MediaGrid, Stack, Text, TextField } from "../../ui";
+import {
+  Async,
+  Button,
+  Card,
+  GroupCard,
+  IconButton,
+  Inline,
+  MediaGrid,
+  MediaList,
+  PageHeader,
+  PageTitle,
+  Stack,
+  Text,
+  TextField,
+} from "../../ui";
 import {
   appendToPlaylist,
   createPlaylist,
@@ -64,27 +81,27 @@ export function PlaylistsList({ onOpen }: { onOpen: (name: string) => void }) {
   return (
     <Stack gap={16}>
       {/* Playlists had no page title at all — the screen opened on a "New playlist" button, so nothing on the page
-          said what you were looking at. The heading is real (visible) here: unlike a shelf, this page has no
-          artwork grid to name it. */}
-      <Heading level={1}>
-        Playlists
-      </Heading>
-      <Inline gap={8} align="center">
-        <Button
-          variant="primary"
-          onClick={() => {
-            setProblem(null);
-            setCreating((value) => !value);
-          }}
-        >
-          <Plus size={15} /> New playlist
-        </Button>
-        {!creating && (
-          <Text size="13" muted>
-            A playlist holds tracks from any music shelf.
-          </Text>
-        )}
-      </Inline>
+          said what you were looking at. The shared PageHeader supplies the display-face title and the one icon
+          control that starts a playlist. */}
+      <PageHeader
+        title="Playlists"
+        actions={
+          <IconButton
+            icon="add"
+            variant="primary"
+            label="New playlist"
+            onClick={() => {
+              setProblem(null);
+              setCreating((value) => !value);
+            }}
+          />
+        }
+      />
+      {!creating && (
+        <Text size="13" muted>
+          A playlist holds tracks from any music shelf.
+        </Text>
+      )}
 
       {creating && (
         <Card>
@@ -126,7 +143,9 @@ export function PlaylistsList({ onOpen }: { onOpen: (name: string) => void }) {
                 count={list.tracks.length}
                 countLabel={list.tracks.length === 1 ? "1 track" : `${list.tracks.length} tracks`}
                 coverUrl={list.tracks[0]?.coverUrl ?? ""}
-                kindIcon={ListMusic}
+                // A playlist is a pile of music artwork, square like the music card family.
+                ratio="1x1"
+                stack
                 onClick={() => onOpen(list.name)}
               />
             ))}
@@ -149,6 +168,8 @@ export function PlaylistDetail({
   const client = useQueryClient();
   const [problem, setProblem] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [pendingRemove, setPendingRemove] = useState<number | null>(null);
   const [draftName, setDraftName] = useState(name);
   const query = useQuery({ queryKey: ["playlist", name], queryFn: () => fetchPlaylist(name), staleTime: 0 });
 
@@ -209,17 +230,42 @@ export function PlaylistDetail({
   return (
     <Stack gap={12}>
       <Inline gap={8} align="center">
-        <Button variant="secondary" onClick={onBack}>
-          ← All playlists
-        </Button>
-        <Text size="16">{name}</Text>
+        <IconButton icon="back" label="Back to all playlists" tooltip="All playlists" onClick={onBack} />
+        <PageTitle truncate>{name}</PageTitle>
         <Inline gap={4} align="center">
-          <Button variant="secondary" onClick={() => setRenaming((value) => !value)}>
-            Rename
-          </Button>
-          <Button variant="secondary" disabled={remove.isPending} onClick={() => remove.mutate()}>
-            <Trash2 size={15} /> Delete
-          </Button>
+          <IconButton
+            icon="rename"
+            label="Rename playlist"
+            tooltip="Rename"
+            active={renaming}
+            onClick={() => setRenaming((value) => !value)}
+          />
+          {confirmingDelete ? (
+            <>
+              <Button
+                variant="primary"
+                disabled={remove.isPending}
+                onClick={() => {
+                  setConfirmingDelete(false);
+                  remove.mutate();
+                }}
+              >
+                Delete playlist
+              </Button>
+              <Button variant="secondary" onClick={() => setConfirmingDelete(false)}>
+                Cancel
+              </Button>
+            </>
+          ) : (
+            <IconButton
+              icon="delete"
+              variant="danger"
+              label="Delete playlist"
+              tooltip="Delete playlist"
+              disabled={remove.isPending}
+              onClick={() => setConfirmingDelete(true)}
+            />
+          )}
         </Inline>
       </Inline>
 
@@ -233,7 +279,7 @@ export function PlaylistDetail({
                 disabled={draftName.trim() === "" || draftName.trim() === name || rename.isPending}
                 onClick={() => rename.mutate(draftName.trim())}
               >
-                Save name
+                Save
               </Button>
               <Button variant="secondary" onClick={() => setRenaming(false)}>
                 Cancel
@@ -251,55 +297,73 @@ export function PlaylistDetail({
 
       <Async query={query} failOnRefetchError empty={(playlist) => playlist.tracks.length === 0} emptyMessage="This playlist has no tracks yet. Open an album and add one.">
         {(playlist) => (
-          <Stack gap={8}>
+          <Stack gap={12}>
             <Inline gap={8} align="center">
-              <Button variant="primary" onClick={() => onPlay(playlist, 0)}>
-                Play all
-              </Button>
+              <IconButton
+                icon="play"
+                variant="primary"
+                label="Play all tracks"
+                tooltip="Play all"
+                onClick={() => onPlay(playlist, 0)}
+              />
               <Text size="13" muted>
                 {playlist.tracks.length === 1 ? "1 track" : `${playlist.tracks.length} tracks`}
               </Text>
             </Inline>
-            <Stack gap={4}>
-              {playlist.tracks.map((track, index) => (
-                <Card key={`${track.libraryId}/${track.itemId}/${index}`}>
-                  <Inline gap={8} align="center" justify="between">
-                    <Inline gap={8} align="center">
-                      <Text size="13" muted>
-                        {index + 1}
-                      </Text>
-                      <Button variant="secondary" onClick={() => onPlay(playlist, index)}>
-                        {track.title}
-                      </Button>
-                      <Text size="13" muted>
-                        {track.artist !== "" ? track.artist : track.album}
-                      </Text>
-                    </Inline>
-                    <Inline gap={4} align="center">
-                      <Button variant="secondary" aria-label={`Move ${track.title} up`} disabled={index === 0 || write.isPending} onClick={() => move(playlist, index, index - 1)}>
-                        <ArrowUp size={15} />
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        aria-label={`Move ${track.title} down`}
-                        disabled={index === playlist.tracks.length - 1 || write.isPending}
-                        onClick={() => move(playlist, index, index + 1)}
-                      >
-                        <ArrowDown size={15} />
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        aria-label={`Remove ${track.title}`}
+            <MediaList
+              items={playlist.tracks.map((track, index) => ({
+                id: `${track.libraryId}/${track.itemId}/${index}`,
+                title: track.title,
+                subtitle: track.artist !== "" ? track.artist : track.album,
+                coverUrl: track.coverUrl,
+                square: true,
+                onClick: () => onPlay(playlist, index),
+                action: (
+                  <Inline gap={4} align="center">
+                    <IconButton
+                      icon="moveUp"
+                      label={`Move ${track.title} up`}
+                      tooltip="Move up"
+                      disabled={index === 0 || write.isPending}
+                      onClick={() => move(playlist, index, index - 1)}
+                    />
+                    <IconButton
+                      icon="moveDown"
+                      label={`Move ${track.title} down`}
+                      tooltip="Move down"
+                      disabled={index === playlist.tracks.length - 1 || write.isPending}
+                      onClick={() => move(playlist, index, index + 1)}
+                    />
+                    {pendingRemove === index ? (
+                      <>
+                        <Button
+                          variant="primary"
+                          disabled={write.isPending}
+                          onClick={() => {
+                            setPendingRemove(null);
+                            write.mutate(entries(playlist).filter((_, at) => at !== index));
+                          }}
+                        >
+                          Remove
+                        </Button>
+                        <Button variant="secondary" onClick={() => setPendingRemove(null)}>
+                          Cancel
+                        </Button>
+                      </>
+                    ) : (
+                      <IconButton
+                        icon="delete"
+                        variant="danger"
+                        label={`Remove ${track.title}`}
+                        tooltip="Remove from playlist"
                         disabled={write.isPending}
-                        onClick={() => write.mutate(entries(playlist).filter((_, at) => at !== index))}
-                      >
-                        <Trash2 size={15} />
-                      </Button>
-                    </Inline>
+                        onClick={() => setPendingRemove(index)}
+                      />
+                    )}
                   </Inline>
-                </Card>
-              ))}
-            </Stack>
+                ),
+              }))}
+            />
           </Stack>
         )}
       </Async>
@@ -342,9 +406,7 @@ export function AddToPlaylistMenu({ entry, label = "Add to playlist" }: { entry:
 
   return (
     <Stack gap={4}>
-      <Button variant="secondary" aria-label={label} onClick={() => setPickerOpen((value) => !value)}>
-        <Plus size={15} /> Add to playlist
-      </Button>
+      <IconButton icon="add" variant="filled" label={label} tooltip="Add to playlist" onClick={() => setPickerOpen((value) => !value)} />
       {pickerOpen && (
         <Card>
           <Stack gap={4}>

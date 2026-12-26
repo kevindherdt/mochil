@@ -103,6 +103,8 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.audioHLSHTTP(w, r)
 	case r.URL.Path == "/api/libraries":
 		m.apiLibraries(w, r)
+	case r.URL.Path == "/api/jellyfin/connections" || strings.HasPrefix(r.URL.Path, "/api/jellyfin/connections/"):
+		m.apiJellyfinConnections(w, r)
 	case r.URL.Path == "/api/health":
 		m.apiHealth(w, r)
 	case r.URL.Path == "/api/playback-policy":
@@ -161,6 +163,10 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.apiVideoShows(w, r)
 	case r.URL.Path == "/api/video-progress" || strings.HasPrefix(r.URL.Path, "/api/video-progress/"):
 		m.apiVideoProgress(w, r)
+	case r.URL.Path == "/api/video-favorite":
+		m.apiVideoFavorite(w, r)
+	case r.URL.Path == "/api/recently-added":
+		m.apiRecentlyAdded(w, r)
 	case r.URL.Path == "/api/books":
 		m.apiBooks(w, r)
 	case r.URL.Path == "/api/book-navigation":

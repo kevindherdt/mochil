@@ -1,37 +1,46 @@
-/* Rail — a horizontally scrolling shelf of the same cards the grid uses (plan §4.3 lists Rail; Discover is the first
-   screen that needs one).
+/* Rail — a horizontally scrolling shelf of the same cards the grid uses (plan §4.3 lists Rail; Discover is the
+   first screen that needs one).
 
-   THE CARD WIDTH IS THE GRID'S CARD WIDTH, and that is the whole point of this file. Until now children were frozen at
-   `flex: 0 0 128px`, which is what made Discover look like a different product: the library rendered ~226px covers at
-   1440px and Discover rendered 120px ones — nine to a row across a 1228px column, 9 × 128 + 8 × 12 = 1248 into 1228,
-   so the ninth card was always sliced by the edge. Same data, same card component, two different sizes, because the
-   rail owned the size instead of inheriting it.
+   THE CARD WIDTH IS THE GRID'S CARD WIDTH. The ladder below is MediaGrid.module.css's, breakpoint for breakpoint
+   and column gap for column gap (the grid's row gap has no rail counterpart), and the card width is derived from
+   the container the way the grid derives its columns. tests/ui/rail-ladder.test.ts parses both files and fails the
+   moment one is edited without the other.
 
-   So the ladder below is MediaGrid.module.css's, breakpoint for breakpoint and gap for gap, and the card width is
-   derived from the container the way the grid derives its columns. `tests/ui/rail-ladder.test.ts` parses both files and
-   fails the moment one is edited without the other.
+   `.frame` exists for one reason: an element cannot query its own size. Put `container-type` on the scroller and
+   every `@container` rule below silently stops matching, because the only elements they could style are the
+   scroller itself and its descendants — and the scroller has no size to query until its contents have one.
+   MediaGrid splits the same way (`.grid` wraps `.inner`); the ladder test asserts that split stays.
 
-   `.frame` exists for one reason: an element cannot query its own size. Put `container-type` on the scroller and every
-   `@container` rule below silently stops matching, because the only elements they could style are the scroller itself
-   and its descendants — and the scroller has no size to query until its contents have one. That is not hypothetical:
-   it shipped for an afternoon, with the card width computed against 24px gutters while the real `gap` stayed 12px, so
-   the peek ballooned to 76px and the ladder was dead from 760px up. MediaGrid splits the same way (`.grid` wraps
-   `.inner`); this is the same shape, and the ladder test now fails if the two collapse back into one element.
+   The one deliberate difference from the grid is `--rail-peek`: a rail is a scroll container with a hidden
+   scrollbar, so the peek of the next card is what says more exists. Each card is therefore
+   `(100% - N * gap - peek) / N`: with N cards and N gutters the (N+1)th card starts at `100% - peek`, so exactly
+   the peek shows at every width.
 
-   The one deliberate difference from the grid is `--rail-peek`. A rail is a scroll container with no arrows and a
-   hidden scrollbar, so the only sign that more exists is a sliver of the next card — and a row that happened to fit
-   exactly would read as a finished grid. Each card is therefore `(100% - N * gap - peek) / N`: with N cards and N
-   gutters the (N+1)th card starts at `100% - peek`, so exactly the peek shows at every width. Two traps here, both hit
-   while writing it: `N - 1` gutters cancels the peek against the extra gap so nothing peeks at all, and a 24px peek
-   costs a phone ~10% of a card's width. Hence N gutters and one `--space-16` sliver (worst case 9.1% narrower than the
-   grid at a 320px phone, 2–4% on a desktop).
+   NO EDGE FADE. The old mask faded the last 24px to transparent, which read as a white glow over the covers in
+   light themes. On phones the scroller runs to both screen edges, with the left padding keeping the first card
+   flush with the heading at rest, and the last card keeps a 16px right margin at the end of the scroll. From the
+   tablet breakpoint up the row stops at the content column's right edge (cleanly cut, never under the sidebar);
+   it still starts at the content column's left edge so the first card lines up with its heading.
 
-   Container queries, not @media (L7): a rail must respond to the width of whatever panel it is dropped into. Tokens
-   only (L3). */
+   The scroller also carries block padding (compensated with matching negative margins so the row does not move)
+   and left padding so the artwork's soft shadow has room inside the clip instead of being sliced at the row's
+   left, top or bottom edge.
 
-/* The query container. It carries no layout of its own beyond filling the panel, so the scroller below is free to be
-   sized by rules that read this width. */
+   WIDE VARIANT: 16:9 cards for rails like Continue watching. Children are fixed at 250px on phones and 300px on
+   desktop instead of following the poster ladder.
+
+   Mouse-only previous/next buttons: Rail renders them when the device reports a fine hover pointer (the hook
+   lives in shell/ because L1 reserves matchMedia for shell/). Each arrow is visible only in a direction that
+   can scroll, updated on scroll, resize and content changes; they scroll by most of a viewport and the scroll is
+   instant so reduced motion is respected without a second motion path. Their vertical centre follows the
+   artwork's centre (poster ladder: half of a 2:3 card is 3/4 of its width; wide: half of a 16:9 card is 9/32
+   of its width) rather than the whole card including its text.
+
+   Container queries, not @media (L7): a rail must respond to the width of whatever panel it is dropped into.
+   Tokens only (L3). */
+
 .frame {
+  position: relative;
   container-type: inline-size;
 }
 
@@ -40,92 +49,227 @@
 
   display: flex;
   align-items: flex-start;
-  gap: var(--space-12);
+  column-gap: var(--space-12);
   overflow-x: auto;
   scrollbar-width: none;
-  padding-bottom: var(--space-4);
 
-  /* The row runs to the screen edge and the peeking card fades rather than being sliced mid-cover. */
-  /* stylelint-disable-next-line property-no-vendor-prefix -- Chrome for Android still paints only the prefixed form */
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
-  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+  /* Full-bleed phone row: bleed into the page gutter on both sides, then pad back so the first card aligns
+     with the heading and the next card's 16px peek ends at the screen edge. The block padding gives the artwork
+     shadow room; the negative block margins keep the row and the following section where they were. */
+  margin: calc(var(--space-16) * -1) calc(var(--space-16) * -1) calc(var(--space-32) * -1);
+  padding: var(--space-16) 0 calc(var(--space-32) + var(--space-4)) var(--space-16);
+}
+
+/* The phone scroller ends at the screen edge; this trailing margin keeps the last card's 16px right margin at
+   the end of the scroll without taking width away from the card ladder. */
+.rail > *:last-child {
+  margin-right: var(--space-16);
+}
+
+/* Wider screens cut at the content column's right edge instead of bleeding to the viewport edge, so the row
+   never runs under the sidebar. The left edge still starts in the page gutter so the first card stays aligned
+   with the heading and its shadow has room. */
+@container (min-width: 520px) {
+  .rail {
+    margin: calc(var(--space-16) * -1) 0 calc(var(--space-32) * -1) calc(var(--space-16) * -1);
+    padding: var(--space-16) 0 calc(var(--space-32) + var(--space-4)) var(--space-16);
+  }
+
+  .rail > *:last-child {
+    margin-right: 0;
+  }
 }
 
 .rail::-webkit-scrollbar {
   display: none;
 }
 
-/* Children are sized by the rail, not by themselves: `> *` gets the width, so a caller just maps cards in and never
-   has to wrap each one. Two columns at phone width, matching the grid, which is what "the same size as the library"
-   means on a phone too. */
+/* Children are sized by the rail, not by themselves: `> *` gets the width, so a caller just maps cards in and
+   never has to wrap each one. */
 .rail > * {
   min-width: 0;
   flex: 0 0 calc((100% - 2 * var(--space-12) - var(--rail-peek)) / 2);
 }
 
-@container (min-width: 480px) {
+/* Previous / next controls, rendered only on mouse-like devices and only in a direction that can scroll. 44px
+   touch area, quiet navigation surface. The base top is the poster ladder's two-column artwork centre; the
+   @container steps below and `.wide .control` override it. */
+.control {
+  position: absolute;
+  top: calc((100cqw - 2 * var(--space-12) - var(--rail-peek)) * 3 / 8);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--chrome-touch-min);
+  height: var(--chrome-touch-min);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-nav);
+  color: var(--color-text);
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+@container (min-width: 340px) {
   .rail > * {
     flex-basis: calc((100% - 3 * var(--space-12) - var(--rail-peek)) / 3);
   }
+
+  .control {
+    top: calc((100cqw - 3 * var(--space-12) - var(--rail-peek)) * 3 / 12);
+  }
 }
 
-/* The gap widens at 760px, exactly where MediaGrid widens it. Getting this step wrong is what the ladder test caught:
-   a rail that keeps the 12px gap past 760px renders cards ~5% wider than the grid's, and one that widens it early is
-   ~10% narrower. */
+@container (min-width: 520px) {
+  .rail > * {
+    flex-basis: calc((100% - 4 * var(--space-12) - var(--rail-peek)) / 4);
+  }
+
+  .control {
+    top: calc((100cqw - 4 * var(--space-12) - var(--rail-peek)) * 3 / 16);
+  }
+}
+
 @container (min-width: 760px) {
   .rail {
-    gap: var(--space-24);
+    column-gap: var(--space-16);
   }
 
   .rail > * {
-    flex-basis: calc((100% - 4 * var(--space-24) - var(--rail-peek)) / 4);
+    flex-basis: calc((100% - 4 * var(--space-16) - var(--rail-peek)) / 4);
+  }
+
+  .control {
+    top: calc((100cqw - 4 * var(--space-16) - var(--rail-peek)) * 3 / 16);
+  }
+}
+
+@container (min-width: 860px) {
+  .rail > * {
+    flex-basis: calc((100% - 5 * var(--space-16) - var(--rail-peek)) / 5);
+  }
+
+  .control {
+    top: calc((100cqw - 5 * var(--space-16) - var(--rail-peek)) * 3 / 20);
   }
 }
 
 @container (min-width: 1040px) {
   .rail > * {
-    flex-basis: calc((100% - 5 * var(--space-24) - var(--rail-peek)) / 5);
+    flex-basis: calc((100% - 6 * var(--space-16) - var(--rail-peek)) / 6);
+  }
+
+  .control {
+    top: calc((100cqw - 6 * var(--space-16) - var(--rail-peek)) * 3 / 24);
   }
 }
 
-@container (min-width: 1260px) {
+@container (min-width: 1220px) {
   .rail > * {
-    flex-basis: calc((100% - 6 * var(--space-24) - var(--rail-peek)) / 6);
+    flex-basis: calc((100% - 7 * var(--space-16) - var(--rail-peek)) / 7);
+  }
+
+  .control {
+    top: calc((100cqw - 7 * var(--space-16) - var(--rail-peek)) * 3 / 28);
   }
 }
 
-@container (min-width: 1474px) {
+@container (min-width: 1400px) {
   .rail > * {
-    flex-basis: calc((100% - 7 * var(--space-24) - var(--rail-peek)) / 7);
+    flex-basis: calc((100% - 8 * var(--space-16) - var(--rail-peek)) / 8);
+  }
+
+  .control {
+    top: calc((100cqw - 8 * var(--space-16) - var(--rail-peek)) * 3 / 32);
   }
 }
 
-@container (min-width: 1688px) {
+@container (min-width: 1580px) {
   .rail > * {
-    flex-basis: calc((100% - 8 * var(--space-24) - var(--rail-peek)) / 8);
+    flex-basis: calc((100% - 9 * var(--space-16) - var(--rail-peek)) / 9);
+  }
+
+  .control {
+    top: calc((100cqw - 9 * var(--space-16) - var(--rail-peek)) * 3 / 36);
   }
 }
 
-@container (min-width: 1902px) {
+@container (min-width: 1760px) {
   .rail > * {
-    flex-basis: calc((100% - 9 * var(--space-24) - var(--rail-peek)) / 9);
+    flex-basis: calc((100% - 10 * var(--space-16) - var(--rail-peek)) / 10);
+  }
+
+  .control {
+    top: calc((100cqw - 10 * var(--space-16) - var(--rail-peek)) * 3 / 40);
   }
 }
 
-@container (min-width: 2116px) {
+@container (min-width: 1940px) {
   .rail > * {
-    flex-basis: calc((100% - 10 * var(--space-24) - var(--rail-peek)) / 10);
+    flex-basis: calc((100% - 11 * var(--space-16) - var(--rail-peek)) / 11);
+  }
+
+  .control {
+    top: calc((100cqw - 11 * var(--space-16) - var(--rail-peek)) * 3 / 44);
   }
 }
 
-@container (min-width: 2330px) {
+@container (min-width: 2120px) {
   .rail > * {
-    flex-basis: calc((100% - 11 * var(--space-24) - var(--rail-peek)) / 11);
+    flex-basis: calc((100% - 12 * var(--space-16) - var(--rail-peek)) / 12);
+  }
+
+  .control {
+    top: calc((100cqw - 12 * var(--space-16) - var(--rail-peek)) * 3 / 48);
   }
 }
 
-@container (min-width: 2544px) {
+@container (min-width: 2300px) {
   .rail > * {
-    flex-basis: calc((100% - 12 * var(--space-24) - var(--rail-peek)) / 12);
+    flex-basis: calc((100% - 13 * var(--space-16) - var(--rail-peek)) / 13);
   }
+
+  .control {
+    top: calc((100cqw - 13 * var(--space-16) - var(--rail-peek)) * 3 / 52);
+  }
+}
+
+/* Wide variant — 16:9 cards (~250px on phones, 300px on desktop). */
+.wide .rail > * {
+  flex: 0 0 250px;
+}
+
+.wide .control {
+  top: calc(250px * 9 / 32);
+}
+
+@container (min-width: 760px) {
+  .wide .rail > * {
+    flex-basis: 300px;
+  }
+
+  .wide .control {
+    top: calc(300px * 9 / 32);
+  }
+}
+
+.control:hover {
+  background: var(--color-raised);
+}
+
+.control:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset);
+}
+
+.prev {
+  left: var(--space-4);
+}
+
+.next {
+  right: var(--space-4);
 }

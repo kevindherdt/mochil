@@ -13,6 +13,7 @@ import (
 )
 
 func TestProgressIsSentFirstThenOnlyAfterTimeAndMovement(t *testing.T) {
+	t.Parallel()
 	start := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	last := progressSent{at: start, fraction: .30}
 	for _, tc := range []struct {
@@ -60,6 +61,7 @@ func progressHardcover(recorder *shelfRecorder) *enrichment.Hardcover {
 }
 
 func TestReadingProgressReachesHardcoverOnceAndNotWithEveryPageTurn(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	recorder := &shelfRecorder{}
 	server.hardcover = progressHardcover(recorder)
@@ -74,8 +76,7 @@ func TestReadingProgressReachesHardcoverOnceAndNotWithEveryPageTurn(t *testing.T
 		}
 		revision = saved.Revision
 	}
-	waitForShelf(t, recorder, 1)
-	time.Sleep(300 * time.Millisecond)
+	waitHardcoverIdle(t, server)
 	got := recorder.got()
 	if len(got) != 1 || !strings.Contains(got[0], `"progress_pages":100`) || !strings.Contains(got[0], `"id":11`) {
 		t.Fatalf("progress writes = %v, want one read started at page 100 of 400", got)
@@ -83,6 +84,7 @@ func TestReadingProgressReachesHardcoverOnceAndNotWithEveryPageTurn(t *testing.T
 }
 
 func TestProgressNeverSearchesHardcoverForABookItDoesNotKnow(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	recorder := &shelfRecorder{}
 	server.hardcover = progressHardcover(recorder)
@@ -148,7 +150,7 @@ func TestFullHardcoverQueueDoesNotLoseDueProgress(t *testing.T) {
 	}
 	select {
 	case <-started:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testWaitLimit):
 		t.Fatal("the worker never started its first request")
 	}
 	for range 64 {

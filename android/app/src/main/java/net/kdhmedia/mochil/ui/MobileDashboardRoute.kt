@@ -44,6 +44,10 @@ internal fun MobileDashboardRoute(
         libraryViewModel.state.map { it.shellProjection() }.distinctUntilChanged()
     }
     val directory by directoryFlow.collectAsStateWithLifecycle(LibraryShellProjection())
+    val sourceFlow = remember(libraryViewModel) {
+        libraryViewModel.state.map { it.allLibraries }.distinctUntilChanged()
+    }
+    val sourceLibraries by sourceFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     Box {
     DashboardScreen(
@@ -78,7 +82,7 @@ internal fun MobileDashboardRoute(
         onWatch = onWatch,
         onDismissWatching = dashboardViewModel::dismissWatching,
         onRefresh = dashboardViewModel::refresh,
-        libraries = directory.libraries,
+        libraries = sourceLibraries.ifEmpty { directory.libraries },
     )
     OpeningBannerHost(libraryViewModel, Modifier.align(Alignment.BottomCenter))
     }

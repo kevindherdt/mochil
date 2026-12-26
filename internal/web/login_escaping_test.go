@@ -13,6 +13,7 @@ import (
 // value become markup — an injected meta refresh on the page a person is about to type their password
 // into. The template engine is now html/template; this pins that the escaping is what does the work.
 func TestLoginPageEscapesTheNextParameter(t *testing.T) {
+	t.Parallel()
 	hostile := "/?x=\"><meta http-equiv=refresh content=\"0;url=https://evil.example/\">"
 	if got := safeNext(hostile); !strings.Contains(got, `"`) {
 		t.Fatalf("safeNext stripped the quote, so this test no longer exercises escaping: %q", got)
@@ -36,6 +37,7 @@ func TestLoginPageEscapesTheNextParameter(t *testing.T) {
 
 // A message from a failed sign-in is rendered into the same page; it must not be able to inject markup either.
 func TestLoginPageEscapesTheMessage(t *testing.T) {
+	t.Parallel()
 	var rendered strings.Builder
 	if err := loginPageTemplate.Execute(&rendered, map[string]string{
 		"Next":    "/",
@@ -53,6 +55,7 @@ func TestLoginPageEscapesTheMessage(t *testing.T) {
 // left a protocol-relative target, and http.Redirect sends a Location of exactly what it is given — so a
 // crafted link on any host bounced the browser to an attacker's origin without a sign-in.
 func TestNextPrefixCannotBecomeAProtocolRelativeRedirect(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{AllowOpen: true}, nil, nil)
 	if err != nil {
 		t.Fatal(err)

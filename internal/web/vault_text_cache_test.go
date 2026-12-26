@@ -14,6 +14,7 @@ import (
 )
 
 func TestVaultTextRevalidatesExternalChangesWithoutScan(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	path := filepath.Join(root, "Note.md")
 	if err := os.WriteFile(path, []byte("# First"), 0600); err != nil {

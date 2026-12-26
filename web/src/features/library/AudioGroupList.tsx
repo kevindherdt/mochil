@@ -1,10 +1,10 @@
 // features/library/AudioGroupList.tsx — "Albums"/"Artists" (music) and "Series"/"Authors" (audiobooks): the audio
-// equivalent of LibraryScreen's existing series/authors browse list, same GroupCard, same Show-more pattern.
+// equivalent of LibraryScreen's existing series/authors browse list, same GroupCard, same paging rule (AutoLoadMore
+// appends the next page as the reader nears the end).
 // Kept separate from AudioGroupTracks.tsx on purpose: a group (an album, a series) and a group's tracks are two
 // different screens with two different click behaviours (drill in vs. play), and folding them into one component
 // with an `isTrackList` flag is exactly the kind of branch that grows a third state nobody asked for.
-import { Async, Button, GroupCard, Inline, MediaGrid, MediaList, Stack } from "../../ui";
-import { UserRound } from "lucide-react";
+import { Async, AutoLoadMore, GroupCard, MediaGrid, MediaList, Stack } from "../../ui";
 import { useAudioGroups } from "./useAudioGroups";
 import type { AudioGroupKind } from "./api/audioGroups";
 
@@ -51,7 +51,6 @@ export function AudioGroupList({ libraryId, groupType, q, layout, onOpen }: Audi
                   coverUrl={group.coverUrl}
                   ratio={bookLike ? "2x3" : "1x1"}
                   stack={groupType === "series"}
-                  kindIcon={groupType === "authors" || groupType === "artists" ? UserRound : undefined}
                   countLabel={`${group.count} ${noun}${group.count === 1 ? "" : "s"}`}
                   onClick={() => onOpen(group.id, group.name)}
                 />
@@ -60,13 +59,12 @@ export function AudioGroupList({ libraryId, groupType, q, layout, onOpen }: Audi
           )
         }
       </Async>
-      {groups.hasMore && (
-        <Inline gap={8}>
-          <Button variant="secondary" onClick={groups.loadMore} disabled={groups.isLoadingMore}>
-            {groups.isLoadingMore ? "Loading…" : "Show more"}
-          </Button>
-        </Inline>
-      )}
+      <AutoLoadMore
+        hasMore={groups.hasMore}
+        isLoadingMore={groups.isLoadingMore}
+        isError={groups.loadMoreError}
+        onLoadMore={groups.loadMore}
+      />
     </Stack>
   );
 }

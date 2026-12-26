@@ -12,6 +12,7 @@ import (
 )
 
 func TestKoSyncProgressResolvesStableAccountWithoutCrossAccountReplay(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	accountStore, err := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "owner password")
 	if err != nil {
@@ -48,6 +49,7 @@ func TestKoSyncProgressResolvesStableAccountWithoutCrossAccountReplay(t *testing
 }
 
 func TestReadingStatePersistenceConflictFinishAndRestore(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "reading-state.json")
 	store, err := reading.Open(path)
 	if err != nil {
@@ -112,6 +114,7 @@ func TestReadingStatePersistenceConflictFinishAndRestore(t *testing.T) {
 }
 
 func TestKoReaderTextAnchorIsStoredWithNativeLocator(t *testing.T) {
+	t.Parallel()
 	store, err := reading.Open(filepath.Join(t.TempDir(), "reading-state.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -127,6 +130,7 @@ func TestKoReaderTextAnchorIsStoredWithNativeLocator(t *testing.T) {
 }
 
 func TestReadingPositionHistoryKeepsAndRestoresRecentLocations(t *testing.T) {
+	t.Parallel()
 	store, err := reading.Open(filepath.Join(t.TempDir(), "reading-state.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -135,7 +139,9 @@ func TestReadingPositionHistoryKeepsAndRestoresRecentLocations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(2 * time.Millisecond)
+	waitForCondition(t, "reading position timestamp to advance", func() bool {
+		return time.Now().UnixMilli() > first.UpdatedAt
+	})
 	second, err := store.Put("reader", readingPosition{LibraryID: "books", BookID: "one", CFI: "second", Fraction: .6, DeviceName: "Tablet"}, first.Revision)
 	if err != nil {
 		t.Fatal(err)

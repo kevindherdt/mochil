@@ -16,6 +16,7 @@ import (
 // The page must carry the app's branding (logo/wordmark), a clear message and a way back home, instead of the bare Go
 // default "404 page not found".
 func TestUnknownFilePathServesBrandedNotFoundPage(t *testing.T) {
+	t.Parallel()
 	m := &multiServer{}
 	recorder := httptest.NewRecorder()
 	m.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/this-page-does-not-exist.js", nil))
@@ -42,6 +43,7 @@ func TestUnknownFilePathServesBrandedNotFoundPage(t *testing.T) {
 // An extension-less dead end belongs to the app, which renders its own Not-found screen inside the shell — so the
 // server must hand back the app rather than a bare 404.
 func TestUnknownAppPathServesTheApp(t *testing.T) {
+	t.Parallel()
 	if _, err := os.Stat(filepath.Join("static", "next", "index.html")); err != nil {
 		t.Skip("internal/web/static/next/ not built — run `npm run build` in web/ first")
 	}

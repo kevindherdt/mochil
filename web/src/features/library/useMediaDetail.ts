@@ -1,10 +1,11 @@
 // features/library/useMediaDetail.ts — single-item fetches for the four detail screens, each a plain useQuery
 // (no paging here — these resolve to one item, not a shelf). Disabled until every path param it needs exists,
 // so TanStack Router's loose typing on route params can't send `undefined` through to a `${undefined}` URL.
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { fetchBookDetail } from "./api/books";
 import { fetchAudioDetail, fetchEpisodes, fetchShowDetail, fetchVideoDetail } from "./api/mediaDetail";
 import { fetchAudioGroupTracks, type AudioGroupKind } from "./api/audioGroups";
+import { fetchAfterVideoPreferenceWrites } from "../../lib/videoPreferenceRefresh";
 
 export function useBookDetail(libraryId: string | undefined, bookId: string | undefined) {
   return useQuery({
@@ -14,11 +15,15 @@ export function useBookDetail(libraryId: string | undefined, bookId: string | un
   });
 }
 
-export function useVideoDetail(libraryId: string | undefined, itemId: string | undefined) {
+export function useVideoDetail(libraryId: string | undefined, itemId: string | undefined, sourceId?: string) {
   return useQuery({
-    queryKey: ["library", "video-detail", libraryId, itemId],
-    queryFn: () => fetchVideoDetail(libraryId!, itemId!),
+    queryKey: ["library", "video-detail", libraryId, itemId, sourceId ?? ""],
+    queryFn: () =>
+      fetchAfterVideoPreferenceWrites(() => fetchVideoDetail(libraryId!, itemId!, sourceId)),
     enabled: libraryId !== undefined && itemId !== undefined,
+    placeholderData: keepPreviousData,
+    // The freshness epoch is recorded on the fetched answer object itself (lib/videoPreferenceRefresh).
+    structuralSharing: false,
   });
 }
 
@@ -33,8 +38,10 @@ export function useShowDetail(libraryId: string | undefined, itemId: string | un
 export function useEpisodes(libraryId: string | undefined, showSourceName: string | undefined, season: number | undefined) {
   return useQuery({
     queryKey: ["library", "episodes", libraryId, showSourceName, season],
-    queryFn: () => fetchEpisodes(libraryId!, showSourceName!, season),
+    queryFn: () =>
+      fetchAfterVideoPreferenceWrites(() => fetchEpisodes(libraryId!, showSourceName!, season)),
     enabled: libraryId !== undefined && showSourceName !== undefined,
+    structuralSharing: false,
   });
 }
 

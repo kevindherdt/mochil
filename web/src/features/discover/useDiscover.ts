@@ -2,9 +2,10 @@
 // what arrived most recently. Both are existing endpoints; Discover is a view over them, not a new subsystem.
 import { useQuery } from "@tanstack/react-query";
 import type { AsyncQueryLike } from "../../ui";
-import { fetchRecentBooks, type BookInfo } from "../library/api/books";
+import { fetchRecentlyAdded, type RecentlyAddedItem } from "./api/recentlyAdded";
 import { fetchContinueReading, type ReadingItem } from "./api/reading";
 import { fetchContinueListening, fetchContinueWatching, type ContinueAudio, type ContinueVideo } from "./api/progress";
+import { fetchAfterVideoPreferenceWrites } from "../../lib/videoPreferenceRefresh";
 
 export function useContinueReading(limit = 20): AsyncQueryLike<ReadingItem[]> {
   const query = useQuery({
@@ -23,10 +24,10 @@ export function useContinueReading(limit = 20): AsyncQueryLike<ReadingItem[]> {
   };
 }
 
-export function useRecentlyAdded(limit = 20): AsyncQueryLike<BookInfo[]> {
+export function useRecentlyAdded(limit = 20): AsyncQueryLike<RecentlyAddedItem[]> {
   const query = useQuery({
     queryKey: ["discover", "recent", limit],
-    queryFn: () => fetchRecentBooks(limit),
+    queryFn: () => fetchRecentlyAdded(limit),
     staleTime: 60_000,
   });
   return {
@@ -57,8 +58,9 @@ export function useContinueListening(limit = 12): AsyncQueryLike<ContinueAudio[]
 export function useContinueWatching(limit = 12): AsyncQueryLike<ContinueVideo[]> {
   const query = useQuery({
     queryKey: ["discover", "watching", limit],
-    queryFn: () => fetchContinueWatching(limit),
+    queryFn: () => fetchAfterVideoPreferenceWrites(() => fetchContinueWatching(limit)),
     staleTime: 15_000,
+    structuralSharing: false,
   });
   return {
     data: query.data,

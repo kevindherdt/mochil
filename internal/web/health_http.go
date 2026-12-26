@@ -52,8 +52,9 @@ func (m *multiServer) healthSnapshot() health.Snapshot {
 	if m.podcastDownloads != nil {
 		queues["podcast-downloads"] = summarizeJobs(m.podcastDownloads.Jobs())
 	}
-	if m.hls != nil {
-		queues["video-transcoding"] = summarizeJobs(m.hls.Jobs())
+	hls := m.videoState().HLS
+	if hls != nil {
+		queues["video-transcoding"] = summarizeJobs(hls.Jobs())
 	}
 	if m.audioHLS != nil {
 		queues["audio-transcoding"] = summarizeJobs(m.audioHLS.Jobs())
@@ -64,7 +65,7 @@ func (m *multiServer) healthSnapshot() health.Snapshot {
 	if m.runtimeJobs != nil {
 		queues["library-scans"] = summarizeJobs(m.runtimeJobs.Snapshot())
 	}
-	return health.Snapshot{Shelves: shelves, Services: map[string]bool{"settings": m.settingsService.Available(), "wiki": m.wiki != nil, "kosync": m.kosync != nil || m.kosyncRemote != nil, "transcoding": m.hls != nil || m.audioHLS != nil, "podcasts": m.podcasts != nil, "background_jobs": m.backgroundJobs != nil}, Jobs: queues}
+	return health.Snapshot{Shelves: shelves, Services: map[string]bool{"settings": m.settingsService.Available(), "wiki": m.wiki != nil, "kosync": m.kosync != nil || m.kosyncRemote != nil, "transcoding": hls != nil || m.audioHLS != nil, "podcasts": m.podcasts != nil, "background_jobs": m.backgroundJobs != nil}, Jobs: queues}
 }
 
 func summarizeJobs(states []jobs.State) health.JobQueue {

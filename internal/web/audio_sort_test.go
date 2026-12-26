@@ -10,6 +10,7 @@ import (
 )
 
 func TestAudioItemLessOrdersAudiobookSeriesAndVolumesNaturally(t *testing.T) {
+	t.Parallel()
 	items := []audio.Item{
 		{ID: "10", Series: "The Expanse", Track: 10, Title: "Book 10"},
 		{ID: "other", Series: "Witcher", Track: 1, Title: "Book 1"},
@@ -30,6 +31,7 @@ func TestAudioItemLessOrdersAudiobookSeriesAndVolumesNaturally(t *testing.T) {
 }
 
 func TestPodcastOrderingSupportsOldestNewestAndStableTitleTies(t *testing.T) {
+	t.Parallel()
 	stamp := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	items := []audio.Item{
 		{ID: "chapter-10", Title: "Chapter 10", Modified: stamp},
@@ -61,6 +63,7 @@ func equalStrings(a, b []string) bool {
 }
 
 func TestAudioSortNormalizedTiesHaveDeterministicIdentityOrder(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{"title", "recent", "oldest", "album", "series", "artist", ""} {
 		t.Run(mode, func(t *testing.T) {
 			items := []audio.Item{{ID: "a", Title: "Song"}, {ID: "b", Title: "song"}, {ID: "c", Title: "SONG"}}
@@ -77,6 +80,7 @@ func TestAudioSortNormalizedTiesHaveDeterministicIdentityOrder(t *testing.T) {
 }
 
 func TestAudioSeriesArticleAndNumericVariantsStillUseVolumeOrder(t *testing.T) {
+	t.Parallel()
 	first := audio.Item{ID: "z", Title: "Part 1", Series: "The Saga 02", SeriesIndex: 1}
 	second := audio.Item{ID: "a", Title: "Part 2", Series: "Saga 2", SeriesIndex: 2}
 	if !audioItemLess(first, second, "series", "audiobooks") || audioItemLess(second, first, "series", "audiobooks") {

@@ -19,9 +19,11 @@
 // reach it on a phone) opens rename / new / delete for that row, and rows drag onto folders to move. The tree never
 // writes anything itself — every action is a callback the screen turns into one vault request, so an error surfaces
 // in the screen's own error strip next to what the reader was looking at.
+//
+// 24 Dec 2026 direction: no inline borders, fills or shadows. Inline renaming uses the shared TextField, search
+// results use the shared MediaList, and rows keep a visible keyboard focus ring and a 44px touch target.
 import { useState, type DragEvent, type ReactNode } from "react";
-import { ChevronRight, ChevronDown, MoreHorizontal } from "lucide-react";
-import { Stack, Inline, Text } from "../../ui";
+import { Card, Icon, IconButton, Inline, MediaList, Stack, Text, TextField } from "../../ui";
 import {
   canDrop,
   countNotes,
@@ -60,6 +62,14 @@ const rowButton = {
   width: "100%",
 } as const;
 
+/** The visible focus ring every custom row keeps (its CSS can only live here because law L2 keeps screens out of
+ *  CSS modules, and these rows carry drag/drop behaviour no shared row primitive offers). */
+function focusRing(focused: boolean) {
+  return focused
+    ? { outline: "var(--chrome-ring) solid var(--color-accent)", outlineOffset: "var(--chrome-ring-offset-inset)" }
+    : {};
+}
+
 /** The inline name field. Enter commits, Escape and blur cancel — a rename that slipped in by tapping away is the
  *  bug people remember, so an empty or unchanged name is simply a cancel. */
 function RenameField({
@@ -79,10 +89,11 @@ function RenameField({
     else onCommit(name);
   };
   return (
-    <input
-      autoFocus
+    <TextField
+      hideLabel
+      label="New name"
       defaultValue={value}
-      aria-label="New name"
+      autoFocus
       onFocus={(event) => event.currentTarget.select()}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
@@ -96,17 +107,6 @@ function RenameField({
       }}
       onBlur={(event) => finish(event.currentTarget.value)}
       onClick={(event) => event.stopPropagation()}
-      style={{
-        all: "unset",
-        boxSizing: "border-box",
-        width: "100%",
-        padding: "var(--space-4) var(--space-8)",
-        border: "1px solid var(--color-accent)",
-        borderRadius: "var(--radius-8)",
-        background: "var(--color-bg)",
-        color: "var(--color-text)",
-        font: "inherit",
-      }}
     />
   );
 }
@@ -131,6 +131,7 @@ export function NoteTree({
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [dragging, setDragging] = useState<NoteRowTarget | null>(null);
   const [dropFolder, setDropFolder] = useState<string | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
 
   const ancestorsOf = (path: string | undefined) => {
     const set = new Set<string>();
@@ -206,43 +207,26 @@ export function NoteTree({
     setDropFolder(null);
   };
 
-  const rowShell = (folder: string) => ({
+  const rowShell = (folder: string, dimmed: boolean) => ({
     display: "flex",
     alignItems: "center",
     gap: "var(--space-4)",
-    borderBottom: "1px solid var(--color-line)",
-    background: dropFolder === folder ? "color-mix(in srgb, var(--color-accent) 18%, transparent)" : "transparent",
-    outline: dropFolder === folder ? "1px dashed var(--color-accent)" : "none",
+    outline: dropFolder === folder && dragging !== null ? "1px dashed var(--color-accent)" : "none",
     outlineOffset: "-2px",
-    borderRadius: "var(--radius-8)",
-    opacity: dragging !== null && !canDrop(dragging, folder) ? 0.45 : 1,
+    opacity: dimmed ? 0.45 : 1,
   });
 
   const moreButton = (target: NoteRowTarget, label: string) => (
-    <button
-      type="button"
-      aria-label={`Actions for ${label}`}
-      title={`Actions for ${label}`}
+    <IconButton
+      icon="more"
+      label={`Actions for ${label}`}
+      size="inline"
+      compact
       onClick={(event) => {
         const rect = event.currentTarget.getBoundingClientRect();
         onMenu(target, rect.right - 8, rect.bottom + 4);
       }}
-      style={{
-        all: "unset",
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        width: 28,
-        height: 28,
-        flexShrink: 0,
-        marginRight: "var(--space-4)",
-        borderRadius: "var(--radius-8)",
-        color: "var(--color-muted)",
-        cursor: "pointer",
-      }}
-    >
-      <MoreHorizontal size={16} aria-hidden="true" />
-    </button>
+    />
   );
 
   const rows: ReactNode[] = [];
@@ -250,6 +234,7 @@ export function NoteTree({
     for (const folder of node.folders) {
       const expanded = isExpanded(folder.path);
       const target: NoteRowTarget = { kind: "folder", path: folder.path };
+      const folderKey = `folder-button:${folder.path}`;
       rows.push(
         <div
           key={`folder:${folder.path}`}
@@ -266,39 +251,55 @@ export function NoteTree({
             event.preventDefault();
             onMenu(target, event.clientX, event.clientY);
           }}
-          style={rowShell(folder.path)}
+          style={rowShell(folder.path, dragging !== null && !canDrop(dragging, folder.path))}
         >
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-label={`${folder.name} folder`}
-            onClick={() => toggle(folder.path)}
-            style={{
-              ...rowButton,
-              display: "flex",
-              alignItems: "center",
-              gap: "var(--space-8)",
-              flex: 1,
-              minWidth: 0,
-              padding: "var(--space-12) 0",
-              paddingLeft: `calc(var(--space-8) * ${depth})`,
-            }}
-          >
-            {expanded ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
-            {renaming === folder.path ? (
-              <RenameField value={folder.name} onCommit={(next) => onRenameCommit(target, next)} onCancel={onRenameCancel} />
-            ) : (
-              <Text as="span" size="14">
-                {folder.name}
-              </Text>
-            )}
-            <span style={{ marginLeft: "auto", display: "inline-flex" }}>
+          {renaming === folder.path ? (
+            <Inline gap={4} align="center" wrap>
+              <span style={{ display: "inline-flex", paddingLeft: `calc(var(--space-8) * ${depth})` }}>
+                {expanded ? <Icon name="expanded" size="inline" /> : <Icon name="disclosure" size="inline" />}
+              </span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <RenameField value={folder.name} onCommit={(next) => onRenameCommit(target, next)} onCancel={onRenameCancel} />
+              </div>
               <Text as="span" size="11" muted>
                 {countNotes(folder)}
               </Text>
-            </span>
-          </button>
-          {canEdit ? moreButton(target, folder.name) : null}
+            </Inline>
+          ) : (
+            <>
+              <button
+                type="button"
+                aria-expanded={expanded}
+                aria-label={`${folder.name} folder`}
+                onClick={() => toggle(folder.path)}
+                onFocus={() => setFocused(folderKey)}
+                onBlur={() => setFocused(null)}
+                style={{
+                  ...rowButton,
+                  ...focusRing(focused === folderKey),
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "var(--space-8)",
+                  flex: 1,
+                  minWidth: 0,
+                  minHeight: "var(--chrome-touch-min)",
+                  padding: "var(--space-12) 0",
+                  paddingLeft: `calc(var(--space-8) * ${depth})`,
+                }}
+              >
+                {expanded ? <Icon name="expanded" size="inline" /> : <Icon name="disclosure" size="inline" />}
+                <Text as="span" size="14">
+                  {folder.name}
+                </Text>
+                <span style={{ marginLeft: "auto", display: "inline-flex" }}>
+                  <Text as="span" size="11" muted>
+                    {countNotes(folder)}
+                  </Text>
+                </span>
+              </button>
+              {canEdit ? moreButton(target, folder.name) : null}
+            </>
+          )}
         </div>,
       );
       if (expanded) walk(folder, depth + 1);
@@ -308,10 +309,12 @@ export function NoteTree({
       const active = activeId === note.id;
       const target: NoteRowTarget = { kind: "note", page: note };
       const name = noteName(note);
+      const noteKey = `note-button:${note.id}`;
       rows.push(
         <div
           key={`note:${note.id}`}
           role="treeitem"
+          aria-current={active ? "true" : undefined}
           draggable={canEdit}
           onDragStart={(event) => startDrag(event, target)}
           onDragEnd={endDrag}
@@ -324,37 +327,41 @@ export function NoteTree({
             display: "flex",
             alignItems: "center",
             gap: "var(--space-4)",
-            borderRadius: "var(--radius-8)",
-            background: active ? "color-mix(in srgb, var(--color-accent) 16%, transparent)" : "transparent",
             opacity: dragging !== null && dragging.kind === "note" && dragging.page.id === note.id ? 0.4 : 1,
           }}
         >
-          <button
-            type="button"
-            disabled={opening}
-            onClick={() => onOpen(note)}
-            style={{
-              ...rowButton,
-              cursor: opening ? "default" : "pointer",
-              display: "block",
-              flex: 1,
-              minWidth: 0,
-              padding: "var(--space-8) var(--space-8)",
-              paddingLeft: `calc(var(--space-8) * ${depth} + var(--space-24))`,
-              color: active ? "var(--color-accent)" : "var(--color-text)",
-            }}
-          >
-            <Stack gap={4}>
-              {renaming === note.path ? (
-                <RenameField value={name} onCommit={(next) => onRenameCommit(target, next)} onCancel={onRenameCancel} />
-              ) : (
+          {renaming === note.path ? (
+            <div style={{ flex: 1, minWidth: 0, padding: "var(--space-8) 0", paddingLeft: `calc(var(--space-8) * ${depth})` }}>
+              <RenameField value={name} onCommit={(next) => onRenameCommit(target, next)} onCancel={onRenameCancel} />
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={opening}
+              onClick={() => onOpen(note)}
+              onFocus={() => setFocused(noteKey)}
+              onBlur={() => setFocused(null)}
+              style={{
+                ...rowButton,
+                ...focusRing(focused === noteKey),
+                cursor: opening ? "default" : "pointer",
+                display: "block",
+                flex: 1,
+                minWidth: 0,
+                minHeight: "var(--chrome-touch-min)",
+                padding: "var(--space-8)",
+                paddingLeft: `calc(var(--space-8) * ${depth} + var(--space-24))`,
+                color: active ? "var(--color-accent)" : "var(--color-text)",
+              }}
+            >
+              <Stack gap={4}>
                 <Text size="14">{opening ? `${name} — opening…` : name}</Text>
-              )}
-              <Text size="11" muted>
-                {new Date(note.modified).toLocaleDateString()} · {Math.max(1, Math.round(note.size / 1024))} kB
-              </Text>
-            </Stack>
-          </button>
+                <Text size="11" muted>
+                  {new Date(note.modified).toLocaleDateString()} · {Math.max(1, Math.round(note.size / 1024))} kB
+                </Text>
+              </Stack>
+            </button>
+          )}
           {canEdit ? moreButton(target, name) : null}
         </div>,
       );
@@ -371,18 +378,16 @@ export function NoteTree({
           onDrop={(event) => drop(event, "")}
           style={{
             marginBottom: "var(--space-8)",
-            padding: "var(--space-12)",
-            border: "1px dashed var(--color-accent)",
-            borderRadius: "var(--radius-8)",
-            background:
-              dropFolder === "" ? "color-mix(in srgb, var(--color-accent) 18%, transparent)" : "transparent",
-            color: "var(--color-muted)",
-            ...(dragging.kind === "folder" && !canDrop(dragging, "") ? { opacity: 0.4 } : {}),
+            outline: dropFolder === "" ? "1px dashed var(--color-accent)" : "none",
+            outlineOffset: "-1px",
+            opacity: dragging.kind === "folder" && !canDrop(dragging, "") ? 0.4 : 1,
           }}
         >
-          <Text size="11" muted>
-            Drop here to move to the vault root
-          </Text>
+          <Card>
+            <Text size="11" muted>
+              Drop here to move to the vault root
+            </Text>
+          </Card>
         </div>
       )}
       {rows}
@@ -390,36 +395,19 @@ export function NoteTree({
   );
 }
 
-/** Search results: a flat, path-labelled list. Deliberately not a filtered tree — see this file's header. */
+/** Search results: a flat, path-labelled list drawn with the shared media rows. Deliberately not a filtered tree —
+ *  see this file's header. */
 export function NoteSearchResults({ notes, onOpen, openingId }: { notes: VaultPage[]; onOpen: (page: VaultPage) => void; openingId: string | null }) {
   return (
-    <div>
-      {notes.map((note) => (
-        <button
-          key={note.id}
-          type="button"
-          disabled={openingId === note.id}
-          onClick={() => onOpen(note)}
-          style={{
-            all: "unset",
-            cursor: openingId === note.id ? "default" : "pointer",
-            display: "block",
-            padding: "var(--space-12) 0",
-            width: "100%",
-            borderBottom: "1px solid var(--color-line)",
-            boxSizing: "border-box",
-          }}
-        >
-          <Stack gap={4}>
-            <Text size="14">{openingId === note.id ? `${noteName(note)} — opening…` : noteName(note)}</Text>
-            <Inline gap={8}>
-              <Text size="11" muted>
-                {note.path}
-              </Text>
-            </Inline>
-          </Stack>
-        </button>
-      ))}
-    </div>
+    <MediaList
+      items={notes.map((note) => ({
+        id: note.id,
+        title: openingId === note.id ? `${noteName(note)} — opening…` : noteName(note),
+        subtitle: note.path,
+        coverUrl: "",
+        leadingIcon: "note",
+        onClick: () => onOpen(note),
+      }))}
+    />
   );
 }

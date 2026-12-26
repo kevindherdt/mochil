@@ -9,6 +9,7 @@ import (
 )
 
 func TestVisiblePlaylistEditRetainsUnavailableReferences(t *testing.T) {
+	t.Parallel()
 	m := newAudioCollectionTestServer(t)
 	original := []audio.QueueEntry{{LibraryID: "music", ItemID: "was-visible"}, {LibraryID: "removed-library", ItemID: "unseen"}}
 	if err := m.audioPlaylists.Put("reader", "Saved", original); err != nil {

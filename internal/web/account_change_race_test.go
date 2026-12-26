@@ -44,6 +44,7 @@ func createFirstRunInstall(t *testing.T) http.Handler {
 // configured ones. With nothing configured it compared two empty strings and
 // matched, so a blank sign-in on a first-run install became the administrator.
 func TestBlankCredentialsCannotSignIn(t *testing.T) {
+	t.Parallel()
 	handler := createFirstRunInstall(t)
 
 	login := httptest.NewRecorder()
@@ -88,6 +89,7 @@ func TestBlankCredentialsCannotSignIn(t *testing.T) {
 // disabled while that comparison is running, the result belongs to credentials
 // that no longer exist and must not be memoized.
 func TestABasicCheckThatLosesItsAccountIsNotRemembered(t *testing.T) {
+	t.Parallel()
 	started := make(chan struct{})
 	release := make(chan struct{})
 	auth := newSessionAuthWith("", "", func(string, string) (accounts.Identity, bool) {
@@ -118,6 +120,7 @@ func TestABasicCheckThatLosesItsAccountIsNotRemembered(t *testing.T) {
 // account it names exists right now: a disabled account stops downloading
 // immediately rather than when its memo entry expires.
 func TestACachedBasicIdentityStopsWorkingWhenTheAccountIsDisabled(t *testing.T) {
+	t.Parallel()
 	store, err := accounts.Open(filepath.Join(t.TempDir(), "accounts.json"), "owner", "a long enough password")
 	if err != nil {
 		t.Fatal(err)
@@ -146,6 +149,7 @@ func TestACachedBasicIdentityStopsWorkingWhenTheAccountIsDisabled(t *testing.T) 
 // A sign-in whose password was checked before a reset landed must not end with a
 // session for the old password: the reset is the thing the user was told worked.
 func TestASignInThatLosesAResetGetsNoSession(t *testing.T) {
+	t.Parallel()
 	started := make(chan struct{})
 	release := make(chan struct{})
 	auth := newSessionAuthWith("", "", func(string, string) (accounts.Identity, bool) {
@@ -199,6 +203,7 @@ func sessionCookies(all []*http.Cookie) []*http.Cookie {
 // old-password result must not be inserted into the cleared map afterwards: the
 // generation comparison and the insert have to happen under the same lock.
 func TestBasicCredentialMemoCannotBeReinsertedAfterGenerationBump(t *testing.T) {
+	t.Parallel()
 	identity := accounts.Identity{ID: "reader", Username: "reader"}
 	allowed := true
 	auth := newSessionAuthWith("", "", func(username, password string) (accounts.Identity, bool) {

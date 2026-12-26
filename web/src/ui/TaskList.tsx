@@ -10,6 +10,7 @@
 // screen reader nothing.
 import type { ReactNode } from "react";
 import { Button } from "./Button";
+import { IconButton } from "./IconButton";
 import { Inline } from "./Inline";
 import { Text } from "./Text";
 import styles from "./TaskList.module.css";
@@ -124,37 +125,32 @@ export function TaskList({ rows, busyTool, onReview, onDiscardRest, onRestore, o
                   {/* A preview tool has nothing to discard until its answer has been looked at, and then the discards are
                       per book in the review panel. Offering the action here would promise something it cannot do. */}
                   {!row.preview && (
-                  <Button
-                    variant="secondary"
+                  <IconButton
+                    icon="discard"
+                    variant="danger"
                     disabled={rowBusy || running || left === 0}
-                    aria-label={`Discard the rest of ${row.title}`}
-                    title="Put every remaining result of this task aside. Another tool's results for the same books stay."
+                    label={`Discard the rest of ${row.title}`}
+                    tooltip="Discard rest"
                     onClick={() => onDiscardRest(row.tool, [])}
-                  >
-                    Discard rest
-                  </Button>
+                  />
                   )}
                   {row.canRerun && (
-                    <Button
-                      variant="secondary"
+                    <IconButton
+                      icon="restart"
                       disabled={rowBusy || running}
-                      aria-label={`Run ${row.title} again`}
-                      title="Start this tool again. It keeps running if this page closes."
+                      label={`Run ${row.title} again`}
+                      tooltip="Re-run"
                       onClick={() => onRerun(row.tool)}
-                    >
-                      Re-run
-                    </Button>
+                    />
                   )}
                   {row.dismissed > 0 && (
-                    <Button
-                      variant="secondary"
+                    <IconButton
+                      icon="undo"
                       disabled={rowBusy}
-                      aria-label={`Bring back ${row.title}`}
-                      title="Bring back everything this task had put aside. The other tasks are untouched."
+                      label={`Bring back ${row.title}`}
+                      tooltip="Restore"
                       onClick={() => onRestore(row.tool)}
-                    >
-                      Restore
-                    </Button>
+                    />
                   )}
                 </Inline>
               </li>

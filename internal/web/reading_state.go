@@ -65,6 +65,10 @@ func (m *multiServer) placeKoSyncUpdate(username string, progress koSyncProgress
 	libraryID, bookID, ok := m.koSyncBook(account, progress.Document)
 	if !ok {
 		m.noteUnmatchedKoSyncAt(username, progress, attempted)
+		// A digest pass started by the lookup can finish before this update is queued. If the
+		// update has not been tried against the published table, start another pass rather
+		// than leaving it until the device happens to sync again.
+		m.startKoSyncDigestRefreshIfBehind(attempted)
 		return true
 	}
 	if _, err := m.readingSync.Record(account, libraryID, bookID, readingProgress(progress), m.anchorForKoReader(libraryID, bookID, progress.Progress)); err != nil {

@@ -1,17 +1,19 @@
-/* Button — primary/secondary variants, tokens only (plan §4.3, L3). */
+/* Button — one filled primary style and a soft-fill secondary without a border, tokens only (plan §4.3, L3).
+   Every button keeps a 44px touch area and a visible keyboard focus ring. */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-8);
-  border: 1px solid transparent;
-  border-radius: var(--radius-8);
-  padding: var(--space-8) var(--space-16);
-  font-size: var(--font-size-14);
+  min-height: var(--chrome-touch-min);
+  padding: 0 var(--space-16);
+  border: none;
+  border-radius: var(--radius-10);
+  font-size: var(--font-size-15);
+  font-weight: 600;
   font-family: inherit;
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease);
-  min-height: var(--control-height, var(--chrome-touch-min));
 }
 
 .button:disabled {
@@ -19,13 +21,30 @@
   opacity: 0.5;
 }
 
+.button:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset);
+}
+
 .primary {
   background: var(--color-accent);
   color: var(--color-accent-ink);
 }
 
+.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent), var(--color-text) 12%);
+}
+
 .secondary {
-  background: var(--color-surface);
+  background: var(--color-raised);
   color: var(--color-text);
-  border-color: var(--color-line);
+}
+
+.secondary:hover:not(:disabled) {
+  background: var(--color-wash);
+}
+
+.active {
+  background: var(--color-wash);
+  color: var(--color-accent);
 }

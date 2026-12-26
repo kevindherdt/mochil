@@ -18,19 +18,40 @@ import path from "node:path";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const tokens = JSON.parse(readFileSync(path.join(root, "design/tokens.json"), "utf8"));
 
-function relativeLuminance(hex) {
+function hexToRgb(hex) {
   const value = hex.replace("#", "");
-  const channel = (hexPair) => {
-    const c = parseInt(hexPair, 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  const [r, g, b] = [value.slice(0, 2), value.slice(2, 4), value.slice(4, 6)].map(channel);
+  return [value.slice(0, 2), value.slice(2, 4), value.slice(4, 6)].map((pair) => parseInt(pair, 16));
+}
+
+function channelLuminance(channel) {
+  const c = channel / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+function relativeLuminance(color) {
+  const rgb = typeof color === "string" ? hexToRgb(color) : color;
+  const [r, g, b] = rgb.map(channelLuminance);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-function contrastRatio(hexA, hexB) {
-  const [lighter, darker] = [relativeLuminance(hexA), relativeLuminance(hexB)].sort((a, b) => b - a);
+function contrastRatio(colorA, colorB) {
+  const [lighter, darker] = [relativeLuminance(colorA), relativeLuminance(colorB)].sort((a, b) => b - a);
   return (lighter + 0.05) / (darker + 0.05);
+}
+
+// CSS `color-mix(in srgb, a, b p%)` — linear interpolation of the sRGB channels, rounded to 8-bit like the browser.
+function mixSrgb(a, b, amountOfA) {
+  const ca = hexToRgb(a);
+  const cb = hexToRgb(b);
+  return ca.map((channel, index) => Math.round(channel * amountOfA + cb[index] * (1 - amountOfA)));
+}
+
+// An opaque foreground painted at `alpha` over an opaque backing colour — compositing a translucent surface over
+// the content that may sit behind it.
+function over(foreground, alpha, backing) {
+  const cf = hexToRgb(foreground);
+  const cb = hexToRgb(backing);
+  return cf.map((channel, index) => Math.round(channel * alpha + cb[index] * (1 - alpha)));
 }
 
 // Each check: a human label, which two roles to compare, and the WCAG minimum that pair must clear.
@@ -54,6 +75,10 @@ const CHECKS = [
   // whole boundary, and it was under the 3:1 non-text minimum. `line/surface` (checked implicitly by the other
   // rules) is not a substitute: it measures a boundary the user never sees an edge of.
   { label: "line on bg (card / input boundary against the page)", a: "line", b: "bg", min: 3.0 },
+  // Navigation surfaces: muted is the inactive nav label and section heading on the sidebar/dock; accent is the
+  // active item and its indicator bar.
+  { label: "muted on nav (secondary navigation text)", a: "muted", b: "nav", min: 4.5 },
+  { label: "accent on nav (active nav item / indicator)", a: "accent", b: "nav", min: 3.0 },
 ];
 
 let failures = [];
@@ -68,7 +93,10 @@ for (const themeId of tokens.canonicalThemes) {
   const modes = theme.modes ?? ["dark", "light"];
   for (const mode of modes) {
     modeCount += 1;
-    const colors = theme[mode];
+    const colors = { ...theme[mode] };
+    // A theme with no explicit `nav` role gets the generator's derived fallback (a bg/surface mix). E-ink is the
+    // only such palette today, and its bg and surface are identical, so bg is that fallback exactly.
+    if (!colors.nav) colors.nav = colors.bg;
     for (const check of CHECKS) {
       checked += 1;
       const ratio = contrastRatio(colors[check.a], colors[check.b]);
@@ -76,6 +104,20 @@ for (const themeId of tokens.canonicalThemes) {
         failures.push(
           `${theme.label} (${themeId}) ${mode}: ${check.label} is ${ratio.toFixed(2)}:1, needs ${check.min}:1 ` +
           `(${check.a}=${colors[check.a]} vs ${check.b}=${colors[check.b]})`
+        );
+      }
+    }
+    // The phone dock labels are a 65% text / 35% muted mix painted on the nav surface at 90% opacity. Since that
+    // surface is translucent, check the worst cases behind it: pure white (a bright page) and pure black (video).
+    const dockLabel = mixSrgb(colors.text, colors.muted, 0.65);
+    for (const [backingName, backing] of [["pure white", "#ffffff"], ["pure black", "#000000"]]) {
+      checked += 1;
+      const ratio = contrastRatio(dockLabel, over(colors.nav, 0.9, backing));
+      if (ratio < 4.5) {
+        failures.push(
+          `${theme.label} (${themeId}) ${mode}: dock label mix (65% text, 35% muted) on nav at 90% opacity over ` +
+          `${backingName} is ${ratio.toFixed(2)}:1, needs 4.5:1 ` +
+          `(text=${colors.text}, muted=${colors.muted}, nav=${colors.nav})`
         );
       }
     }

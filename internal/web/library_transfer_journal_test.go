@@ -7,6 +7,7 @@ import (
 )
 
 func TestTransferJournalSurvivesReopenAndFinishesEntries(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "library-transfers.json")
 	journal, err := openTransferJournal(path)
 	if err != nil {

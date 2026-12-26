@@ -6,6 +6,7 @@
 // background rendered with no colour at all because the attributes were on a <div>, not <html>).
 import { useEffect, useState } from "react";
 import { defaultTheme, themeModes, type CanonicalTheme } from "./tokenMeta";
+import { applyThemeColor } from "./themeColor";
 
 /** A palette is not guaranteed to define both modes: Mocha is dark-only and Latte is light-only, so asking for
     "light" while Mocha is selected would show the same colours as dark and make the Mode control look broken.
@@ -32,8 +33,10 @@ export function useTheme(initialPalette: CanonicalTheme = defaultTheme, initialM
   const [mode, setMode] = useState<ThemeMode>(initialMode);
 
   useEffect(() => {
+    const resolved = resolveMode(palette, mode);
     document.documentElement.dataset.palette = palette;
-    document.documentElement.dataset.theme = resolveMode(palette, mode);
+    document.documentElement.dataset.theme = resolved;
+    applyThemeColor(palette, resolved);
   }, [palette, mode]);
 
   return { palette, mode, setPalette, setMode };

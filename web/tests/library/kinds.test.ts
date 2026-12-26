@@ -2,7 +2,7 @@
 // drawn with, so it is pinned rather than inferred from a screenshot: a mis-mapped kind silently draws music with
 // a 2:3 cover (or a movie with square art).
 import { describe, expect, it } from "vitest";
-import { cardFamily, isBookFamily, isShelvable, kindMeta, unbuiltReason } from "../../src/features/library/kinds";
+import { cardFamily, isBookFamily, isShelvable, kindMeta, unbuiltReason, videoShelfTypeLabel, videoTypeLabel } from "../../src/features/library/kinds";
 
 describe("cardFamily", () => {
   it("maps every shelf kind this server can report", () => {
@@ -35,6 +35,38 @@ describe("cardFamily", () => {
     expect(isBookFamily("audiobooks")).toBe(true);
     expect(isBookFamily("movies")).toBe(false);
     expect(isBookFamily("music")).toBe(false);
+  });
+});
+
+describe("video type labels", () => {
+  it("maps video kinds to their type words", () => {
+    expect(videoTypeLabel("movies")).toBe("Movies");
+    expect(videoTypeLabel("tv")).toBe("Shows");
+    expect(videoTypeLabel("anime")).toBe("Anime");
+    expect(videoTypeLabel("video")).toBe("Videos");
+    expect(videoTypeLabel("books")).toBeUndefined();
+  });
+
+  it("hides the label when the shelf name already says it or a synonym does", () => {
+    expect(videoShelfTypeLabel("Popular", "movies")).toBe("Movies");
+    expect(videoShelfTypeLabel("Popular", "tv")).toBe("Shows");
+    expect(videoShelfTypeLabel("Movies", "movies")).toBeUndefined();
+    expect(videoShelfTypeLabel("My Films", "movies")).toBeUndefined();
+    expect(videoShelfTypeLabel("TV", "tv")).toBeUndefined();
+    expect(videoShelfTypeLabel("Series", "tv")).toBeUndefined();
+    expect(videoShelfTypeLabel("Netflix Top 10 Shows", "tv")).toBeUndefined();
+    expect(videoShelfTypeLabel("Anime", "anime")).toBeUndefined();
+    expect(videoShelfTypeLabel("Videos", "video")).toBeUndefined();
+    expect(videoShelfTypeLabel("Popular", "books")).toBeUndefined();
+  });
+
+  it("labels an inferred-kind Jellyfin view as Files and hides a name that already says file", () => {
+    expect(videoTypeLabel("tv", true)).toBe("Files");
+    expect(videoTypeLabel("movies", true)).toBe("Files");
+    expect(videoTypeLabel("books", true)).toBeUndefined();
+    expect(videoShelfTypeLabel("TorBox", "tv", true)).toBe("Files");
+    expect(videoShelfTypeLabel("Files", "tv", true)).toBeUndefined();
+    expect(videoShelfTypeLabel("TorBox", "tv")).toBe("Shows");
   });
 });
 

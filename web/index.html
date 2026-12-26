@@ -9,8 +9,13 @@
          --color-bg. It starts on the default palette's dark background and the pre-paint script below repaints it
          from the palette actually being used; the server also rewrites this tag per request in nextapp.go, so a
          fresh visit is right without waiting for the script. -->
-    <meta name="theme-color" content="#2b1e3a" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#351845" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Add to Home Screen on iPhone: run without Safari chrome, let the app background reach behind the status bar
+         (the shell insets itself with env(safe-area-inset-*)), and label the icon Mochil. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Mochil" />
     <title>Mochil</title>
     <script>
       // Paint in the right palette before React exists. The stylesheet only defines colours inside
@@ -43,8 +48,18 @@
         // src/lib/tokenMeta.ts by tests/theme/prepaint-aliases.test.ts); an unresolved one paints no colours.
         var aliases = {"twilight":"kiln","tide":"kiln","manjaro":"kiln","material":"kiln","nocturne":"kiln","paper":"eink","ember":"mochil","rosewood":"mochil","ubuntu":"mochil","catppuccin-mocha":"mocha","catppuccin-latte":"latte","catppuccin-macchiato":"mocha","catppuccin-frappe":"mocha"};
         if (Object.prototype.hasOwnProperty.call(aliases, palette)) palette = aliases[palette];
+        // The page background per palette, kept in step with themeBackground/themeBackgroundLight in
+        // src/lib/tokenMeta.ts by tests/theme/prepaint-theme-color.test.ts. The stylesheet arrives with the app
+        // bundle, after this script, so the status bar is painted from these values instead of getComputedStyle.
+        var themeBackgrounds = {"mochil":"#3b1b10","kiln":"#013133","magenta-cream":"#480923","dusk":"#351845","mocha":"#22243a","latte":"#eff2f9","eink":"#000000"};
+        var themeBackgroundsLight = {"mochil":"#fcf1df","kiln":"#e5f7f6","magenta-cream":"#feeeef","dusk":"#f6effe","mocha":"#22243a","latte":"#eff2f9","eink":"#ffffff"};
         root.dataset.palette = palette;
         if (mode === "light" || mode === "dark") root.dataset.theme = mode;
+        var backgrounds = mode === "light" ? themeBackgroundsLight : themeBackgrounds;
+        var colorTag = document.querySelector('meta[name="theme-color"]');
+        if (colorTag && Object.prototype.hasOwnProperty.call(backgrounds, palette)) {
+          colorTag.setAttribute("content", backgrounds[palette]);
+        }
       })();
     </script>
   </head>

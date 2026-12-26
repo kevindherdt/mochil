@@ -1,21 +1,46 @@
-/* Switch — a 44×26 track with a travelling thumb. Tokens only (L3): the two dimensions that aren't tokenised
-   (track size, thumb travel) are expressed as local custom properties so the rule body still reads in tokens
-   and the one magic number each exists in a single place. */
+/* Switch — a 44px touch target holding a 44×26 track with a travelling thumb. Tokens only (L3): the dimensions
+   that aren't tokenised (track size, thumb travel) are expressed as local custom properties so the rule body still
+   reads in tokens. Tokens also drive the transitions, so e-ink and prefers-reduced-motion stop the motion. */
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--chrome-touch-min);
+  height: var(--chrome-touch-min);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.button:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset);
+}
+
 .track {
-  --switch-width: 44px;
   --switch-height: 26px;
-  --switch-pad: 3px;
 
   position: relative;
-  flex-shrink: 0;
-  width: var(--switch-width);
+  display: block;
+  box-sizing: border-box;
+  width: var(--chrome-touch-min);
   height: var(--switch-height);
   padding: 0;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
   background: var(--color-raised);
-  cursor: pointer;
-  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease);
 }
 
 .on {
@@ -26,6 +51,8 @@
 /* The thumb is anchored left and moved with translateX; animating `left` would relayout on every frame and
    law L7 forbids animating anything but transform/opacity. */
 .thumb {
+  --switch-pad: 3px;
+
   position: absolute;
   top: var(--switch-pad);
   left: var(--switch-pad);
@@ -33,20 +60,12 @@
   height: calc(var(--switch-height) - var(--switch-pad) * 2);
   border-radius: var(--radius-pill);
   background: var(--color-text);
-  transition: transform 150ms ease-out, background-color 150ms ease-out;
+  transition:
+    transform var(--duration-fast) var(--ease),
+    background-color var(--duration-fast) var(--ease);
 }
 
 .on > .thumb {
   background: var(--color-accent-ink);
-  transform: translateX(calc(var(--switch-width) - var(--switch-height)));
-}
-
-.track:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.track:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  transform: translateX(calc(var(--chrome-touch-min) - var(--switch-height)));
 }

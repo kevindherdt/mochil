@@ -10,6 +10,7 @@ import (
 // backing array with the store. A reader walking a listed collection while a
 // member write shifted that array was a data race on the slice elements.
 func TestCollectionListDoesNotShareMembersWithMemberWrites(t *testing.T) {
+	t.Parallel()
 	store, err := newCollectionStore("")
 	if err != nil {
 		t.Fatal(err)

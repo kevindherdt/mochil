@@ -15,11 +15,20 @@ import (
 )
 
 type libraryView struct {
-	ID               string `json:"id"`
-	Name             string `json:"name"`
-	Kind             string `json:"kind"`
-	Count            int    `json:"count"`
-	MetadataProvider string `json:"metadata_provider,omitempty"`
+	ID                     string `json:"id"`
+	Name                   string `json:"name"`
+	Kind                   string `json:"kind"`
+	Count                  int    `json:"count"`
+	MetadataProvider       string `json:"metadata_provider,omitempty"`
+	JellyfinConnectionID   string `json:"jellyfin_connection_id,omitempty"`
+	JellyfinConnectionName string `json:"jellyfin_connection_name,omitempty"`
+	// JellyfinInferredKind marks an untyped Jellyfin view whose kind was
+	// inferred from its items; the web app shows it as loose files.
+	JellyfinInferredKind bool `json:"jellyfin_inferred_kind,omitempty"`
+	// JellyfinFavorite marks the two synthetic favorite libraries per
+	// connection ("Favorite movies", "Favorite shows"); the hub groups them
+	// in its Favorites section.
+	JellyfinFavorite bool `json:"jellyfin_favorite,omitempty"`
 }
 
 type bookView struct {
@@ -96,6 +105,23 @@ func (m *multiServer) apiLibraries(w http.ResponseWriter, r *http.Request) {
 			count = library.Documents.Count()
 		}
 		out = append(out, libraryView{ID: library.ID, Name: library.Name, Kind: library.Kind, Count: count, MetadataProvider: library.MetadataProvider})
+	}
+	if m.jellyfinSource != nil && m.moduleOn("video") {
+		// Web and connected Android share this handler and both group a
+		// connection's views by the metadata below; older app builds ignore
+		// unknown JSON keys.
+		for _, library := range m.jellyfinSource.Libraries(m.readingAccount(r)) {
+			out = append(out, libraryView{
+				ID:                     library.ID,
+				Name:                   library.Name,
+				Kind:                   library.Kind,
+				Count:                  library.Count,
+				JellyfinConnectionID:   library.ConnectionID,
+				JellyfinConnectionName: library.ConnectionName,
+				JellyfinInferredKind:   library.Inferred,
+				JellyfinFavorite:       library.Favorites,
+			})
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

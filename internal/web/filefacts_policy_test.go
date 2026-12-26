@@ -6,6 +6,7 @@ import "testing"
 // different pool keys. Whichever finishes last used to win outright, so an answer the model could not settle replaced
 // a clear match -- and the search then skipped the book as already looked up, so nothing ever recomputed it.
 func TestAnUnresolvedMatchDoesNotReplaceASettledOne(t *testing.T) {
+	t.Parallel()
 	settled := bulkMatch{Clear: true, Version: matchFindingVersion, Picked: "high confidence"}
 	unresolved := bulkMatch{Clear: false, Version: matchFindingVersion, Asked: true}
 	if got := mergeMatchFinding(unresolved)(settled, true); !got.Clear || got.Picked != "high confidence" {
@@ -26,6 +27,7 @@ func TestAnUnresolvedMatchDoesNotReplaceASettledOne(t *testing.T) {
 // A finding written by a build before the field existed carries no version. Those are the ones a re-run exists to
 // replace, so the settled-answer rule must not protect them.
 func TestAFindingFromAnOlderBuildIsReplacedEvenByAnUnresolvedAnswer(t *testing.T) {
+	t.Parallel()
 	stale := bulkMatch{Clear: true} // no Version: written before findings were versioned
 	unresolved := bulkMatch{Clear: false, Version: matchFindingVersion}
 	if got := mergeMatchFinding(unresolved)(stale, true); got.Clear {

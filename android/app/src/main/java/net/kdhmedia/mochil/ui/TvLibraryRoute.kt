@@ -26,6 +26,9 @@ import net.kdhmedia.mochil.audio.MusicState
 import net.kdhmedia.mochil.audio.MusicViewModel
 import net.kdhmedia.mochil.catalogue.LibrarySummary
 import net.kdhmedia.mochil.catalogue.LibraryViewModel
+import net.kdhmedia.mochil.catalogue.connectedConnectionIdOf
+import net.kdhmedia.mochil.catalogue.connectedHubLibraries
+import net.kdhmedia.mochil.catalogue.connectionHubSections
 import net.kdhmedia.mochil.playback.PlaybackViewModel
 import net.kdhmedia.mochil.podcast.PodcastState
 import net.kdhmedia.mochil.podcast.PodcastViewModel
@@ -98,116 +101,175 @@ internal fun TvLibraryRoute(
     when (kind) {
         "movies", "tv", "anime", "video" -> {
             val video by videoViewModel.state.collectAsStateWithLifecycle()
-            // A Jellyfin connection's entry has no grid of its own: it lists the server's catalogs as rows, and a row
-            // opens the ordinary TV grid under that catalog's own id and kind. Every other video library has no
-            // sections, so this branch behaves exactly as it did before.
-            val connectionId = library.selected?.id
-            val sections = rememberJellyfinSections(connectionId)
-            var openCatalog by remember(connectionId) { mutableStateOf<VideoCatalog?>(null) }
-            val catalog = openCatalog
-            LaunchedEffect(connectionId, catalog, sections) {
-                if (catalog == null && connectionId != null && sections.isEmpty()) {
-                    videoViewModel.open(connectionId, library.selected?.kind.orEmpty().lowercase())
+            val selected = library.selected
+            val connectedConnection = selected?.let { connectedConnectionIdOf(it.id) }
+            if (connectedConnection != null) {
+                // Connected Jellyfin views collapse into one rail entry: its TV screen is the sectioned hub, and a
+                // row opens the ordinary TV grid under that view's own id; Back returns to the hub.
+                val hubLibraries = remember(library.allLibraries, library.visibleSourceLibraries, connectedConnection) {
+                    library.connectedHubLibraries(connectedConnection)
                 }
-            }
-            val isConnection = connectionId != null && jellyfinIsConnectionLibrary(connectionId)
-            var tabSeries by remember(connectionId) { mutableStateOf(false) }
-            val hasMovies = jellyfinBrowseHasTab(sections, series = false)
-            val hasSeries = jellyfinBrowseHasTab(sections, series = true)
-            // A tab is offered only when the server has something under it, and a tab that was asked for but emptied
-            // falls back to the one that can still fill a page.
-            val browseSeries = browseSeriesTab(tabSeries, hasMovies, hasSeries)
-            val back = {
-                when {
-                    // A collection's members sit one level below its catalog, so back leaves the members first.
-                    video.collection != null -> videoViewModel.closeCollection()
-                    catalog != null -> openCatalog = null
-                    video.selectedShow != null -> videoViewModel.closeShow()
-                    else -> onHome()
+                val hubSections = remember(hubLibraries) { connectionHubSections(hubLibraries) }
+                var openCatalog by remember(selected.id) { mutableStateOf<LibrarySummary?>(null) }
+                val catalog = openCatalog
+                val back = {
+                    when {
+                        // TV's show detail has no BackHandler of its own: close the show before the catalog so Back
+                        // stops on the catalog grid instead of jumping to the hub with a series still selected.
+                        video.collection != null -> videoViewModel.closeCollection()
+                        video.selectedShow != null -> videoViewModel.closeShow()
+                        catalog != null -> {
+                            openCatalog = null
+                            videoViewModel.clearLibrary()
+                        }
+                        else -> onHome()
+                    }
                 }
-            }
-            BackHandler(onBack = back)
-            if (catalog == null && isConnection) {
-                val tabCatalogs = remember(sections, browseSeries) { jellyfinBrowseCatalogs(sections, browseSeries) }
-                val browse: BrowseViewModel = viewModel()
-                LaunchedEffect(connectionId) { browse.useConnection(connectionId.orEmpty()) }
-                val settings by browse.settings.collectAsStateWithLifecycle()
-                val loads by browse.rows.collectAsStateWithLifecycle()
-                val search by browse.search.collectAsStateWithLifecycle()
-                val page = remember(tabCatalogs, settings) { browsePage(tabCatalogs, settings) }
-                val (filters, catalogs) = page.filters to page.rows
-                // "Continue Playing" is asked again each time the page comes back to the front, because the player is
-                // another activity and a title that was just watched has moved. Filter catalogs are asked too: a title
-                // can be part-way through in a view that has no shelf.
-                val resumeByTab by browse.resume.collectAsStateWithLifecycle()
-                LifecycleResumeEffect(tabCatalogs, browseSeries) {
-                    browse.loadContinue(tabCatalogs, browseSeries)
-                    onPauseOrDispose {}
-                }
-                TvJellyfinBrowse(
-                    connectionId = connectionId.orEmpty(),
-                    title = library.selected?.name.orEmpty(),
-                    movies = hasMovies,
-                    seriesAvailable = hasSeries,
-                    series = browseSeries,
-                    onSeries = { tabSeries = it },
-                    catalogs = catalogs,
-                    filters = filters,
-                    resume = resumeByTab[browseShelfKey(tabCatalogs, browseSeries)].orEmpty(),
-                    video = video,
-                    actions = videoActions,
-                    auth = libraryViewModel.authorizationHeader(),
-                    artwork = artwork.video,
-                    onOpenCatalog = { chosen ->
-                        openCatalog = chosen
-                        videoViewModel.open(chosen.libraryId, chosen.kind)
-                    },
-                    onOpenShow = { chosen, show -> videoViewModel.openCatalogShow(chosen.libraryId, chosen.kind, show) },
-                    onCloseShow = {
-                        // Back from a series returns to the rows: the connection is a state reset and no request.
-                        videoViewModel.open(connectionId, JELLYFIN_CONNECTION_KIND)
-                    },
-                    rows = TvBrowseRows(
-                        loads = loads,
-                        onNeed = browse::requestRow,
-                        onRelease = browse::releaseRow,
-                        search = search,
-                        onSearch = { query ->
-                            val movieCatalogs = jellyfinBrowseCatalogs(sections, false)
-                            val seriesCatalogs = jellyfinBrowseCatalogs(sections, true)
-                            browse.search(query, browseSearchTargets(movieCatalogs, seriesCatalogs, browseSeries), seriesCatalogs.map { it.libraryId }.toSet())
+                BackHandler(onBack = back)
+                if (catalog == null) {
+                    val hubFocusKey = "hub:${selected.id}"
+                    ConnectedConnectionHub(
+                        sections = hubSections,
+                        onOpen = { chosen ->
+                            gridPositions.focus(hubFocusKey, chosen.id)
+                            openCatalog = chosen
+                            videoViewModel.openRoot(chosen.id, chosen.kind.lowercase())
                         },
-                        settings = settings,
-                        editable = page.editable,
-                        onToggle = browse::toggleRow,
-                        onMove = { catalog, by -> browse.moveRow(page.editable, catalog, by) },
-                    ),
-                )
-            } else {
-                val selected = library.selected
-                val screenLibrary = if (catalog != null && selected != null) {
-                    library.copy(
+                        title = selected.name,
+                        initialFocusKey = gridPositions.focusedItem(hubFocusKey),
+                        focusOnOpen = true,
+                        onRowFocused = { key -> gridPositions.focus(hubFocusKey, key) },
+                    )
+                } else {
+                    val screenLibrary = library.copy(
                         selected = selected.copy(
-                            id = catalog.libraryId,
-                            // Inside a collection the header names the collection: two grids of covers under the same
-                            // title would otherwise be indistinguishable.
+                            id = catalog.id,
                             name = video.collection?.name?.takeIf { it.isNotBlank() } ?: catalog.name,
                             kind = catalog.kind,
                             count = catalog.count,
                         ),
                     )
-                } else {
-                    library
+                    TvLibraryScreen(
+                        screenLibrary, MusicState(), video, PodcastState(), libraryViewModel.authorizationHeader(), artwork,
+                        TvLibraryActions(
+                            TvNavigationActions(back, onSelectLibrary, videoViewModel::search, videoViewModel::retry),
+                            publicationActions, baseAudioActions, videoActions, basePodcastActions,
+                        ),
+                        video.query,
+                        gridPositions,
+                    )
                 }
-                TvLibraryScreen(
-                    screenLibrary, MusicState(), video, PodcastState(), libraryViewModel.authorizationHeader(), artwork,
-                    TvLibraryActions(
-                        TvNavigationActions(back, onSelectLibrary, videoViewModel::search, videoViewModel::retry),
-                        publicationActions, baseAudioActions, videoActions, basePodcastActions,
-                    ),
-                    video.query,
-                    gridPositions,
-                )
+            } else {
+                // A Jellyfin connection's entry has no grid of its own: it lists the server's catalogs as rows, and a row
+                // opens the ordinary TV grid under that catalog's own id and kind. Every other video library has no
+                // sections, so this branch behaves exactly as it did before.
+                val connectionId = library.selected?.id
+                val sections = rememberJellyfinSections(connectionId)
+                var openCatalog by remember(connectionId) { mutableStateOf<VideoCatalog?>(null) }
+                val catalog = openCatalog
+                LaunchedEffect(connectionId, catalog, sections) {
+                    if (catalog == null && connectionId != null && sections.isEmpty()) {
+                        videoViewModel.open(connectionId, library.selected?.kind.orEmpty().lowercase())
+                    }
+                }
+                val isConnection = connectionId != null && jellyfinIsConnectionLibrary(connectionId)
+                var tabSeries by remember(connectionId) { mutableStateOf(false) }
+                val hasMovies = jellyfinBrowseHasTab(sections, series = false)
+                val hasSeries = jellyfinBrowseHasTab(sections, series = true)
+                // A tab is offered only when the server has something under it, and a tab that was asked for but emptied
+                // falls back to the one that can still fill a page.
+                val browseSeries = browseSeriesTab(tabSeries, hasMovies, hasSeries)
+                val back = {
+                    when {
+                        // A collection's members sit one level below its catalog, so back leaves the members first.
+                        video.collection != null -> videoViewModel.closeCollection()
+                        catalog != null -> openCatalog = null
+                        video.selectedShow != null -> videoViewModel.closeShow()
+                        else -> onHome()
+                    }
+                }
+                BackHandler(onBack = back)
+                if (catalog == null && isConnection) {
+                    val tabCatalogs = remember(sections, browseSeries) { jellyfinBrowseCatalogs(sections, browseSeries) }
+                    val browse: BrowseViewModel = viewModel()
+                    LaunchedEffect(connectionId) { browse.useConnection(connectionId.orEmpty()) }
+                    val settings by browse.settings.collectAsStateWithLifecycle()
+                    val loads by browse.rows.collectAsStateWithLifecycle()
+                    val search by browse.search.collectAsStateWithLifecycle()
+                    val page = remember(tabCatalogs, settings) { browsePage(tabCatalogs, settings) }
+                    val (filters, catalogs) = page.filters to page.rows
+                    // "Continue Playing" is asked again each time the page comes back to the front, because the player is
+                    // another activity and a title that was just watched has moved. Filter catalogs are asked too: a title
+                    // can be part-way through in a view that has no shelf.
+                    val resumeByTab by browse.resume.collectAsStateWithLifecycle()
+                    LifecycleResumeEffect(tabCatalogs, browseSeries) {
+                        browse.loadContinue(tabCatalogs, browseSeries)
+                        onPauseOrDispose {}
+                    }
+                    TvJellyfinBrowse(
+                        connectionId = connectionId.orEmpty(),
+                        title = library.selected?.name.orEmpty(),
+                        movies = hasMovies,
+                        seriesAvailable = hasSeries,
+                        series = browseSeries,
+                        onSeries = { tabSeries = it },
+                        catalogs = catalogs,
+                        filters = filters,
+                        resume = resumeByTab[browseShelfKey(tabCatalogs, browseSeries)].orEmpty(),
+                        video = video,
+                        actions = videoActions,
+                        auth = libraryViewModel.authorizationHeader(),
+                        artwork = artwork.video,
+                        onOpenCatalog = { chosen ->
+                            openCatalog = chosen
+                            videoViewModel.open(chosen.libraryId, chosen.kind)
+                        },
+                        onOpenShow = { chosen, show -> videoViewModel.openCatalogShow(chosen.libraryId, chosen.kind, show) },
+                        onCloseShow = {
+                            // Back from a series returns to the rows: the connection is a state reset and no request.
+                            videoViewModel.open(connectionId, JELLYFIN_CONNECTION_KIND)
+                        },
+                        rows = TvBrowseRows(
+                            loads = loads,
+                            onNeed = browse::requestRow,
+                            onRelease = browse::releaseRow,
+                            search = search,
+                            onSearch = { query ->
+                                val movieCatalogs = jellyfinBrowseCatalogs(sections, false)
+                                val seriesCatalogs = jellyfinBrowseCatalogs(sections, true)
+                                browse.search(query, browseSearchTargets(movieCatalogs, seriesCatalogs, browseSeries), seriesCatalogs.map { it.libraryId }.toSet())
+                            },
+                            settings = settings,
+                            editable = page.editable,
+                            onToggle = browse::toggleRow,
+                            onMove = { catalog, by -> browse.moveRow(page.editable, catalog, by) },
+                        ),
+                    )
+                } else {
+                    val screenLibrary = if (catalog != null && selected != null) {
+                        library.copy(
+                            selected = selected.copy(
+                                id = catalog.libraryId,
+                                // Inside a collection the header names the collection: two grids of covers under the same
+                                // title would otherwise be indistinguishable.
+                                name = video.collection?.name?.takeIf { it.isNotBlank() } ?: catalog.name,
+                                kind = catalog.kind,
+                                count = catalog.count,
+                            ),
+                        )
+                    } else {
+                        library
+                    }
+                    TvLibraryScreen(
+                        screenLibrary, MusicState(), video, PodcastState(), libraryViewModel.authorizationHeader(), artwork,
+                        TvLibraryActions(
+                            TvNavigationActions(back, onSelectLibrary, videoViewModel::search, videoViewModel::retry),
+                            publicationActions, baseAudioActions, videoActions, basePodcastActions,
+                        ),
+                        video.query,
+                        gridPositions,
+                    )
+                }
             }
             // The list is only fetched when openVersions() was called, so browsing a library never asks for it.
             video.versionChoice?.let { choice ->

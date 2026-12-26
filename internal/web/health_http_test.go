@@ -12,6 +12,7 @@ import (
 )
 
 func TestDetailedHealthIsReadOnlyAndDoesNotExposePaths(t *testing.T) {
+	t.Parallel()
 	store := staticBackend{books: []catalog.Book{{ID: "one", Title: "One"}}}
 	m := &multiServer{libraries: []Library{{ID: "books", Name: "Books", Kind: "books", SourcePath: "/secret/books", Store: store}}}
 	m.health = health.New(m.healthSnapshot)

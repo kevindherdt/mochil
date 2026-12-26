@@ -52,7 +52,7 @@ func TestCoverGenerationStalledClientReleasesSlot(t *testing.T) {
 	}()
 	select {
 	case <-finished:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testWaitLimit):
 		writer.release()
 		<-finished
 		t.Fatal("cover handler stayed blocked on a stalled client")

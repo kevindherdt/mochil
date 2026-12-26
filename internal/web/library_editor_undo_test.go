@@ -6,6 +6,7 @@ import (
 )
 
 func TestEditorUndoKeepsTheTokenUntilTheUndoActuallySucceeds(t *testing.T) {
+	t.Parallel()
 	undo := &editorUndo{}
 	failure := errors.New("the store could not be written")
 	token := undo.remember(func() error { return failure })

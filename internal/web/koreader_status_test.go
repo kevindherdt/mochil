@@ -31,6 +31,7 @@ func seedReading(t *testing.T, server *multiServer) {
 // A device has to be able to park a book itself; otherwise the status only the browser can set
 // silently decides what the device's continue shelf shows.
 func TestKoReaderStatusParksAndUnparksABook(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	seedReading(t, server)
 
@@ -91,6 +92,7 @@ func continueEntries(t *testing.T, server *multiServer, token string) []string {
 
 // The device needs to see what it parked; the web and the Android app both have that shelf already.
 func TestKoReaderHeldShelfListsOnlyParkedBooks(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	seedReading(t, server)
 	if _, err := server.reading.Put("reader", reading.Position{LibraryID: "books", BookID: "a2", Fraction: .3}, 0); err != nil {

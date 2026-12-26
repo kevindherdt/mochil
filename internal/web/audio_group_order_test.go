@@ -61,6 +61,7 @@ func projectionTestItems() []audio.Item {
 }
 
 func TestAudioGroupProjectionMatchesReferenceAcrossOrderingsAndQueries(t *testing.T) {
+	t.Parallel()
 	items := projectionTestItems()
 	queries := []string{"", "artist one", "artist two", "various artists", "album 2", "album 10", "saga", "été", "é", "the album", "missing"}
 	for _, groupType := range []string{"albums", "artists", "series", "authors"} {
@@ -81,6 +82,7 @@ func TestAudioGroupProjectionMatchesReferenceAcrossOrderingsAndQueries(t *testin
 }
 
 func TestAudioGroupProjectionCacheInvalidatesAndReturnsCopies(t *testing.T) {
+	t.Parallel()
 	items := []audio.Item{
 		{ID: "one", Album: "Album 1", Artist: "First", Path: "Shelf/Album1/01.flac"},
 		{ID: "two", Album: "Album 1", Artist: "Second", Path: "Shelf/Album1/02.flac"},
@@ -147,6 +149,7 @@ func TestAudioGroupProjectionCacheInvalidatesAndReturnsCopies(t *testing.T) {
 }
 
 func TestAudioGroupProjectionConcurrentFilteringIsSafe(t *testing.T) {
+	t.Parallel()
 	base := projectionTestItems()
 	var wg sync.WaitGroup
 	for worker := 0; worker < 6; worker++ {

@@ -61,7 +61,7 @@ class LibraryViewModel @JvmOverloads constructor(
                     navigation.saveLibraries(libraries)
                     // What gets cached is the server's own list; Jellyfin rows keep their own durable copy.
                     val shelf = shelfView.answer(libraries)
-                    update { copy(allLibraries = shelf.all, libraries = shelf.visible, selected = shelf.selected, grouping = shelf.grouping, sort = shelf.sort, seriesLayout = shelf.seriesLayout, booksLayout = shelf.booksLayout, initialLoading = false, downloadedOnly = if (offlineOnly) userDownloadedOnly else downloadedOnly, offlineOnly = false, offlineDiagnostic = null) }
+                    update { copy(allLibraries = shelf.all, libraries = shelf.visible, visibleSourceLibraries = shelf.visibleSource, selected = shelf.selected, grouping = shelf.grouping, sort = shelf.sort, seriesLayout = shelf.seriesLayout, booksLayout = shelf.booksLayout, initialLoading = false, downloadedOnly = if (offlineOnly) userDownloadedOnly else downloadedOnly, offlineOnly = false, offlineDiagnostic = null) }
                     if (shelf.selected?.isPublicationLibrary() == true) loadFirstPage(shelf.selected)
                     // Composed from the whole shelf, so a hidden server library cannot reappear on the rail.
                     videoLibraries.refreshInto(viewModelScope, ::update)
@@ -83,7 +83,7 @@ class LibraryViewModel @JvmOverloads constructor(
                         val hasOfflinePublications = selected?.isPublicationLibrary() == true && offlineBooks.any { it.libraryId == selected.id }
                         if (hasOfflinePublications && offlineGrouping == null) offlineGrouping = navigation.grouping(visibility.deviceClass)
                         update { copy(
-                            allLibraries = shelf.all, libraries = shelf.visible, selected = selected, initialLoading = false, error = null, offlineOnly = true, offlineDiagnostic = failure.offlineDiagnostic(),
+                            allLibraries = shelf.all, libraries = shelf.visible, visibleSourceLibraries = shelf.visibleSource, selected = selected, initialLoading = false, error = null, offlineOnly = true, offlineDiagnostic = failure.offlineDiagnostic(),
                             downloadedBooks = offlineBooks, downloadedOnly = hasOfflinePublications,
                             grouping = if (hasOfflinePublications) PublicationGrouping.Books else grouping,
                             // The downloaded list is local: a server-side status has nothing to say about it.
@@ -181,14 +181,15 @@ class LibraryViewModel @JvmOverloads constructor(
     fun setLibraryVisible(library: LibrarySummary, visible: Boolean) {
         visibility.setVisible(library, visible)
         val previous = mutableState.value.selected
-        val libraries = visibility.filter(mutableState.value.allLibraries)
+        val sourceVisible = visibility.filter(mutableState.value.allLibraries)
+        val libraries = groupConnectedLibraries(sourceVisible)
         val selected = previous?.takeIf { current -> libraries.any { it.id == current.id } } ?: navigation.selected(libraries)
         val selectionChanged = previous?.id != selected?.id
         if (selectionChanged) {
             contentRequests.advanceShelf()
             contentRequests.advanceGroup()
         }
-        update { copy(libraries = libraries, selected = selected, books = if (selectionChanged) emptyList() else books, series = if (selectionChanged) emptyList() else series) }
+        update { copy(libraries = libraries, visibleSourceLibraries = sourceVisible, selected = selected, books = if (selectionChanged) emptyList() else books, series = if (selectionChanged) emptyList() else series) }
         if (selectionChanged && selected != null) {
             navigation.select(selected.id)
             if (!mutableState.value.offlineOnly && selected.isPublicationLibrary()) loadFirstPage(selected)
@@ -265,7 +266,8 @@ class LibraryViewModel @JvmOverloads constructor(
 
     /** Opens a collection from the combined place: goes into its library, to Collections, and opens it once the list is in. */
     fun openCollectionAnywhere(collection: PublicationCollection) {
-        val library = mutableState.value.libraries.firstOrNull { it.id == collection.libraryId } ?: return
+        val library = mutableState.value.libraries.firstOrNull { it.id == collection.libraryId }
+            ?: mutableState.value.allLibraries.firstOrNull { it.id == collection.libraryId } ?: return
         pendingCollectionOpen = collection.id
         select(library)
         if (mutableState.value.grouping == PublicationGrouping.Collections) loadFirstPage(library) else setGrouping(PublicationGrouping.Collections)

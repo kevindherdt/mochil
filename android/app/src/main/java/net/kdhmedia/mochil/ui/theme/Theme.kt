@@ -28,7 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 
-private fun dark(primary: Long, background: Long, surface: Long, raised: Long, text: Long = 0xFFF4EEE6, muted: Long = 0xFFB8AEA3, line: Long, ink: Long): ColorScheme {
+private fun dark(primary: Long, background: Long, surface: Long, raised: Long, text: Long, muted: Long, line: Long, ink: Long): ColorScheme {
     val accent = Color(primary)
     val foreground = Color(text)
     val raisedSurface = Color(raised)
@@ -51,7 +51,7 @@ private fun dark(primary: Long, background: Long, surface: Long, raised: Long, t
     )
 }
 
-private fun light(primary: Long, background: Long, surface: Long, raised: Long, text: Long = 0xFF241F1A, muted: Long = 0xFF72675D, line: Long, ink: Long): ColorScheme {
+private fun light(primary: Long, background: Long, surface: Long, raised: Long, text: Long, muted: Long, line: Long, ink: Long): ColorScheme {
     val accent = Color(primary)
     val foreground = Color(text)
     val raisedSurface = Color(raised)

@@ -1,5 +1,7 @@
 package net.kdhmedia.mochil.video
 
+import android.content.Intent
+import net.kdhmedia.mochil.diagnostics.PerformanceDiagnostics
 import net.kdhmedia.mochil.video.source.VideoPlaybackVersion
 
 /**
@@ -49,4 +51,47 @@ internal fun videoVersionSwitch(
     )
     val switchedEntries = entries.toMutableList().also { it[index] = switched }
     return VideoPlaybackQueue(switchedEntries, index, startOverrideMs = positionMs.coerceAtLeast(0L))
+}
+
+/**
+ * The copies of what is playing, as the queue already carried them: no round trip, because the play session that
+ * produced these links is the one running now.
+ */
+internal fun VideoPlayerActivity.showVersions() {
+    val index = player?.currentMediaItemIndex ?: activeIndex
+    val entry = playbackEntries.getOrNull(index) ?: return
+    val versions = videoEntryVersions(entry)
+    if (versions.none { it.playable && it.url.isNotBlank() }) {
+        playerOverlay.showMessage("The server listed no other copy of this title.")
+        return
+    }
+    playerOverlay.showVersions(versions, onPick = this::switchVersion)
+}
+
+/**
+ * Plays another copy of the same title from where the person was.
+ *
+ * The player is restarted on a queue whose current entry is the chosen copy instead of swapping the media item
+ * underneath it: the queue's headers are scoped to their origins when the player is built, and the restarted player
+ * scopes the chosen copy's own headers with that same code. [VideoVersionChoices] remembers the pick, so the details
+ * page preselects it next time and the one copy that failed is not offered first again.
+ */
+internal fun VideoPlayerActivity.switchVersion(version: VideoPlaybackVersion) {
+    val current = player ?: return
+    val index = current.currentMediaItemIndex.coerceIn(playbackEntries.indices)
+    val position = current.currentPosition.coerceAtLeast(0L)
+    val queue = videoVersionSwitch(playbackEntries, index, version.id, position) ?: return
+    val entry = queue.entries[index]
+    VideoVersionChoices(this).remember(entry.libraryId, entry.itemId, version.id)
+    PerformanceDiagnostics.record("playback", "video_version_switch")
+    closeRequested = true
+    saveProgress()
+    jellyfinProgress.finish()
+    startActivity(
+        Intent(this, VideoPlayerActivity::class.java)
+            .putExtra(VideoPlayerActivity.EXTRA_QUEUE, encodeVideoPlaybackQueue(queue))
+            .putExtra(VideoPlayerActivity.EXTRA_LOCAL, intent.getBooleanExtra(VideoPlayerActivity.EXTRA_LOCAL, false)),
+    )
+    releasePlayer()
+    finish()
 }

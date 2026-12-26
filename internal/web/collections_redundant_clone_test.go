@@ -18,6 +18,7 @@ import (
 // member, which turns a single /api/collections poll into
 // O(collections x members) full catalogue clones.
 func TestResolveCollectionClonesEachLibraryOnceRegardlessOfMemberCount(t *testing.T) {
+	t.Parallel()
 	backend := &versionedStaticBackend{staticBackend: staticBackend{books: []catalog.Book{
 		{ID: "one", Title: "One", Series: "Saga"},
 		{ID: "two", Title: "Two", Series: "Saga"},
@@ -68,6 +69,7 @@ func TestResolveCollectionClonesEachLibraryOnceRegardlessOfMemberCount(t *testin
 // opdsCollections building the combined book list from every library and
 // then cloning each library's catalogue again to compute per-library stats.
 func TestOPDSCollectionsRootClonesEachLibraryOnlyOnce(t *testing.T) {
+	t.Parallel()
 	backend := &versionedStaticBackend{staticBackend: staticBackend{books: []catalog.Book{{ID: "one", Title: "One"}}}, version: 1}
 	path := filepath.Join(t.TempDir(), "collections.json")
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, CollectionsState: path}, []Library{{ID: "books", Name: "Books", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))

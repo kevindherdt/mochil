@@ -13,6 +13,7 @@ import (
 )
 
 func TestAndroidHermesIsForAdministratorDevicesOnly(t *testing.T) {
+	t.Parallel()
 	hermes := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}\n\ndata: [DONE]\n\n")
@@ -71,6 +72,7 @@ func TestAndroidHermesIsForAdministratorDevicesOnly(t *testing.T) {
 }
 
 func TestAndroidAvatarIsForAdministratorDevicesOnly(t *testing.T) {
+	t.Parallel()
 	avatars, root := avatarFixture(t)
 	directory := t.TempDir()
 	store, err := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "owner password")

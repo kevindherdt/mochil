@@ -14,6 +14,8 @@ const progressSchema = z.object({
   duration_seconds: z.number(),
   updated_at: z.optional(z.number()),
   revision: z.optional(z.number()),
+  finished: z.optional(z.boolean()),
+  dismissed: z.optional(z.boolean()),
 });
 
 export type VideoProgress = z.infer<typeof progressSchema>;
@@ -36,7 +38,10 @@ export interface ProgressWrite {
 
 /** A plain checkpoint. The server refuses one that moves the position *backwards* (it is protecting against a stale
  *  device reporting an old timestamp), which is correct for a passive save and wrong for a deliberate seek. */
-export async function saveVideoProgress(write: ProgressWrite): Promise<void> {
+export async function saveVideoProgress(
+  write: ProgressWrite,
+  options: { keepalive?: boolean } = {},
+): Promise<void> {
   await request<unknown>(
     `/api/video-progress/${encodeURIComponent(write.libraryId)}/${encodeURIComponent(write.itemId)}`,
     {
@@ -46,8 +51,25 @@ export async function saveVideoProgress(write: ProgressWrite): Promise<void> {
         duration_seconds: write.durationSeconds,
         ...(write.mediaRevision === undefined ? {} : { expected_media_revision: write.mediaRevision }),
       },
+      ...(options.keepalive === true ? { keepalive: true } : {}),
     },
   );
+}
+
+/** Marks a video watched or unwatched without moving where playback is. Works for both local and Jellyfin
+ *  libraries because the server routes by library id (internal/web/video_http.go's PATCH/POST and
+ *  jellyfin_progress_http.go's PatchProgress); a local `finished: false` omits the JSON field (Go's `omitempty`),
+ *  so callers read it as `finished === true`. */
+export async function setVideoWatched(
+  libraryId: string,
+  itemId: string,
+  finished: boolean,
+): Promise<VideoProgress> {
+  const raw = await request<unknown>(
+    `/api/video-progress/${encodeURIComponent(libraryId)}/${encodeURIComponent(itemId)}`,
+    { method: "PATCH", body: { finished } },
+  );
+  return progressSchema.parse(raw);
 }
 
 /** A deliberate seek — the reader dragged the bar or jumped back. Sends the revision it is replacing plus

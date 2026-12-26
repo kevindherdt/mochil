@@ -5,6 +5,7 @@
 // It closes on Escape, on the next press outside it, and on scroll or resize — a panel pinned to coordinates that
 // stays put while the page moves under it points at the wrong row.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { readVisibleHeight } from "./visibleHeight";
 import styles from "./ContextMenu.module.css";
 
 export interface ContextMenuItem {
@@ -62,22 +63,26 @@ export function ContextMenu({ container, request, onSelect, onClose }: ContextMe
       const next = buttons[(index + step + buttons.length) % buttons.length];
       next?.focus();
     };
-    const onScroll = () => onClose();
+    const onResize = () => onClose();
+    // A scroll inside the capped panel itself must not close it, or its hidden items could never be reached.
+    const onScroll = (event: Event) => {
+      if (panel.current !== null && event.target instanceof Node && panel.current.contains(event.target)) return;
+      onClose();
+    };
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("resize", onScroll);
+    window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onScroll, true);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll, true);
     };
   }, [onClose]);
 
   // Clamped before the first paint: a menu opened at the right edge of the page must not hang off it. The page
-  // scrolls, so a menu near the bottom simply extends downwards rather than being squeezed into a fixed height —
-  // which is also why it is positioned inside the view's own container (law L1: only shell/ positions the viewport).
+  // scrolls with the view; it is positioned inside the view's own container (law L1: only shell/ positions the viewport).
   const bounds = container.current?.getBoundingClientRect();
   const width = bounds?.width ?? PANEL_WIDTH + 16;
   const left = Math.max(8, Math.min(request.x - (bounds?.left ?? 0), width - PANEL_WIDTH - 8));
@@ -86,12 +91,18 @@ export function ContextMenu({ container, request, onSelect, onClose }: ContextMe
   // items — scrolling — is what closes the menu. Measuring before paint lets the panel move up instead, so the
   // whole menu is on screen where it was asked for.
   const [lift, setLift] = useState(0);
+  // An unusually long action list is capped to the visible height and scrolls inside the panel, the same way
+  // Menu bounds a long shelf list; ordinary short menus are untouched (maxHeight stays undefined).
+  const [maxHeight, setMaxHeight] = useState<number | undefined>(undefined);
   useLayoutEffect(() => {
-    const panelBox = panel.current?.getBoundingClientRect();
-    if (panelBox === undefined) return;
-    // The visible height, published by lib/useVisibleViewport — the one place allowed to read the real viewport.
-    const visible = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--vvh"));
-    if (!Number.isFinite(visible) || visible <= 0) return;
+    const node = panel.current;
+    const panelBox = node?.getBoundingClientRect();
+    if (node === null || node === undefined || panelBox === undefined) return;
+    const visible = readVisibleHeight();
+    if (visible <= 0) return;
+    const cap = Math.max(0, visible - 16);
+    const natural = Math.max(panelBox.height, node.scrollHeight);
+    setMaxHeight(natural > cap ? cap : undefined);
     const bottom = panelBox.bottom - lift; // the un-lifted position this request asked for
     const overflow = bottom - visible + 8;
     setLift(overflow > 0 ? Math.min(overflow, top - 8) : 0);
@@ -99,7 +110,18 @@ export function ContextMenu({ container, request, onSelect, onClose }: ContextMe
   }, [request]);
 
   return (
-    <div ref={panel} role="menu" aria-label={request.title ?? "Actions"}      className={styles.panel} style={{ left, top: top - lift, width: PANEL_WIDTH }}>
+    <div
+      ref={panel}
+      role="menu"
+      aria-label={request.title ?? "Actions"}
+      className={maxHeight === undefined ? styles.panel : `${styles.panel} ${styles.scrollable}`}
+      style={{
+        left,
+        top: top - lift,
+        width: PANEL_WIDTH,
+        ...(maxHeight === undefined ? {} : { maxHeight: `${maxHeight}px` }),
+      }}
+    >
       {request.title === undefined ? null : <span className={styles.heading}>{request.title}</span>}
       {request.items.map((item, index) => {
         // A heading belongs to the first row of its section and to no other: comparing against the previous row

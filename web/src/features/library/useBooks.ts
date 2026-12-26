@@ -18,6 +18,8 @@ export interface BooksState {
   hasMore: boolean;
   loadMore: () => void;
   isLoadingMore: boolean;
+  /** True when fetching the next page failed; the pages already loaded are still good. */
+  loadMoreError: boolean;
   /** Size of the whole filtered shelf (X-Total-Count), or undefined before the first response. */
   total: number | undefined;
 }
@@ -40,6 +42,8 @@ export function useBooks(libraryId: string | undefined, filter: BookFilter = {})
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     enabled: libraryId !== undefined,
     staleTime: 30_000,
+    // Keep loaded pages through a trip to a detail screen so Back returns to the same shelf, not page one.
+    gcTime: 30 * 60_000,
   });
 
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
@@ -56,6 +60,7 @@ export function useBooks(libraryId: string | undefined, filter: BookFilter = {})
     hasMore: query.hasNextPage,
     loadMore: () => void query.fetchNextPage(),
     isLoadingMore: query.isFetchingNextPage,
+    loadMoreError: query.isFetchNextPageError,
     total: firstPage?.total ?? undefined,
   };
 }

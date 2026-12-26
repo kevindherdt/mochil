@@ -10,6 +10,7 @@ import (
 )
 
 func TestPlaybackPolicyExposesOnlyBoundedQualityPreferences(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ConfigJSON: func() ([]byte, error) {
 		return []byte(`{"playback":{"wifi_quality":"high","mobile_quality":"low"},"password":"secret"}`), nil
 	}}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))

@@ -41,6 +41,7 @@ func signInCode(t *testing.T, handler http.Handler, username, password string) i
 // the generation that is about to be discarded, so the published server kept
 // accepting the credentials it had already loaded.
 func TestALiveReloadSharesOneAccountStore(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	cfg := MultiConfig{ReadingState: filepath.Join(directory, "reading.json")}
 	stores := NewStoreSet()

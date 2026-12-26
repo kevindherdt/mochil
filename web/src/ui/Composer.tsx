@@ -7,7 +7,7 @@
 // too: files are read in the browser, shown as chips, and sent as base64 with the message (the server turns images
 // into content parts and inlines plain text — see internal/web/hermes_http.go's hermesAttachmentParts).
 import { useEffect, useRef, useState } from "react";
-import { Mic, Paperclip, Send, Square, X } from "lucide-react";
+import { IconButton } from "./IconButton";
 import styles from "./Composer.module.css";
 
 export interface ComposerProps {
@@ -127,14 +127,13 @@ export function Composer({
             >
               {file.name}
               {onRemoveAttachment !== undefined && (
-                <button
-                  type="button"
-                  aria-label={`Remove ${file.name}`}
+                <IconButton
+                  icon="close"
+                  label={`Remove ${file.name}`}
+                  compact
+                  size="inline"
                   onClick={() => onRemoveAttachment(index)}
-                  style={{ all: "unset", cursor: "pointer", display: "inline-flex" }}
-                >
-                  <X size={12} />
-                </button>
+                />
               )}
             </span>
           ))}
@@ -172,23 +171,21 @@ export function Composer({
                 if (files.length > 0) onAttach(files);
               }}
             />
-            <button
-              type="button"
-              className={styles.send}
-              aria-label="Attach a picture or document"
+            <IconButton
+              icon="attach"
+              label="Attach a picture or document"
+              variant="plain"
               disabled={disabled || listenBusy}
               onClick={() => fileRef.current?.click()}
-            >
-              <Paperclip size={16} />
-            </button>
+            />
           </>
         )}
         {(onTranscribe !== undefined || onListen !== undefined) && (
-          <button
-            type="button"
-            className={styles.send}
-            aria-label={recording ? "Stop recording" : "Speak a message"}
-            aria-pressed={recording || listenBusy}
+          <IconButton
+            icon={recording ? "stop" : "voiceInput"}
+            label={recording ? "Stop recording" : "Speak a message"}
+            variant={recording ? "danger" : "plain"}
+            pressed={recording || listenBusy}
             disabled={disabled || busy}
             onClick={() => {
               if (onTranscribe !== undefined) {
@@ -210,18 +207,15 @@ export function Composer({
                 })
                 .finally(() => setListenBusy(false));
             }}
-          >
-            {recording ? <Square size={15} /> : <Mic size={16} />}
-          </button>
+          />
         )}
-        <button
-          type="submit"
-          className={styles.send}
-          aria-label="Send"
+        <IconButton
+          icon="send"
+          label="Send"
+          variant="primary"
           disabled={disabled || busy || (value.trim() === "" && pending.length === 0)}
-        >
-          <Send size={16} />
-        </button>
+          onClick={onSend}
+        />
       </form>
       {(busy || error !== null) && (
         <p style={{ margin: "var(--space-4) 0 0", fontSize: "11px", color: error === null ? "var(--color-muted)" : "var(--color-error)" }}>

@@ -15,6 +15,7 @@ import (
 )
 
 func TestKoSyncStoreRejectsTrailingAndNullState(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	trailing := filepath.Join(root, "trailing.json")
 	if err := os.WriteFile(trailing, []byte(`{"version":1,"users":{}} {}`), 0o600); err != nil {
@@ -33,6 +34,7 @@ func TestKoSyncStoreRejectsTrailingAndNullState(t *testing.T) {
 }
 
 func TestKoSyncStoreRollsBackFailedWrites(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	blocked := filepath.Join(root, "blocked")
 	if err := os.WriteFile(blocked, []byte("not a directory"), 0o600); err != nil {
@@ -72,6 +74,7 @@ func koSyncRequest(method, path, username, key, body string) *http.Request {
 }
 
 func TestKoSyncAccountProgressAndPersistence(t *testing.T) {
+	t.Parallel()
 	database := filepath.Join(t.TempDir(), "kosync.json")
 	store, err := newKoSyncStore(database, false)
 	if err != nil {
@@ -119,6 +122,7 @@ func TestKoSyncAccountProgressAndPersistence(t *testing.T) {
 }
 
 func TestKoSyncRegistrationPolicyAndUnknownProgress(t *testing.T) {
+	t.Parallel()
 	store, err := newKoSyncStore(filepath.Join(t.TempDir(), "kosync.json"), false)
 	if err != nil {
 		t.Fatal(err)
@@ -140,6 +144,7 @@ func TestKoSyncRegistrationPolicyAndUnknownProgress(t *testing.T) {
 }
 
 func TestKoSyncPartialMD5MatchesKOReaderSampling(t *testing.T) {
+	t.Parallel()
 	data := make([]byte, 6_000_000)
 	for index := range data {
 		data[index] = byte(index*37 + 11 + index>>8) // not periodic, so a wrong offset changes the hash
@@ -151,12 +156,14 @@ func TestKoSyncPartialMD5MatchesKOReaderSampling(t *testing.T) {
 }
 
 func TestKoSyncFilenameMD5(t *testing.T) {
+	t.Parallel()
 	if got := koSyncFilenameMD5("book.epub"); got != "03053ffc045564439ff7f2cabb3b58c5" {
 		t.Fatalf("filename MD5 = %s", got)
 	}
 }
 
 func TestExternalKoSyncProgress(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/syncs/progress/0123456789abcdef0123456789abcdef" || r.Header.Get("x-auth-user") != "reader" {
 			t.Fatalf("unexpected request: %s user=%q", r.URL.Path, r.Header.Get("x-auth-user"))

@@ -11,7 +11,8 @@
 // rendered — the queue buttons only appear when there is a queue, because a skip button that cannot skip is a lie.
 import { useRef } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { Pause, Play, SkipBack, SkipForward, Volume2, X } from "lucide-react";
+import { Icon } from "./icons";
+import { IconButton } from "./IconButton";
 import { SeekSlider } from "./SeekSlider";
 import styles from "./MiniPlayerBar.module.css";
 
@@ -103,27 +104,25 @@ export function MiniPlayerBar({
 
         <div className={styles.transport}>
           <div className={styles.buttons}>
-            <button
-              type="button"
-              className={styles.step}
-              aria-label="Previous track"
-              onClick={onPrevious}
+            <IconButton
+              icon="trackPrevious"
+              label="Previous track"
               disabled={onPrevious === undefined || !hasPrevious}
-            >
-              <SkipBack size={16} />
-            </button>
-            <button type="button" className={styles.play} aria-label={isPlaying ? "Pause" : "Play"} onClick={onTogglePlay}>
-              {isPlaying ? <Pause size={18} /> : <Play size={18} />}
-            </button>
-            <button
-              type="button"
-              className={styles.step}
-              aria-label="Next track"
-              onClick={onNext}
+              onClick={onPrevious}
+            />
+            <IconButton
+              icon={isPlaying ? "pause" : "play"}
+              variant="primary"
+              size="primary"
+              label={isPlaying ? "Pause" : "Play"}
+              onClick={onTogglePlay}
+            />
+            <IconButton
+              icon="trackNext"
+              label="Next track"
               disabled={onNext === undefined || !hasNext}
-            >
-              <SkipForward size={16} />
-            </button>
+              onClick={onNext}
+            />
           </div>
 
           <div className={styles.timeline}>
@@ -140,7 +139,7 @@ export function MiniPlayerBar({
         </div>
 
         <div className={styles.right}>
-          <Volume2 size={16} className={styles.volumeIcon} aria-hidden="true" />
+          <Icon name="speaker" size="inline" className={styles.volumeIcon} />
           <input
             type="range"
             className={styles.volume}
@@ -151,9 +150,7 @@ export function MiniPlayerBar({
             value={Math.round(volume * 100)}
             onChange={(event) => onVolume?.(Number(event.target.value) / 100)}
           />
-          <button type="button" className={styles.step} aria-label="Stop and close the player" onClick={onStop}>
-            <X size={16} />
-          </button>
+          <IconButton icon="close" label="Stop and close the player" tooltip="Stop and close" onClick={onStop} />
         </div>
       </div>
     );
@@ -173,12 +170,14 @@ export function MiniPlayerBar({
           <span className={styles.progressFill} style={{ width: `${Math.round(fraction * 100)}%` }} />
         </span>
       </button>
-      <button type="button" className={styles.control} aria-label={isPlaying ? "Pause" : "Play"} onClick={onTogglePlay}>
-        {isPlaying ? <Pause size={18} /> : <Play size={18} />}
-      </button>
-      <button type="button" className={styles.control} aria-label="Stop" onClick={onStop}>
-        <X size={18} />
-      </button>
+      <IconButton
+        icon={isPlaying ? "pause" : "play"}
+        variant="primary"
+        size="control"
+        label={isPlaying ? "Pause" : "Play"}
+        onClick={onTogglePlay}
+      />
+      <IconButton icon="close" label="Stop" onClick={onStop} />
     </div>
   );
 }

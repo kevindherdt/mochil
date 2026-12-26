@@ -14,6 +14,7 @@ import (
 )
 
 func TestKoReaderContinuePagination(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	books := make([]catalog.Book, 7)
 	positions := map[string]reading.Position{}

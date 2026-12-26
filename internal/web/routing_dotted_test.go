@@ -22,6 +22,7 @@ func dottedRouteServer(t *testing.T) http.Handler {
 // bookmark or a shared link did not, because the default branch treated any dotted path as a missing file
 // and answered the branded 404 instead of the app — which then routed it.
 func TestADottedAppRouteSurvivesAReload(t *testing.T) {
+	t.Parallel()
 	if !nextAppBuilt(t) {
 		// CI runs this suite without building the frontend, and there is no shell to answer with. The rule under
 		// test is the routing decision, which needs the shell present to be observable at all.
@@ -44,6 +45,7 @@ func TestADottedAppRouteSurvivesAReload(t *testing.T) {
 // The other half of the same rule: a request for a file that is not there must not be answered with the
 // shell. A script asking for a missing bundle has to get a 404, or the failure moves to a parse error.
 func TestAMissingAssetStillGetsTheBranded404(t *testing.T) {
+	t.Parallel()
 	handler := dottedRouteServer(t)
 	request := httptest.NewRequest(http.MethodGet, "/assets/next/assets/missing-abc123.js", nil)
 	request.Header.Set("Sec-Fetch-Dest", "script")
@@ -59,6 +61,7 @@ func TestAMissingAssetStillGetsTheBranded404(t *testing.T) {
 // to 404 through the same extension rule. They also must not be cached as immutable, since their names do
 // not change between deploys.
 func TestBuiltRootFilesAreServedAndRevalidated(t *testing.T) {
+	t.Parallel()
 	handler := dottedRouteServer(t)
 	for _, name := range []string{"/favicon.svg", "/icons.svg"} {
 		if !fileExistsInFS(staticFiles, "static/next"+name) {
@@ -78,6 +81,7 @@ func TestBuiltRootFilesAreServedAndRevalidated(t *testing.T) {
 // The validator has to be a valid ETag and it has to be honoured: this served the whole file again on
 // every revalidation.
 func TestNextAssetSendsAValidETagAndAnswers304(t *testing.T) {
+	t.Parallel()
 	handler := dottedRouteServer(t)
 	first := httptest.NewRecorder()
 	handler.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/favicon.svg", nil))

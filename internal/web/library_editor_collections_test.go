@@ -30,6 +30,7 @@ func collectionsOf(t *testing.T, server *multiServer, id string) []string {
 }
 
 func TestPickedBooksCanBeAddedToAndRemovedFromACollectionInOneGo(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	server.collections, _ = newCollectionStore("")
 	code, reply := collectionCall(t, server, `{"library":"books","name":"Favourites","ids":["a1","a2","n1"]}`)
@@ -58,6 +59,7 @@ func TestPickedBooksCanBeAddedToAndRemovedFromACollectionInOneGo(t *testing.T) {
 }
 
 func TestACollectionThatFillsItselfCannotBeChangedByHand(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	server.collections, _ = newCollectionStore("")
 	smart, _ := server.collections.create(server.readingAccount(httptest.NewRequest(http.MethodGet, "/", nil)), "Dune things", "books", &collectionRule{Query: "dune"})
@@ -70,6 +72,7 @@ func TestACollectionThatFillsItselfCannotBeChangedByHand(t *testing.T) {
 }
 
 func TestACollectionNeedsBooksAndAName(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	server.collections, _ = newCollectionStore("")
 	for _, body := range []string{`{"library":"books","name":"x","ids":[]}`, `{"library":"books","name":" ","ids":["a1"]}`, `{"library":"books","name":"` + strings.Repeat("n", 81) + `","ids":["a1"]}`} {
@@ -80,6 +83,7 @@ func TestACollectionNeedsBooksAndAName(t *testing.T) {
 }
 
 func TestEditorShowsWhereEachBookStandsWithTheHardcoverSync(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	server.hardcoverMatches.put(hardcoverMatch{Library: "books", Book: "a1", Title: "Dune", HardcoverID: "1", HardcoverTitle: "Dune", HardcoverAuthors: []string{"Frank Herbert"}, How: "matched", Result: "added", At: 1700000000})
 	server.hardcoverMatches.put(hardcoverMatch{Library: "books", Book: "a2", Title: "Dune Messiah", HardcoverID: "2", HardcoverTitle: "Dune Messiah", How: "linked", Doubt: "Several Hardcover books have this title and author.", At: 1700000000})

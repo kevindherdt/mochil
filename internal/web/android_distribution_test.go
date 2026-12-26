@@ -15,6 +15,7 @@ import (
 )
 
 func TestAndroidAppDownloadServesConfiguredAPK(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "mochil.apk")
 	if err := os.WriteFile(path, []byte("signed-apk"), 0o600); err != nil {
 		t.Fatal(err)
@@ -36,6 +37,7 @@ func TestAndroidAppDownloadServesConfiguredAPK(t *testing.T) {
 }
 
 func TestAndroidAppDownloadIsUnavailableWithoutConfiguredFile(t *testing.T) {
+	t.Parallel()
 	server := &multiServer{}
 	response := httptest.NewRecorder()
 	server.androidAppDownload(response, httptest.NewRequest(http.MethodGet, "/api/android/app.apk", nil))
@@ -47,6 +49,7 @@ func TestAndroidAppDownloadIsUnavailableWithoutConfiguredFile(t *testing.T) {
 // A cached "you are up to date" is indistinguishable from a broken update check, so the answer must
 // never be stored by anything between the server and the phone.
 func TestAndroidAppInfoIsNeverCached(t *testing.T) {
+	t.Parallel()
 	server := &multiServer{cfg: MultiConfig{AndroidAPK: "/configured/app.apk"}}
 	response := httptest.NewRecorder()
 	server.androidAppInfo(response, httptest.NewRequest(http.MethodGet, "/api/android/v1/app", nil))
@@ -56,6 +59,7 @@ func TestAndroidAppInfoIsNeverCached(t *testing.T) {
 }
 
 func TestAndroidAppInfo(t *testing.T) {
+	t.Parallel()
 	server := &multiServer{cfg: MultiConfig{AndroidAPK: "/configured/app.apk"}}
 	response := httptest.NewRecorder()
 	server.androidAppInfo(response, httptest.NewRequest(http.MethodGet, "/api/android/v1/app", nil))
@@ -87,6 +91,7 @@ func TestAndroidAppInfo(t *testing.T) {
 // There is one source now. This pins both ends: Gradle must derive its labels from VERSION, and the number
 // the server advertises must be the one the release carries.
 func TestAndroidAppInfoMatchesTheAppThatIsActuallyBuilt(t *testing.T) {
+	t.Parallel()
 	gradlePath := filepath.Join("..", "..", "android", "app", "build.gradle.kts")
 	gradle, err := os.ReadFile(gradlePath)
 	if err != nil {

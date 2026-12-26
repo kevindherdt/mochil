@@ -267,7 +267,10 @@ func themedShellForAccount(document, palette, mode, account string) string {
 		backgrounds = appconfig.ThemeBackgroundLight
 	}
 	if background, ok := backgrounds[palette]; ok {
-		document = strings.Replace(document, `content="#2b1e3a"`, `content="`+template.HTMLEscapeString(background)+`"`, 1)
+		// The shipped documents carry the default theme's dark background; read that value from the generated token
+		// tables rather than repeating it here, so retuning the default palette cannot break the swap silently.
+		shipped := appconfig.ThemeBackground[appconfig.DefaultTheme]
+		document = strings.Replace(document, `content="`+template.HTMLEscapeString(shipped)+`"`, `content="`+template.HTMLEscapeString(background)+`"`, 1)
 	}
 	return document
 }

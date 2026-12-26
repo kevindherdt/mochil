@@ -12,6 +12,7 @@ import (
 // Open registration answered 201 for any free name, including the name of a Mochil account that had not yet signed in
 // from KOReader: whoever registered first held the sync key for that person's positions.
 func TestOpenRegistrationCannotClaimAMochilUsername(t *testing.T) {
+	t.Parallel()
 	store, err := newKoSyncStore(filepath.Join(t.TempDir(), "kosync.json"), true)
 	if err != nil {
 		t.Fatal(err)
@@ -31,6 +32,7 @@ func TestOpenRegistrationCannotClaimAMochilUsername(t *testing.T) {
 
 // Deleting an account left its KOSync key and reading history behind, so the old credential kept working.
 func TestDeletingAKoSyncUserRemovesItsKeyAndPositions(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "kosync.json")
 	store, err := newKoSyncStore(path, false)
 	if err != nil {
@@ -54,6 +56,7 @@ func TestDeletingAKoSyncUserRemovesItsKeyAndPositions(t *testing.T) {
 // A password reset has to end the old password's derived key, without throwing the positions away and without
 // leaving the account unable to sync again. Its name is reserved to it, so a cleared key could never be re-issued.
 func TestAResetReKeysToTheNewPasswordAndKeepsProgress(t *testing.T) {
+	t.Parallel()
 	store, err := newKoSyncStore(filepath.Join(t.TempDir(), "kosync.json"), false)
 	if err != nil {
 		t.Fatal(err)
@@ -88,6 +91,7 @@ func md5Hex(t *testing.T, password string) string {
 // This store authorises on its own key hash, so a disabled Mochil account kept reading and writing its positions with
 // the key it already held. An administrator's disable has to reach the device.
 func TestADisabledAccountCannotSyncWithAKeyThatStillMatches(t *testing.T) {
+	t.Parallel()
 	store, err := newKoSyncStore(filepath.Join(t.TempDir(), "kosync.json"), false)
 	if err != nil {
 		t.Fatal(err)

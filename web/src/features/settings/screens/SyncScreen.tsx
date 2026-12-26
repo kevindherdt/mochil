@@ -8,7 +8,8 @@
 // kosync.password must be configured together", "kosync.server_url must be an absolute HTTP or HTTPS URL…" — so a
 // failed save shows the server's message verbatim.
 import { useState } from "react";
-import { Async, Button, Card, Heading, Inline, Page, PillRow, Stack, Text, TextField, Switch } from "../../../ui";
+import { Async, Button, EmptyState, FilterChips, IconButton, Inline, Page, PageTitle, Stack, Switch, Text, TextField } from "../../../ui";
+import { Group, Row } from "../../../ui";
 import { useSession } from "../../auth/useSession";
 import { useSaveSync, useSync } from "../useSync";
 import { fetchKoReaderPlugin, saveArchive, SYNC_PROVIDERS, type SyncProvider, type SyncSettings } from "../api/sync";
@@ -19,10 +20,10 @@ export function SyncScreen() {
   return (
     <Page>
       <Stack gap={24}>
-        <Heading level={1}>Reading sync</Heading>
+        <PageTitle>Reading sync</PageTitle>
         {/* The plugin is per account, not per server, so it is offered to everyone rather than only to the administrator
             who happens to own the settings above. */}
-        <PluginCard />
+        <PluginSection />
         <Async query={session}>{(me) => <SyncBody isAdministrator={me.role === "administrator"} />}</Async>
       </Stack>
     </Page>
@@ -33,7 +34,7 @@ export function SyncScreen() {
  *
  *  It was reachable at `POST /api/koreader/plugin.zip` and nowhere in the app, so the only way to get it was to know the
  *  endpoint existed. Installing is a folder drop into KOReader's `plugins/`, which the caption says. */
-function PluginCard() {
+function PluginSection() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -53,27 +54,33 @@ function PluginCard() {
   };
 
   return (
-    <Card>
-      <Stack gap={12}>
-        <Heading level={2}>The KOReader plugin</Heading>
-        <Text muted size="13">
-          Adds this server to KOReader: browse the library, open a book, and keep its reading position in step.
-          The archive is made for your account and already knows this server, so do not share it.
-        </Text>
-        <Text muted size="13">
-          Unzip it into KOReader&apos;s{" "}
-          <code>koreader/plugins/</code> folder as{" "}
-          <code>mochil.koplugin</code>, then restart KOReader.
-        </Text>
-        <Inline gap={12}>
-          <Button onClick={download} disabled={busy}>
-            {busy ? "Preparing…" : "Download plugin"}
-          </Button>
-          {done && <Text size="13">Saved as mochil.koplugin.zip.</Text>}
-        </Inline>
-        {error !== "" && <Text size="13" tone="error">{error}</Text>}
-      </Stack>
-    </Card>
+    <Group title="The KOReader plugin">
+      <Row>
+        <Stack gap={12}>
+          <Text muted size="13">
+            Adds this server to KOReader: browse the library, open a book, and keep its reading position in step.
+            The archive is made for your account and already knows this server, so do not share it.
+          </Text>
+          <Text muted size="13">
+            Unzip it into KOReader&apos;s{" "}
+            <code>koreader/plugins/</code> folder as{" "}
+            <code>mochil.koplugin</code>, then restart KOReader.
+          </Text>
+          <Inline gap={12}>
+            <IconButton
+              icon="download"
+              variant="primary"
+              label="Download plugin"
+              tooltip="Download plugin"
+              busy={busy}
+              onClick={download}
+            />
+            {done && <Text size="13">Saved as mochil.koplugin.zip.</Text>}
+          </Inline>
+          {error !== "" && <Text size="13" tone="error">{error}</Text>}
+        </Stack>
+      </Row>
+    </Group>
   );
 }
 
@@ -86,12 +93,12 @@ function SyncBody({ isAdministrator }: { isAdministrator: boolean }) {
   const [saved, setSaved] = useState(false);
 
   if (!isAdministrator) {
-    return <Text muted>Only an administrator can change reading sync on this server.</Text>;
+    return <EmptyState message="Only an administrator can change reading sync on this server." />;
   }
 
   return (
     <Stack gap={24}>
-      <Text muted>
+      <Text size="13" muted>
         Keeps reading position in step between KOReader on your devices and this server.
       </Text>
 
@@ -112,63 +119,65 @@ function SyncBody({ isAdministrator }: { isAdministrator: boolean }) {
             setDraft({ ...current, ...next });
           };
           return (
-            <Stack gap={16}>
-              <Card>
-                <Stack gap={12}>
-                  <Heading level={2}>Where progress lives</Heading>
-                  <PillRow
-                    items={SYNC_PROVIDERS}
-                    activeId={current.provider}
-                    onSelect={(id) => patch({ provider: id as SyncProvider, enabled: id !== "disabled" })}
-                  />
-                  <Text size="11" muted>
-                    This server keeps its own sync service, so devices can point here. Choose another server if you
-                    already run one; Off stops syncing entirely.
-                  </Text>
-                  {current.effectiveUsername !== "" && current.provider !== "external" && (
-                    <Text size="11" muted>Devices sign in as {current.effectiveUsername}.</Text>
-                  )}
-                </Stack>
-              </Card>
-
-              {external && (
-                <Card>
+            <Stack gap={24}>
+              <Group title="Where progress lives">
+                <Row>
                   <Stack gap={12}>
-                    <Heading level={2}>The other server</Heading>
-                    <TextField
-                      label="Server URL"
-                      value={current.serverUrl}
-                      placeholder="https://sync.example.com"
-                      autoComplete="off"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      onChange={(event) => patch({ serverUrl: event.target.value })}
-                    />
-                    <TextField
-                      label="Username"
-                      value={current.username}
-                      autoComplete="off"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      onChange={(event) => patch({ username: event.target.value })}
-                    />
-                    <TextField
-                      label={current.passwordConfigured ? "Password (saved — type a new one to replace it)" : "Password"}
-                      type="password"
-                      value={newPassword}
-                      autoComplete="new-password"
-                      onChange={(event) => setNewPassword(event.target.value)}
+                    <FilterChips
+                      label="Sync provider"
+                      items={SYNC_PROVIDERS}
+                      activeId={current.provider}
+                      onSelect={(id) => patch({ provider: id as SyncProvider, enabled: id !== "disabled" })}
                     />
                     <Text size="11" muted>
-                      A username and password must be set together; leaving the password blank keeps the saved one.
+                      This server keeps its own sync service, so devices can point here. Choose another server if you
+                      already run one; Off stops syncing entirely.
                     </Text>
+                    {current.effectiveUsername !== "" && current.provider !== "external" && (
+                      <Text size="11" muted>Devices sign in as {current.effectiveUsername}.</Text>
+                    )}
                   </Stack>
-                </Card>
+                </Row>
+              </Group>
+
+              {external && (
+                <Group title="The other server">
+                  <Row>
+                    <Stack gap={12}>
+                      <TextField
+                        label="Server URL"
+                        value={current.serverUrl}
+                        placeholder="https://sync.example.com"
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        onChange={(event) => patch({ serverUrl: event.target.value })}
+                      />
+                      <TextField
+                        label="Username"
+                        value={current.username}
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        onChange={(event) => patch({ username: event.target.value })}
+                      />
+                      <TextField
+                        label={current.passwordConfigured ? "Password (saved — type a new one to replace it)" : "Password"}
+                        type="password"
+                        value={newPassword}
+                        autoComplete="new-password"
+                        onChange={(event) => setNewPassword(event.target.value)}
+                      />
+                      <Text size="11" muted>
+                        A username and password must be set together; leaving the password blank keeps the saved one.
+                      </Text>
+                    </Stack>
+                  </Row>
+                </Group>
               )}
 
-              <Card>
-                <Stack gap={12}>
-                  <Heading level={2}>This server</Heading>
+              <Group title="This server">
+                <Row>
                   <Inline gap={12} align="center">
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <Stack gap={4}>
@@ -184,6 +193,8 @@ function SyncBody({ isAdministrator }: { isAdministrator: boolean }) {
                       label="Allow new devices to register"
                     />
                   </Inline>
+                </Row>
+                <Row>
                   <Inline gap={12} align="center">
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <Stack gap={4}>
@@ -199,9 +210,13 @@ function SyncBody({ isAdministrator }: { isAdministrator: boolean }) {
                       label="Follow progress from the web reader"
                     />
                   </Inline>
-                  {current.database !== "" && <Text size="11" muted>Sync data: {current.database}</Text>}
-                </Stack>
-              </Card>
+                </Row>
+                {current.database !== "" && (
+                  <Row>
+                    <Text size="11" muted>Sync data: {current.database}</Text>
+                  </Row>
+                )}
+              </Group>
 
               <Inline gap={8}>
                 <Button
@@ -238,7 +253,7 @@ function SyncBody({ isAdministrator }: { isAdministrator: boolean }) {
                     saving.reset();
                   }}
                 >
-                  Discard changes
+                  Cancel
                 </Button>
               </Inline>
             </Stack>

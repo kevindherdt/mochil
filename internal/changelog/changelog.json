@@ -2,6 +2,55 @@
   "entries": [
     {
       "component": "android",
+      "version": "0.2.26",
+      "date": "2026-12-26",
+      "new": [
+        "Jellyfin servers connected in Mochil appear as one grouped entry with their own sections on phone and TV.",
+        "Every theme has its own distinct colours, matching the web app."
+      ],
+      "fixed": [
+        "TV: focus and screen state are kept more reliably, and opening a connected library no longer shows videos from the previous one.",
+        "Video progress recovers when another device has saved a newer position, and saving no longer blocks the screen."
+      ]
+    },
+    {
+      "component": "web",
+      "version": "0.2.26",
+      "date": "2026-12-26",
+      "new": [
+        "Redesigned web app: artwork-first cards with titles underneath, a new Discover page with one row for everything in progress, new detail pages, a full-width dock on phones, and icons in place of long button labels.",
+        "Every theme has its own distinct colours.",
+        "Libraries load more by themselves as you scroll.",
+        "Connected Jellyfin servers get their own page with sections, favorites and an All or Unwatched filter. Videos can be marked watched or unwatched.",
+        "Choose the version, audio track and subtitles before you press Play. Settings, Playback has your own default languages and the choices remembered per show."
+      ],
+      "fixed": [
+        "iPhone: fullscreen uses the native player, subtitles stay visible there, and playback resumes after a pause.",
+        "Video starts when you press Play, recovers once by itself after a stream error and then offers Retry, and player menus stay open while you use them.",
+        "Library filters, counts, Back buttons and favorite and watched buttons no longer show old state."
+      ]
+    },
+    {
+      "component": "server",
+      "version": "0.2.26",
+      "date": "2026-12-26",
+      "new": [
+        "Jellyfin as a server-side source: connect a Jellyfin server with a password or Quick Connect, and its films and shows appear next to your own libraries, with artwork, favorites, watched state and resume kept in step with that server.",
+        "Subtitles stored inside Jellyfin videos are extracted by Mochil and loaded in small pieces around the playing position, so the first line no longer waits for the whole file.",
+        "Audio and subtitle languages are remembered per account, with a separate choice per show or film.",
+        "Recently added shows what was really added in the last 30 days, across all media."
+      ],
+      "fixed": [
+        "Watched, unwatched and progress updates are applied in order, and marking a video unwatched also clears a nearly finished position.",
+        "KOReader: a saved progress update returns the time that was stored, and book-sync updates that arrive during a sync pass are no longer left waiting.",
+        "Read-along narration on one server no longer stops or answers another server's prepared audio."
+      ],
+      "performance": [
+        "Video conversion checks only for the next segment instead of rescanning the whole folder."
+      ]
+    },
+    {
+      "component": "android",
       "version": "0.2.25",
       "date": "2026-12-21",
       "new": [

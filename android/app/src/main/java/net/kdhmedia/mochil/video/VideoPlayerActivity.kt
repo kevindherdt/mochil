@@ -1,7 +1,6 @@
 package net.kdhmedia.mochil.video
 
 import android.app.PictureInPictureParams
-import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Bundle
@@ -38,33 +37,33 @@ import net.kdhmedia.mochil.jellyfin.jellyfinVideoSources
 import net.kdhmedia.mochil.diagnostics.PerformanceDiagnostics
 import net.kdhmedia.mochil.isTelevisionDevice
 import net.kdhmedia.mochil.playback.shouldPersistPeriodicProgress
-import net.kdhmedia.mochil.video.source.VideoPlaybackVersion
 import net.kdhmedia.mochil.webdav.BoboMediaDataSourceFactory
 
 @OptIn(markerClass = [UnstableApi::class])
 class VideoPlayerActivity : ComponentActivity() {
-    private var player: ExoPlayer? = null
+    internal var player: ExoPlayer? = null
     private var progressJob: Job? = null
     private var bufferingJob: Job? = null
     private var reconnectJob: Job? = null
     private var libraryId = ""
     private var itemId = ""
-    private var playbackEntries: List<VideoPlaybackEntry> = emptyList()
-    private var activeIndex = 0
+    internal var playbackEntries: List<VideoPlaybackEntry> = emptyList()
+    internal var activeIndex = 0
     private var deviceCredential: net.kdhmedia.mochil.auth.DeviceCredential? = null
-    private lateinit var playerOverlay: VideoPlayerOverlay
+    internal lateinit var playerOverlay: VideoPlayerOverlay
     private lateinit var playerView: PlayerView
     private lateinit var scrubPreview: VideoScrubPreviewView
     private val scrubController by lazy {
         VideoScrubController(lifecycleScope, BoundedLruCache(maxEntries = 24)) { seconds, bitmap -> scrubPreview.showFrame(seconds, bitmap) }
     }
-    private var closeRequested = false
-    private val jellyfinProgress by lazy { JellyfinPlaybackProgress(jellyfinVideoSources(applicationContext)) }
+    internal var closeRequested = false
+    internal val jellyfinProgress by lazy { JellyfinPlaybackProgress(jellyfinVideoSources(applicationContext)) }
 
-    private val progressReporter by lazy {
+    private val progressReporterDelegate = lazy {
         VideoProgressReporter(lifecycleScope, journal = deviceCredential?.let { videoProgressJournalOrNull(this, it) },
             onPersistenceFailure = { PerformanceDiagnostics.record("storage", "video_progress_save_failed") })
     }
+    private val progressReporter by progressReporterDelegate
     private val recovery = VideoPlaybackRecovery()
     private val seekOrigin = VideoSeekOrigin()
 
@@ -329,49 +328,6 @@ class VideoPlayerActivity : ComponentActivity() {
         showTrackSelection("Subtitle track", C.TRACK_TYPE_TEXT, allowDisable = true)
     }
 
-    /**
-     * The copies of what is playing, as the queue already carried them: no round trip, because the play session that
-     * produced these links is the one running now.
-     */
-    private fun showVersions() {
-        val index = player?.currentMediaItemIndex ?: activeIndex
-        val entry = playbackEntries.getOrNull(index) ?: return
-        val versions = videoEntryVersions(entry)
-        if (versions.none { it.playable && it.url.isNotBlank() }) {
-            playerOverlay.showMessage("The server listed no other copy of this title.")
-            return
-        }
-        playerOverlay.showVersions(versions, onPick = ::switchVersion)
-    }
-
-    /**
-     * Plays another copy of the same title from where the person was.
-     *
-     * The player is restarted on a queue whose current entry is the chosen copy instead of swapping the media item
-     * underneath it: the queue's headers are scoped to their origins when the player is built, and the restarted player
-     * scopes the chosen copy's own headers with that same code. [VideoVersionChoices] remembers the pick, so the details
-     * page preselects it next time and the one copy that failed is not offered first again.
-     */
-    private fun switchVersion(version: VideoPlaybackVersion) {
-        val current = player ?: return
-        val index = current.currentMediaItemIndex.coerceIn(playbackEntries.indices)
-        val position = current.currentPosition.coerceAtLeast(0L)
-        val queue = videoVersionSwitch(playbackEntries, index, version.id, position) ?: return
-        val entry = queue.entries[index]
-        VideoVersionChoices(this).remember(entry.libraryId, entry.itemId, version.id)
-        PerformanceDiagnostics.record("playback", "video_version_switch")
-        closeRequested = true
-        saveProgress()
-        jellyfinProgress.finish()
-        startActivity(
-            Intent(this, VideoPlayerActivity::class.java)
-                .putExtra(EXTRA_QUEUE, encodeVideoPlaybackQueue(queue))
-                .putExtra(EXTRA_LOCAL, intent.getBooleanExtra(EXTRA_LOCAL, false)),
-        )
-        releasePlayer()
-        finish()
-    }
-
     private fun showTrackSelection(title: String, type: Int, allowDisable: Boolean) {
         val current = player ?: return
         if (current.currentTracks.groups.none { it.type == type && it.isSupported }) {
@@ -423,7 +379,7 @@ class VideoPlayerActivity : ComponentActivity() {
         if (isInPictureInPictureMode) playerView.hideController()
     }
 
-    private fun saveProgress() {
+    internal fun saveProgress() {
         val current = player ?: return
         val entry = playbackEntries.getOrNull(current.currentMediaItemIndex) ?: return
         val position = current.currentPosition.coerceAtLeast(0L)
@@ -455,7 +411,7 @@ class VideoPlayerActivity : ComponentActivity() {
         finish()
     }
 
-    private fun releasePlayer() {
+    internal fun releasePlayer() {
         hideScrubPreview()
         progressJob?.cancel()
         progressJob = null
@@ -497,6 +453,9 @@ class VideoPlayerActivity : ComponentActivity() {
 
     override fun onDestroy() {
         releasePlayer()
+        // Let any queued save (including the final save taken by closePlayer/onPause) drain before the
+        // writer stops; cancelling lifecycleScope must not swallow it.
+        if (progressReporterDelegate.isInitialized()) progressReporter.close()
         super.onDestroy()
     }
 

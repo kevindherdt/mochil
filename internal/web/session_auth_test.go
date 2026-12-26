@@ -17,6 +17,7 @@ import (
 )
 
 func TestWebUsesSessionLoginWithoutBasicChallenge(t *testing.T) {
+	t.Parallel()
 	handler := authenticatedMulti(t)
 	request := httptest.NewRequest(http.MethodGet, "/", nil)
 	request.SetBasicAuth("reader", "secret")
@@ -31,6 +32,7 @@ func TestWebUsesSessionLoginWithoutBasicChallenge(t *testing.T) {
 }
 
 func TestProcessHealthDoesNotRequireCredentials(t *testing.T) {
+	t.Parallel()
 	handler := authenticatedMulti(t)
 	request := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	response := httptest.NewRecorder()
@@ -44,6 +46,7 @@ func TestProcessHealthDoesNotRequireCredentials(t *testing.T) {
 }
 
 func TestSessionAndBasicAuthAttachStableRequestIdentity(t *testing.T) {
+	t.Parallel()
 	authenticate := func(username, password string) (accounts.Identity, bool) {
 		if username == "reader" && password == "secret" {
 			return accounts.Identity{ID: "acct_stable", Username: "reader", Role: accounts.RoleUser}, true
@@ -82,6 +85,7 @@ func TestSessionAndBasicAuthAttachStableRequestIdentity(t *testing.T) {
 }
 
 func TestDisabledIdentityRevokesExistingBrowserSession(t *testing.T) {
+	t.Parallel()
 	active := true
 	identity := accounts.Identity{ID: "acct_reader", Username: "reader", Role: accounts.RoleUser}
 	auth := newSessionAuthWith("bootstrap", "recovery", func(username, password string) (accounts.Identity, bool) {
@@ -102,6 +106,7 @@ func TestDisabledIdentityRevokesExistingBrowserSession(t *testing.T) {
 }
 
 func TestLoginCreatesSecureSessionAndLogoutInvalidatesIt(t *testing.T) {
+	t.Parallel()
 	handler := authenticatedMulti(t)
 	form := url.Values{"username": {"reader"}, "password": {"secret"}, "next": {"/api/libraries"}}
 	request := loginPOST(t, handler, form)
@@ -142,6 +147,7 @@ func TestLoginCreatesSecureSessionAndLogoutInvalidatesIt(t *testing.T) {
 }
 
 func TestSessionContinuityPreservesLoginAcrossHandlerReplacement(t *testing.T) {
+	t.Parallel()
 	continuity := NewSessionContinuity()
 	first := continuity.wrap("reader", "secret", nil, nil, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }), func(*http.Request) bool { return false })
 	login := loginPOST(t, first, url.Values{"username": {"reader"}, "password": {"secret"}})
@@ -163,6 +169,7 @@ func TestSessionContinuityPreservesLoginAcrossHandlerReplacement(t *testing.T) {
 }
 
 func TestOPDSRetainsBasicAuthForReaderClients(t *testing.T) {
+	t.Parallel()
 	handler := authenticatedMulti(t)
 	request := httptest.NewRequest(http.MethodGet, "/opds", nil)
 	response := httptest.NewRecorder()
@@ -181,6 +188,7 @@ func TestOPDSRetainsBasicAuthForReaderClients(t *testing.T) {
 }
 
 func TestBasicAuthRateLimitCannotBeBypassedWithForwardedAddress(t *testing.T) {
+	t.Parallel()
 	handler := newSessionAuth("reader", "secret").wrap(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }), func(*http.Request) bool { return false })
 	for attempt := 0; attempt < 10; attempt++ {
 		request := httptest.NewRequest(http.MethodGet, "/opds", nil)
@@ -205,6 +213,7 @@ func TestBasicAuthRateLimitCannotBeBypassedWithForwardedAddress(t *testing.T) {
 }
 
 func TestLoginPageDoesNotRenderConfiguredCredentials(t *testing.T) {
+	t.Parallel()
 	handler := authenticatedMulti(t)
 	request := httptest.NewRequest(http.MethodGet, "/login", nil)
 	response := httptest.NewRecorder()
@@ -222,6 +231,7 @@ func TestLoginPageDoesNotRenderConfiguredCredentials(t *testing.T) {
 }
 
 func TestLoginRejectsMissingCSRFAndExternalNext(t *testing.T) {
+	t.Parallel()
 	handler := authenticatedMulti(t)
 	form := url.Values{"username": {"reader"}, "password": {"secret"}, "next": {"https://evil.example/"}}
 	request := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
@@ -265,6 +275,7 @@ func loginPOST(t *testing.T, handler http.Handler, form url.Values) *http.Reques
 }
 
 func TestLoginTokenWorksWithoutCookiesAndCannotBeReplayed(t *testing.T) {
+	t.Parallel()
 	handler := authenticatedMulti(t)
 	form := url.Values{"username": {"reader"}, "password": {"secret"}}
 	request := loginPOST(t, handler, form)
@@ -288,6 +299,7 @@ func TestLoginTokenWorksWithoutCookiesAndCannotBeReplayed(t *testing.T) {
 }
 
 func TestLoginTokenIsNotCoupledToProxyOrBrowserOriginHeaders(t *testing.T) {
+	t.Parallel()
 	handler := authenticatedMulti(t)
 	request := loginPOST(t, handler, url.Values{"username": {"reader"}, "password": {"secret"}})
 	request.Header.Set("Origin", "https://attacker.example")
@@ -300,6 +312,7 @@ func TestLoginTokenIsNotCoupledToProxyOrBrowserOriginHeaders(t *testing.T) {
 }
 
 func TestLoginAcceptsSameOriginBrowserSignalBehindRewrittenProxyHost(t *testing.T) {
+	t.Parallel()
 	handler := authenticatedMulti(t)
 	request := loginPOST(t, handler, url.Values{"username": {"reader"}, "password": {"secret"}})
 	request.Host = "internal-service:8080"
@@ -328,6 +341,7 @@ func authenticatedMulti(t *testing.T) http.Handler {
 }
 
 func TestRememberMeKeepsTheSessionForAMonthAndOtherwiseTwelveHours(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		remember string
 		want     time.Duration
@@ -351,6 +365,7 @@ func TestRememberMeKeepsTheSessionForAMonthAndOtherwiseTwelveHours(t *testing.T)
 }
 
 func TestLoginPageIgnoresTheRetiredLoginBackgroundSetting(t *testing.T) {
+	t.Parallel()
 	config := []byte(`{"appearance":{"login_background":"spines"},"libraries":[]}`)
 	handler, err := NewMulti(MultiConfig{Username: "reader", Password: "secret",
 		ConfigJSON: func() ([]byte, error) { return config, nil },

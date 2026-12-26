@@ -38,6 +38,7 @@ func newAudioCollectionTestServer(t *testing.T) *multiServer {
 }
 
 func TestAudioPlaylistDownloadStreamsStoredTracks(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "First.mp3"), []byte("first track"), 0o600); err != nil {
 		t.Fatal(err)
@@ -94,6 +95,7 @@ func (w *failOnCentralDirectoryWriter) Write(p []byte) (int, error) {
 	return w.ResponseRecorder.Write(p)
 }
 
+// Serial: this shares the process-wide two-slot audioArchiveSlots limit with two parallel download tests.
 func TestAudioArchiveAbortsWhenZipCloseFails(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "Track.mp3"), []byte("track bytes"), 0o600); err != nil {
@@ -134,6 +136,7 @@ func TestAudioArchiveAbortsWhenZipCloseFails(t *testing.T) {
 }
 
 func TestAudioCollectionQueueStartsEmpty(t *testing.T) {
+	t.Parallel()
 	m := newAudioCollectionTestServer(t)
 	response := httptest.NewRecorder()
 	m.apiAudioQueue(response, httptest.NewRequest(http.MethodGet, "/api/audio-queue", nil))
@@ -143,6 +146,7 @@ func TestAudioCollectionQueueStartsEmpty(t *testing.T) {
 }
 
 func TestAudioCollectionCreatesAndListsPlaylist(t *testing.T) {
+	t.Parallel()
 	m := newAudioCollectionTestServer(t)
 	create := httptest.NewRecorder()
 	m.apiAudioPlaylists(create, httptest.NewRequest(http.MethodPost, "/api/audio-playlists", strings.NewReader(`{"name":"Commute"}`)))
@@ -158,6 +162,7 @@ func TestAudioCollectionCreatesAndListsPlaylist(t *testing.T) {
 }
 
 func TestAudioCollectionRejectsUnknownFavorite(t *testing.T) {
+	t.Parallel()
 	m := newAudioCollectionTestServer(t)
 	response := httptest.NewRecorder()
 	body := `{"library_id":"music","item_id":"missing","favorite":true}`
@@ -168,6 +173,7 @@ func TestAudioCollectionRejectsUnknownFavorite(t *testing.T) {
 }
 
 func TestAudioCollectionPreservesInvalidPlaylistEntryError(t *testing.T) {
+	t.Parallel()
 	m := newAudioCollectionTestServer(t)
 	response := httptest.NewRecorder()
 	m.apiAudioPlaylists(response, httptest.NewRequest(http.MethodPost, "/api/audio-playlists/Commute", strings.NewReader(`{`)))

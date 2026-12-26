@@ -26,19 +26,21 @@
 // performs the rename; the server's move is a filesystem rename, so a moved note is reachable only through its new
 // path until a link is edited. Better to say so here than to let it surprise someone mid-vault-reorganise.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, FilePlus, FolderPlus, Pencil, Trash2 } from "lucide-react";
 import {
   Page,
   Stack,
   Inline,
   Text,
-  Heading,
   Button,
   TextField,
   TextArea,
+  PageHeader,
+  PageTitle,
   SearchField,
+  ResizeHandle,
   Async,
   EmptyState,
+  Icon,
   IconButton,
   ContextMenu,
   type ContextMenuItem,
@@ -86,7 +88,7 @@ export function NotesScreen() {
     return (
       <Page>
         <Stack gap={16}>
-          <Heading level={1}>Notes</Heading>
+          <PageHeader title="Notes" />
           <EmptyState message="No vault library is set up on this server. Add one in Settings → Libraries — a folder of markdown files, which is what an Obsidian vault is." />
         </Stack>
       </Page>
@@ -313,14 +315,14 @@ function NotesScreenBody({ library }: { library: string }) {
   /** What a row's context menu offers. "Here" means inside this folder, or beside this note. */
   const menuRequest = (chosen: { x: number; y: number; target: NoteRowTarget }) => {
     const items: ContextMenuItem[] = [
-      { id: "new-note", label: "New note here", icon: <FilePlus size={14} aria-hidden="true" /> },
-      { id: "new-folder", label: "New folder here", icon: <FolderPlus size={14} aria-hidden="true" /> },
-      { id: "rename", label: "Rename", section: "This row", icon: <Pencil size={14} aria-hidden="true" /> },
+      { id: "new-note", label: "New note here", icon: <Icon name="newNote" size="inline" /> },
+      { id: "new-folder", label: "New folder here", icon: <Icon name="newFolder" size="inline" /> },
+      { id: "rename", label: "Rename", section: "This row", icon: <Icon name="rename" size="inline" /> },
       {
         id: "delete",
         label: chosen.target.kind === "note" ? "Delete note" : "Delete folder",
         danger: true,
-        icon: <Trash2 size={14} aria-hidden="true" />,
+        icon: <Icon name="delete" size="inline" />,
       },
     ];
     return {
@@ -373,19 +375,15 @@ function NotesScreenBody({ library }: { library: string }) {
     const location = isNew ? (newFolder === "" ? "Vault root" : newFolder) : folderOf(selection.page.path) || "Vault root";
     return (
       <Stack gap={16}>
-        {/* Sticky, because a long note scrolls for screens and the actions must not scroll away with it. */}
-        <div style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--color-bg)", paddingBottom: "var(--space-8)" }}>
-          <Inline justify="space-between" align="center">
-            <Stack gap={4}>
-              <Heading>{heading}</Heading>
-              <Text size="12" muted>
-                {location}
-                {dirty && !isNew ? " · unsaved changes" : ""}
-              </Text>
-            </Stack>
-            {/* One action cluster, in the order the reader needs them: keep the work, then change the mode, then
-                destroy. Delete used to sit alone under the body, screens away from Edit and next to the Save button
-                it must never be mistaken for. */}
+        {variant !== "desktop" && (
+          <Inline gap={8}>
+            <IconButton icon="back" label="Back" tooltip="Back" onClick={close} />
+          </Inline>
+        )}
+        <PageHeader
+          title={heading}
+          truncate
+          actions={
             <Inline gap={8}>
               {canSave && (
                 <Button disabled={mutations.isPending || !writable} onClick={save}>
@@ -397,7 +395,7 @@ function NotesScreenBody({ library }: { library: string }) {
                 // is universal, and it sits beside a Delete icon, so a text button made the row read as two styles.
                 // The label still changes with the state for anyone not using the glyph.
                 <IconButton
-                  icon={editing ? Check : Pencil}
+                  icon={editing ? "check" : "edit"}
                   label={editing ? "Finish editing" : "Edit note"}
                   active={editing}
                   onClick={() => setEditing((current) => !current)}
@@ -405,34 +403,34 @@ function NotesScreenBody({ library }: { library: string }) {
               )}
               {!isNew && writable && (
                 <IconButton
-                  icon={Trash2}
+                  icon="delete"
+                  variant="danger"
                   label={confirmingDelete ? "Cancel delete" : "Delete note"}
                   active={confirmingDelete}
                   onClick={() => setConfirmingDelete((current) => !current)}
                 />
               )}
-              {variant !== "desktop" && (
-                <Button variant="secondary" onClick={close}>
-                  Back
-                </Button>
-              )}
             </Inline>
+          }
+        />
+        <Text size="12" muted>
+          {location}
+          {dirty && !isNew ? " · unsaved changes" : ""}
+        </Text>
+        {confirmingDelete && selection.kind === "existing" && (
+          <Inline gap={8} align="center">
+            <Text size="13">Move this note to the vault's .trash?</Text>
+            <Button variant="secondary" onClick={() => setConfirmingDelete(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={mutations.isPending}
+              onClick={() => mutations.remove({ library, itemId: selection.page.id, revision }, close)}
+            >
+              Move to trash
+            </Button>
           </Inline>
-          {confirmingDelete && selection.kind === "existing" && (
-            <Inline gap={8} align="center">
-              <Text size="13">Move this note to the vault's .trash?</Text>
-              <Button variant="secondary" onClick={() => setConfirmingDelete(false)}>
-                Cancel
-              </Button>
-              <Button
-                disabled={mutations.isPending}
-                onClick={() => mutations.remove({ library, itemId: selection.page.id, revision }, close)}
-              >
-                Move to trash
-              </Button>
-            </Inline>
-          )}
-        </div>
+        )}
 
         {isNew && (
           <>
@@ -505,23 +503,38 @@ function NotesScreenBody({ library }: { library: string }) {
     );
   })();
 
+  const explorerActions = (
+    <Inline gap={4}>
+      <IconButton
+        icon="newFolder"
+        variant="filled"
+        label="New folder"
+        tooltip="New folder"
+        active={creatingFolder !== null}
+        onClick={() => setCreatingFolder(creatingFolder === null ? { parent: "", name: "" } : null)}
+      />
+      <IconButton variant="primary" icon="newNote" label="New note" tooltip="New note" onClick={() => openNew()} />
+    </Inline>
+  );
+
   const explorer = (
     <Stack gap={12}>
-      <Inline justify="space-between" align="center">
-        <Heading level={1}>Notes</Heading>
-        <Inline gap={4}>
-          <IconButton
-            icon={FolderPlus}
-            label="New folder"
-            active={creatingFolder !== null}
-            onClick={() => setCreatingFolder(creatingFolder === null ? { parent: "", name: "" } : null)}
-          />
-          <Button variant="primary" onClick={() => openNew()}>
-            New note
-          </Button>
-        </Inline>
-      </Inline>
-      <SearchField value={search} onChange={setSearch} placeholder="Search notes" />
+      {variant === "desktop" ? (
+        <>
+          <Inline gap={4} align="center">
+            <PageTitle truncate>Notes</PageTitle>
+            {explorerActions}
+          </Inline>
+          <SearchField value={search} onChange={setSearch} placeholder="Search notes" />
+        </>
+      ) : (
+        <PageHeader
+          title="Notes"
+          phone
+          search={{ value: search, onChange: setSearch, placeholder: "Search notes" }}
+          actions={explorerActions}
+        />
+      )}
       {creatingFolder !== null && (
         <Stack gap={8}>
           <TextField
@@ -572,9 +585,7 @@ function NotesScreenBody({ library }: { library: string }) {
           <Stack gap={16}>
             {search.trim() !== "" ? (
               visible.length === 0 ? (
-                <Text size="13" muted>
-                  No notes match “{search.trim()}”.
-                </Text>
+                <EmptyState message={`No notes match “${search.trim()}”.`} />
               ) : (
                 <NoteSearchResults notes={visible} onOpen={openPage} openingId={openingId} />
               )
@@ -614,30 +625,19 @@ function NotesScreenBody({ library }: { library: string }) {
               top: 0,
               maxHeight: "calc(var(--vvh, 100vh) - 140px)",
               overflowY: "auto",
-              paddingRight: "var(--space-8)",
+              paddingRight: "var(--space-24)",
             }}
           >
             {explorer}
+            {/* The divider is the shared ResizeHandle, whose 9px hit target owns its own hairline. */}
+            <ResizeHandle
+              title="Resize the notes sidebar"
+              onPointerDown={(event) => {
+                event.preventDefault();
+                setResize({ startX: event.clientX, startWidth: sidebarWidth });
+              }}
+            />
           </div>
-          {/* The divider is the handle. 10px is wide enough to grab without a hit-target the width of a border. */}
-          <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Resize the notes sidebar"
-            onPointerDown={(event) => {
-              event.preventDefault();
-              setResize({ startX: event.clientX, startWidth: sidebarWidth });
-            }}
-            style={{
-              width: 10,
-              flexShrink: 0,
-              alignSelf: "stretch",
-              cursor: "col-resize",
-              borderLeft: "1px solid var(--color-line)",
-              marginRight: "var(--space-16)",
-              background: resize === null ? "transparent" : "var(--color-wash)",
-            }}
-          />
           <div style={{ flex: 1, minWidth: 0 }}>
             {reader ?? <EmptyState message="Pick a note on the left, or start a new one." />}
           </div>

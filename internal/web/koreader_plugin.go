@@ -320,12 +320,21 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	// "Finished" was chosen on the device; the position stays where the reader left it. Without the flag the usual
 	// rule applies (98% or more is read), so a book that is no longer marked complete is being read again.
 	if exists && !passiveLink && request.Finished && !position.Finished {
-		if _, err := m.reading.SetFinished(account, position.LibraryID, position.BookID, true); err != nil {
+		var err error
+		position, err = m.reading.SetFinished(account, position.LibraryID, position.BookID, true)
+		if err != nil {
 			http.Error(w, "Could not save progress", http.StatusInternalServerError)
 			return
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"saved": exists && !passiveLink, "linked": exists})
+	saved := exists && !passiveLink
+	answer := map[string]any{"saved": saved, "linked": exists}
+	// A successful push must return the stored position's server timestamp so the
+	// device can keep it as its seen watermark instead of re-offering older ones.
+	if saved {
+		answer["updated_at"] = position.UpdatedAt
+	}
+	writeJSON(w, http.StatusOK, answer)
 }
 
 // koSyncUserFor names the sync-store user that mirrors an account's KOReader progress, or "" when it has none.

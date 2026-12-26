@@ -12,7 +12,7 @@
 // Supported inline: **bold**, *italic*, `code`, ~~strike~~, ==highlight==, [text](url), ![alt](src),
 // ![[attachment]], [[Note]], [[Note|alias]], #tag.
 import type { ReactNode } from "react";
-import { Text } from "../../ui";
+import { Card, Text } from "../../ui";
 import type { VaultEntry, VaultPage } from "./api/vault";
 
 export interface MarkdownContext {
@@ -132,9 +132,7 @@ function renderInline(source: string, context: MarkdownContext, keyPrefix: strin
           style={{
             fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
             fontSize: "0.92em",
-            background: "var(--color-raised)",
-            padding: "1px 5px",
-            borderRadius: "var(--radius-4)",
+            color: "var(--color-accent)",
           }}
         >
           {groups.code.slice(1, -1)}
@@ -200,29 +198,16 @@ function renderInline(source: string, context: MarkdownContext, keyPrefix: strin
       nodes.push(<s key={key}>{renderInline(groups.strike.slice(2, -2), context, `${key}s`)}</s>);
     } else if (groups.highlight !== undefined) {
       nodes.push(
-        <mark
-          key={key}
-          style={{ background: "var(--color-accent)", color: "var(--color-accentInk)", borderRadius: "var(--radius-4)", padding: "0 3px" }}
-        >
+        <strong key={key} style={{ color: "var(--color-accent)", fontWeight: 600 }}>
           {groups.highlight.slice(2, -2)}
-        </mark>,
+        </strong>,
       );
     } else if (groups.italic !== undefined) {
       nodes.push(<em key={key}>{renderInline(groups.italic.slice(1, -1), context, `${key}i`)}</em>);
     } else if (groups.tag !== undefined) {
       const tag = groups.tag.trim();
       nodes.push(
-        <span
-          key={key}
-          style={{
-            display: "inline-block",
-            padding: "1px 8px",
-            borderRadius: "var(--radius-pill)",
-            background: "var(--color-raised)",
-            color: "var(--color-muted)",
-            fontSize: "0.85em",
-          }}
-        >
+        <span key={key} style={{ color: "var(--color-muted)", fontSize: "0.85em" }}>
           {tag}
         </span>,
       );
@@ -249,8 +234,6 @@ function Image({ src, alt, width, height }: { src: string; alt: string; width?: 
         ...(width === undefined ? {} : { width: `${width}px` }),
         ...(height === undefined ? {} : { height: `${height}px` }),
         height: "auto",
-        borderRadius: "var(--radius-8)",
-        border: "1px solid var(--color-line)",
         margin: "var(--space-8) 0",
       }}
     />
@@ -265,12 +248,9 @@ function MissingAttachment({ name }: { name: string }) {
         display: "inline-flex",
         alignItems: "center",
         gap: "var(--space-8)",
-        padding: "var(--space-8) var(--space-12)",
         margin: "var(--space-8) 0",
-        borderRadius: "var(--radius-8)",
-        border: "1px dashed var(--color-line)",
         color: "var(--color-muted)",
-        fontSize: "12px",
+        fontSize: "var(--font-size-12)",
       }}
     >
       <span aria-hidden="true">🖼</span>
@@ -499,26 +479,21 @@ export function Markdown({ source, context }: { source: string; context: Markdow
         i += 1;
       }
       blocks.push(
-        <pre
-          key={`code${blocks.length}`}
-          style={{
-            margin: "0 0 var(--space-12)",
-            padding: "var(--space-12)",
-            background: "var(--color-raised)",
-            border: "1px solid var(--color-line)",
-            borderRadius: "var(--radius-8)",
-            // A key or a token is one unbroken run of characters: without wrapping it pushes the whole note wide and
-            // drags a horizontal scrollbar across the page. Breaking anywhere is the honest choice for code in a note.
-            whiteSpace: "pre-wrap",
-            overflowWrap: "anywhere",
-            maxWidth: "100%",
-            fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-            fontSize: "13px",
-            lineHeight: 1.5,
-          }}
-        >
-          <code>{body.join("\n")}</code>
-        </pre>,
+        <Card key={`code${blocks.length}`}>
+          <pre
+            style={{
+              margin: 0,
+              whiteSpace: "pre-wrap",
+              overflowWrap: "anywhere",
+              maxWidth: "100%",
+              fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+              fontSize: "var(--font-size-13)",
+              lineHeight: 1.5,
+            }}
+          >
+            <code>{body.join("\n")}</code>
+          </pre>
+        </Card>,
       );
       continue;
     }
@@ -543,7 +518,13 @@ export function Markdown({ source, context }: { source: string; context: Markdow
     if (/^\s*([-*_])\s*\1\s*\1[\s-*_]*$/.test(line)) {
       flush();
       blocks.push(
-        <hr key={`hr${blocks.length}`} style={{ border: "none", borderTop: "1px solid var(--color-line)", margin: "var(--space-16) 0" }} />,
+        <p
+          key={`hr${blocks.length}`}
+          aria-hidden="true"
+          style={{ margin: "var(--space-16) 0", color: "var(--color-line)", letterSpacing: "0.2em" }}
+        >
+          ────────
+        </p>,
       );
       continue;
     }
@@ -562,9 +543,9 @@ export function Markdown({ source, context }: { source: string; context: Markdow
           key={key}
           style={{
             margin: "0 0 var(--space-12)",
-            padding: "var(--space-4) var(--space-12)",
-            borderLeft: "3px solid var(--color-accent)",
+            paddingLeft: "var(--space-12)",
             color: "var(--color-muted)",
+            fontStyle: "italic",
           }}
         >
           {renderInline(quoted.join(" "), context, key)}
@@ -585,7 +566,7 @@ export function Markdown({ source, context }: { source: string; context: Markdow
       i -= 1;
       blocks.push(
         <div key={`t${blocks.length}`} style={{ overflowX: "auto", marginBottom: "var(--space-12)" }}>
-          <table style={{ borderCollapse: "collapse", width: "100%", tableLayout: "fixed" }}>
+          <table style={{ width: "100%", tableLayout: "fixed" }}>
             <thead>
               <tr>
                 {header.map((cell, column) => (
@@ -594,7 +575,8 @@ export function Markdown({ source, context }: { source: string; context: Markdow
                     style={{
                       textAlign: "left",
                       padding: "var(--space-8)",
-                      borderBottom: "1px solid var(--color-line)",
+                      color: "var(--color-muted)",
+                      fontWeight: 600,
                       overflowWrap: "anywhere",
                     }}
                   >
@@ -611,7 +593,7 @@ export function Markdown({ source, context }: { source: string; context: Markdow
                       key={`c${column}`}
                       style={{
                         padding: "var(--space-8)",
-                        borderBottom: "1px solid var(--color-line)",
+                        verticalAlign: "top",
                         overflowWrap: "anywhere",
                       }}
                     >

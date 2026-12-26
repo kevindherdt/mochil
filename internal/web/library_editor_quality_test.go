@@ -13,18 +13,17 @@ import (
 
 func waitForCheck(t *testing.T, server *multiServer) map[string]any {
 	t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		var status map[string]any
+	var status map[string]any
+	waitForCondition(t, "the check to finish", func() bool {
+		status = nil
 		_ = json.Unmarshal(editorCall(server, http.MethodGet, "/api/metadata/editor/check?library=books", "").Body.Bytes(), &status)
-		if status["status"] == "ready" || status["status"] == "failed" {
-			return status
-		}
-	}
-	t.Fatal("the check did not finish")
-	return nil
+		return status["status"] == "ready" || status["status"] == "failed"
+	})
+	return status
 }
 
 func TestTheQualityCheckFindsMissingCoversAndUnreadableFilesWithoutChangingAnything(t *testing.T) {
+	t.Parallel()
 	server := countServer(t)
 	before := listEditor(t, server, "")
 	if before.Counts["no_cover"] != 0 || before.Counts["unreadable"] != 0 {
@@ -55,6 +54,7 @@ func TestTheQualityCheckFindsMissingCoversAndUnreadableFilesWithoutChangingAnyth
 }
 
 func TestQualityFindingsDoNotInflateNeedsReview(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	plain := listEditor(t, server, "&filter=issues")
 	if plain.Total == len(server.libraries[0].Store.Books()) {
@@ -78,6 +78,7 @@ func (b stuckBackend) Acquire(ctx context.Context, _ catalog.Book) (catalog.Acqu
 }
 
 func TestAnActionThatTakesTooLongCanBeStoppedAndStartedAgain(t *testing.T) {
+	t.Parallel()
 	server := countServer(t)
 	opening := make(chan struct{}, 1)
 	books := server.libraries[0].Store.Books()
@@ -87,7 +88,7 @@ func TestAnActionThatTakesTooLongCanBeStoppedAndStartedAgain(t *testing.T) {
 	}
 	select {
 	case <-opening:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testWaitLimit):
 		t.Fatal("the check never started on a book")
 	}
 	stop := editorCall(server, http.MethodDelete, "/api/metadata/editor/check?library=books", "")
@@ -102,18 +103,17 @@ func TestAnActionThatTakesTooLongCanBeStoppedAndStartedAgain(t *testing.T) {
 	if again := editorCall(server, http.MethodDelete, "/api/metadata/editor/check?library=books", ""); !strings.Contains(again.Body.String(), `"stopped":false`) {
 		t.Fatalf("nothing is running any more: %s", again.Body)
 	}
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+	waitForCondition(t, "after stopping, the action could be started again", func() bool {
 		if response := editorCall(server, http.MethodPost, "/api/metadata/editor/check", `{"library":"books"}`); response.Code == http.StatusAccepted {
 			editorCall(server, http.MethodDelete, "/api/metadata/editor/check?library=books", "")
-			return
+			return true
 		}
-		if time.Now().After(deadline) {
-			t.Fatal("after stopping, the action could not be started again")
-		}
-	}
+		return false
+	})
 }
 
 func TestCountingCanBeStoppedToo(t *testing.T) {
+	t.Parallel()
 	server := countServer(t)
 	opening := make(chan struct{}, 1)
 	books := server.libraries[0].Store.Books()
@@ -127,6 +127,7 @@ func TestCountingCanBeStoppedToo(t *testing.T) {
 }
 
 func TestSortingByISBNBringsEitherGroupToTheTop(t *testing.T) {
+	t.Parallel()
 	rows := []editorRow{
 		{ID: "none", Title: "A", Identifiers: "hardcover:dune"},
 		{ID: "late", Title: "B", Identifiers: "goodreads:1, isbn:9780743273565"},

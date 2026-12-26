@@ -9,15 +9,16 @@ import { emptyTargetText, type EmptyTargetReason } from "../targetText";
 import { useEffect, useMemo, useState } from "react";
 import { FilterChips } from "../../../ui/FilterChips";
 import { Page } from "../../../ui/Page";
+import { PageTitle } from "../../../ui/PageTitle";
 import { Stack } from "../../../ui/Stack";
 import { Inline } from "../../../ui/Inline";
-import { Heading, Text } from "../../../ui/Text";
-import { Card } from "../../../ui/Card";
-import { Button } from "../../../ui/Button";
+import { Text } from "../../../ui/Text";
+import { IconButton } from "../../../ui/IconButton";
 import { TextField } from "../../../ui/TextField";
 import { EmptyState } from "../../../ui/EmptyState";
 import { DataTable, type DataTableCell } from "../../../ui/DataTable";
 import { CopyPanel } from "./CopyPanel";
+import { Group, Row } from "../../../ui";
 import { Async } from "../../../ui/Async";
 import {
   IMPORT_FILTERS,
@@ -125,9 +126,9 @@ export function ImportScreen() {
   return (
     <Page wide>
       <Stack gap={16}>
-        <Stack gap={4}>
-          <Heading level={1}>Import</Heading>
-          <Text muted>
+        <Stack gap={8}>
+          <PageTitle>Import</PageTitle>
+          <Text size="13" muted>
             Books sitting in the drop folder, and what Mochil works out each one is. Nothing is copied, moved or renamed
             here.
           </Text>
@@ -138,50 +139,42 @@ export function ImportScreen() {
             shelves.length === 0 ? (
               <EmptyState message="Import copies books into a library, and this server has no books, comics, manga or mixed shelf to sort them into." />
             ) : (
-              <Stack gap={12}>
+              <Stack gap={16}>
                 <Inline gap={12} align="center" wrap>
                   <FilterChips
+                    label="Import filter"
                     items={IMPORT_FILTERS.map((entry) => ({ id: entry.id, label: entry.label }))}
                     activeId={filter}
                     onSelect={setFilter}
                   />
-                  <Inline gap={8} align="center">
-                    <Text size="12" muted>
-                      Names
-                    </Text>
-                    <select aria-label="Naming" value={naming} onChange={(event) => setNaming(event.target.value)}>
-                      {NAMING_PRESETS.map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                          {entry.label}
-                        </option>
-                      ))}
-                    </select>
-                  </Inline>
+                  <FilterChips
+                    label="Naming"
+                    items={NAMING_PRESETS}
+                    activeId={naming}
+                    onSelect={setNaming}
+                  />
                 </Inline>
 
                 <Async query={page}>
                   {(data) =>
                     !data.enabled ? (
-                      <Card>
-                        <Stack gap={8}>
-                          <Heading level={3}>
-                            No drop folder yet
-                          </Heading>
-                          <Text muted>
+                      <Group title="No drop folder yet">
+                        <Row>
+                          <Text size="13" muted>
                             Import reads from a folder on the server that you point it at. Until one is set there is
                             nothing to list — and nothing here guesses at a path.
                           </Text>
-                        </Stack>
-                      </Card>
+                        </Row>
+                      </Group>
                     ) : (
-                      <Stack gap={12}>
+                      <Stack gap={16}>
                         {targets.isError ? (
                           <Text size="12" tone="error">
                             The new names could not be worked out, so the column shows the server's first guess. Editing a
                             book will try again.
                           </Text>
                         ) : null}
-                        <Text muted>
+                        <Text size="13" muted>
                           Reading <code>{data.incoming_directory}</code>
                           {data.managed_directory ? (
                             <>
@@ -194,32 +187,31 @@ export function ImportScreen() {
                           <EmptyState message={emptyMessage(filter, data)} />
                         ) : (
                           <>
-                            <Card>
-                              <DataTable
-                                caption="Books in the drop folder"
-                                columns={[
-                                  { key: "status", label: "Status" },
-                                  { key: "title", label: "Title" },
-                                  { key: "authors", label: "Author" },
-                                  { key: "series", label: "Series" },
-                                  { key: "index", label: "#", align: "end" },
-                                  { key: "destination", label: "Will go to" },
-                                  { key: "target", label: "Will be saved as" },
-                                  { key: "source", label: "From the drop folder" },
-                                ]}
-                                actionColumnLabel="Correct"
-                                rows={data.items.map((row) => ({
-                                  key: row.source_path,
-                                  cells: cellsFor(row, editOf(row), targetFor(row), destinationName(row, data), emptyReason(row)),
-                                  action: {
-                                    label: "Correct…",
-                                    ariaLabel: `Correct ${editOf(row).title || row.source_path}`,
-                                    onClick: () => setEditing(row.source_path),
-                                  },
-                                  selected: editing === row.source_path,
-                                }))}
-                              />
-                            </Card>
+                            <DataTable
+                              caption="Books in the drop folder"
+                              columns={[
+                                { key: "status", label: "Status" },
+                                { key: "title", label: "Title" },
+                                { key: "authors", label: "Author" },
+                                { key: "series", label: "Series" },
+                                { key: "index", label: "#", align: "end" },
+                                { key: "destination", label: "Will go to" },
+                                { key: "target", label: "Will be saved as" },
+                                { key: "source", label: "From the drop folder" },
+                              ]}
+                              actionColumnLabel="Correct"
+                              rows={data.items.map((row) => ({
+                                key: row.source_path,
+                                cells: cellsFor(row, editOf(row), targetFor(row), destinationName(row, data), emptyReason(row)),
+                                action: {
+                                  label: "Correct…",
+                                  icon: "edit",
+                                  ariaLabel: `Correct ${editOf(row).title || row.source_path}`,
+                                  onClick: () => setEditing(row.source_path),
+                                },
+                                selected: editing === row.source_path,
+                              }))}
+                            />
                             <CopyPanel
                               entries={copyable}
                               metadata={copyMetadata}
@@ -240,7 +232,7 @@ export function ImportScreen() {
                             ) : null}
                           </>
                         )}
-                        <Text muted size="12">
+                        <Text size="12" muted>
                           {shownMessage(data)} Nothing is copied until you review the list and press copy.
                         </Text>
                       </Stack>
@@ -327,64 +319,69 @@ function RowEditor({
   const volume = volumeText.trim() === "" ? null : Number(volumeText.replace(",", "."));
   const volumeBad = volume !== null && !Number.isFinite(volume);
   return (
-    <Card>
-      <Stack gap={12}>
-        <Heading level={3}>
-          {edit.title || row.source_path}
-        </Heading>
-        <TextField label="Title" value={edit.title} onChange={(event) => onChange({ title: event.target.value })} />
-        <TextField
-          label="Author"
-          value={authorsText}
-          onChange={(event) => {
-            setAuthorsText(event.target.value);
-            onChange({
-              authors: event.target.value
-                .split(",")
-                .map((value) => value.trim())
-                .filter(Boolean),
-            });
-          }}
-        />
-        <Inline gap={12} align="start" wrap>
-          <TextField label="Series" value={edit.series} onChange={(event) => onChange({ series: event.target.value })} />
+    <Group title={edit.title || row.source_path}>
+      <Row>
+        <Stack gap={12}>
+          <TextField label="Title" value={edit.title} onChange={(event) => onChange({ title: event.target.value })} />
           <TextField
-            label="Volume"
-            inputMode="decimal"
-            value={volumeText}
+            label="Author"
+            value={authorsText}
             onChange={(event) => {
-              setVolumeText(event.target.value);
-              const next = event.target.value.trim() === "" ? null : Number(event.target.value.replace(",", "."));
-              onChange({ seriesIndex: next !== null && Number.isFinite(next) ? next : null });
+              setAuthorsText(event.target.value);
+              onChange({
+                authors: event.target.value
+                  .split(",")
+                  .map((value) => value.trim())
+                  .filter(Boolean),
+              });
             }}
           />
-        </Inline>
-        {volumeBad ? (
-          <Text size="12" tone="error">
-            A volume has to be a number; this one is being ignored.
+          <Inline gap={12} align="start" wrap>
+            <TextField label="Series" value={edit.series} onChange={(event) => onChange({ series: event.target.value })} />
+            <TextField
+              label="Volume"
+              inputMode="decimal"
+              value={volumeText}
+              onChange={(event) => {
+                setVolumeText(event.target.value);
+                const next = event.target.value.trim() === "" ? null : Number(event.target.value.replace(",", "."));
+                onChange({ seriesIndex: next !== null && Number.isFinite(next) ? next : null });
+              }}
+            />
+          </Inline>
+          {volumeBad ? (
+            <Text size="12" tone="error">
+              A volume has to be a number; this one is being ignored.
+            </Text>
+          ) : null}
+          <Text size="12" muted>
+            Will be saved as <code>{target || "— needs a title"}</code>
           </Text>
-        ) : null}
-        <Text size="12" muted>
-          Will be saved as <code>{target || "— needs a title"}</code>
-        </Text>
-        <Inline gap={8}>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              // The parent removes its edit entry, but this component keeps the same key, so its text fields have to
-              // be put back to the proposal too or they keep showing the discarded draft.
-              const reset = editFromRow(row);
-              setAuthorsText(reset.authors.join(", "));
-              setVolumeText(reset.seriesIndex === null ? "" : String(reset.seriesIndex));
-              onReset();
-            }}
-          >
-            Undo my edits
-          </Button>
-          <Button onClick={onDone}>Done</Button>
-        </Inline>
-      </Stack>
-    </Card>
+          <Inline gap={8}>
+            <IconButton
+              icon="undo"
+              label="Undo my edits"
+              tooltip="Undo my edits"
+              variant="filled"
+              onClick={() => {
+                // The parent removes its edit entry, but this component keeps the same key, so its text fields have to
+                // be put back to the proposal too or they keep showing the discarded draft.
+                const reset = editFromRow(row);
+                setAuthorsText(reset.authors.join(", "));
+                setVolumeText(reset.seriesIndex === null ? "" : String(reset.seriesIndex));
+                onReset();
+              }}
+            />
+            <IconButton
+              icon="close"
+              label="Close editor"
+              tooltip="Close editor"
+              onClick={onDone}
+            />
+          </Inline>
+        </Stack>
+      </Row>
+    </Group>
   );
 }
 

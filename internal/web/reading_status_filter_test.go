@@ -83,6 +83,7 @@ func statusTitles(t *testing.T, handler http.Handler, query string) (titles []st
 // The status filter has to answer from reading state, and it has to answer *inside* the scan: the count and the
 // page must describe the filtered shelf, not the shelf the filter was applied to afterwards.
 func TestBooksStatusFilterSelectsByReadingState(t *testing.T) {
+	t.Parallel()
 	handler := statusShelfHandler(t)
 
 	cases := []struct {
@@ -114,6 +115,7 @@ func TestBooksStatusFilterSelectsByReadingState(t *testing.T) {
 // A book can be finished and then dismissed (SetDismissed accepts any existing position). That must not make it
 // Unread again: the two views are disjoint for finished books, so it stays under read only.
 func TestBooksStatusFilterFinishedDismissedIsNotUnread(t *testing.T) {
+	t.Parallel()
 	positions := map[string]reading.Position{
 		"books\x00finisheddismissed": {LibraryID: "books", BookID: "finisheddismissed", UpdatedAt: 500, Fraction: 1, Finished: true, Dismissed: true},
 		"books\x00finished":          {LibraryID: "books", BookID: "finished", UpdatedAt: 400, Fraction: 1, Finished: true},
@@ -167,6 +169,7 @@ func TestBooksStatusFilterFinishedDismissedIsNotUnread(t *testing.T) {
 
 // X-Total-Count is what a client sizes its list from, so it has to count the filtered set.
 func TestBooksStatusFilterCountsTheFilteredShelf(t *testing.T) {
+	t.Parallel()
 	handler := statusShelfHandler(t)
 	_, _, header := statusTitles(t, handler, "status=unread")
 	if got := header.Get("X-Total-Count"); got != "2" {
@@ -181,6 +184,7 @@ func TestBooksStatusFilterCountsTheFilteredShelf(t *testing.T) {
 // A cursor minted for one status must not be honoured by another: the anchor is a position in a different list, so
 // reusing it would silently skip or repeat books.
 func TestBooksStatusFilterPartitionsTheCursorView(t *testing.T) {
+	t.Parallel()
 	handler := statusShelfHandler(t)
 
 	first := httptest.NewRecorder()
@@ -199,6 +203,7 @@ func TestBooksStatusFilterPartitionsTheCursorView(t *testing.T) {
 
 // An unknown status is a client bug, not something to silently ignore into an unfiltered shelf.
 func TestBooksStatusFilterRejectsUnknownValues(t *testing.T) {
+	t.Parallel()
 	handler := statusShelfHandler(t)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/books?library=books&status=paused", nil))
@@ -210,6 +215,7 @@ func TestBooksStatusFilterRejectsUnknownValues(t *testing.T) {
 // The predicate looks positions up with its own copy of the store's key format; if the two ever drift, every status
 // view would answer "unread" and the bug would look like missing reading data rather than a key mismatch.
 func TestReadingKeyMatchesTheStore(t *testing.T) {
+	t.Parallel()
 	store, err := reading.Open(filepath.Join(t.TempDir(), "reading.json"))
 	if err != nil {
 		t.Fatal(err)

@@ -49,6 +49,7 @@ func writeTestFiles(t *testing.T, base string, names ...string) {
 }
 
 func TestLibraryInspectSuggestsFromFolderContents(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	tests := []struct {
 		folder   string
@@ -143,6 +144,7 @@ func TestLibraryInspectSuggestsFromFolderContents(t *testing.T) {
 }
 
 func TestLibraryInspectRefusesPathsItMayNotRead(t *testing.T) {
+	t.Parallel()
 	root, outside := t.TempDir(), t.TempDir()
 	writeTestFiles(t, filepath.Join(root, "books"), "one.epub")
 	if err := os.Symlink(outside, filepath.Join(root, "escape")); err != nil {
@@ -161,6 +163,7 @@ func TestLibraryInspectRefusesPathsItMayNotRead(t *testing.T) {
 }
 
 func TestLibraryInspectIgnoresHiddenFoldersAndSymlinkEscapes(t *testing.T) {
+	t.Parallel()
 	root, outside := t.TempDir(), t.TempDir()
 	library := filepath.Join(root, "library")
 	writeTestFiles(t, library, "one.epub", ".hidden/two.cbz", "nested/three.epub")
@@ -183,6 +186,7 @@ func TestLibraryInspectIgnoresHiddenFoldersAndSymlinkEscapes(t *testing.T) {
 }
 
 func TestLibraryInspectSuggestsTheFolderNameWithoutClaimingAnID(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	folder := filepath.Join(root, "books")
 	writeTestFiles(t, folder, "one.epub")
@@ -208,6 +212,7 @@ func TestLibraryInspectSuggestsTheFolderNameWithoutClaimingAnID(t *testing.T) {
 }
 
 func TestLibraryInspectNamesTheLibraryRoot(t *testing.T) {
+	t.Parallel()
 	for _, path := range []string{"", "/", ".", string(filepath.Separator)} {
 		if got := suggestedLibraryName(path); got != "Library" {
 			t.Fatalf("suggestedLibraryName(%q) = %q, want Library", path, got)
@@ -219,6 +224,7 @@ func TestLibraryInspectNamesTheLibraryRoot(t *testing.T) {
 }
 
 func TestLibraryInspectRequiresAnAdministrator(t *testing.T) {
+	t.Parallel()
 	if !administratorOnly("/api/library-inspect", http.MethodGet) {
 		t.Fatal("reading a folder's contents is an administrator operation, like /api/folders")
 	}
@@ -234,6 +240,7 @@ func TestLibraryInspectRequiresAnAdministrator(t *testing.T) {
 }
 
 func TestLibraryInspectBoundsHowDeepItWalks(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	library := filepath.Join(root, "library")
 	writeTestFiles(t, filepath.Join(library, strings.Repeat("d/", maximumInspectDepth-1)), "found.epub")
@@ -251,6 +258,7 @@ func TestLibraryInspectBoundsHowDeepItWalks(t *testing.T) {
 
 // The settings card reads response.data.suggested.*, so the wire names matter.
 func TestLibraryInspectResponseShape(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	folder := filepath.Join(root, "books")
 	writeTestFiles(t, folder, "one.epub")
@@ -284,6 +292,7 @@ func TestLibraryInspectResponseShape(t *testing.T) {
 }
 
 func TestLibraryInspectDoesNotMentionCalibreInAFolderOfVideos(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	folder := filepath.Join(root, "movies")
 	writeTestFiles(t, folder, "one.mkv", "two.mkv", "three.mkv")

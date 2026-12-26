@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"mochil/internal/added"
 	"mochil/internal/catalog"
 	"mochil/internal/statefile"
 )
@@ -32,6 +33,7 @@ type Store struct {
 	byID                   map[string]Item
 	prober                 Prober
 	version                uint64
+	added                  *added.Store
 }
 
 func NewStore(libraryID, root, cache string) *Store {
@@ -234,6 +236,9 @@ func (s *Store) Scan() (Stats, error) {
 	s.publish(items)
 	stats.Items = len(items)
 	if err = s.save(items); err != nil {
+		return stats, err
+	}
+	if err = s.recordAdded(items); err != nil {
 		return stats, err
 	}
 	return stats, nil

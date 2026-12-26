@@ -13,6 +13,7 @@ import (
 )
 
 func TestTMDBPortraitBrowserSession(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	client := &http.Client{Transport: metadataRoundTrip(func(r *http.Request) (*http.Response, error) {
 		calls++
@@ -42,6 +43,7 @@ func TestTMDBPortraitBrowserSession(t *testing.T) {
 }
 
 func TestTMDBPortraitAndroidProxy(t *testing.T) {
+	t.Parallel()
 	devices, err := newAndroidDeviceStore(filepath.Join(t.TempDir(), "devices.json"))
 	if err != nil {
 		t.Fatal(err)

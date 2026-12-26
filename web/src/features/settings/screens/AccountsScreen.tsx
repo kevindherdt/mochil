@@ -12,8 +12,21 @@
 // top of a list. On a phone that keeps the account being acted on visible while you type its name, which is the
 // one thing a confirm dialog usually gets wrong.
 import { useState } from "react";
-import { ChevronDown, ChevronRight, UserPlus } from "lucide-react";
-import { Page, Stack, Inline, Heading, Text, Card, Button, TextField, PillRow, Menu, Async } from "../../../ui";
+import {
+  Async,
+  Button,
+  EmptyState,
+  FilterChips,
+  IconButton,
+  Inline,
+  Menu,
+  Page,
+  PageTitle,
+  Stack,
+  Text,
+  TextField,
+} from "../../../ui";
+import { Group, Row } from "../../../ui";
 import { useSession } from "../../auth/useSession";
 import { useAccounts, useAccountMutations } from "../useAccounts";
 import { ACCOUNT_ROLES, messageFromError, type AccountRole } from "../api/accounts";
@@ -27,7 +40,7 @@ export function AccountsScreen() {
   return (
     <Page>
       <Stack gap={24}>
-        <Heading level={1}>Accounts</Heading>
+        <PageTitle>Accounts</PageTitle>
         <Async query={session}>{(me) => <AccountsBody isAdministrator={me.role === "administrator"} />}</Async>
       </Stack>
     </Page>
@@ -49,11 +62,7 @@ function AccountsBody({ isAdministrator }: { isAdministrator: boolean }) {
   const currentId = accounts.data?.current_account_id;
 
   if (!isAdministrator) {
-    return (
-      <Text muted>
-        Only an administrator can see or change accounts on this server.
-      </Text>
-    );
+    return <EmptyState message="Only an administrator can see or change accounts on this server." />;
   }
 
   function setRowMode(id: string, mode: RowMode) {
@@ -63,20 +72,20 @@ function AccountsBody({ isAdministrator }: { isAdministrator: boolean }) {
 
   return (
     <Stack gap={24}>
-        <Text muted>
-          Everyone who can sign in to this server. Disabling an account ends its sign-ins immediately; deleting
-          is permanent and needs the account disabled first.
-        </Text>
+      <Text size="13" muted>
+        Everyone who can sign in to this server. Disabling an account ends its sign-ins immediately; deleting is
+        permanent and needs the account disabled first.
+      </Text>
 
-        {mutations.error !== null && mutations.error !== undefined && (
-          <Text size="13" tone="error">{messageFromError(mutations.error)}</Text>
-        )}
+      {mutations.error !== null && mutations.error !== undefined && (
+        <Text size="13" tone="error">{messageFromError(mutations.error)}</Text>
+      )}
 
-        {/* Create — an inline form rather than a dialog, so the new account appears in the list it belongs to. */}
-        {creating ? (
-          <Card>
+      {/* Create — an inline form rather than a dialog, so the new account appears in the list it belongs to. */}
+      {creating ? (
+        <Group title="New account">
+          <Row>
             <Stack gap={12}>
-              <Heading level={2}>New account</Heading>
               <TextField
                 label="Username"
                 value={username}
@@ -95,7 +104,12 @@ function AccountsBody({ isAdministrator }: { isAdministrator: boolean }) {
               <Text size="11" muted>10 to 72 characters.</Text>
               <Stack gap={8}>
                 <Text size="13" muted>Role</Text>
-                <PillRow items={ACCOUNT_ROLES} activeId={role} onSelect={(id) => setRole(id as AccountRole)} />
+                <FilterChips
+                  label="Role"
+                  items={ACCOUNT_ROLES}
+                  activeId={role}
+                  onSelect={(id) => setRole(id as AccountRole)}
+                />
               </Stack>
               <Inline gap={8}>
                 <Button
@@ -111,7 +125,7 @@ function AccountsBody({ isAdministrator }: { isAdministrator: boolean }) {
                     })
                   }
                 >
-                  Create account
+                  Save
                 </Button>
                 <Button
                   variant="secondary"
@@ -127,18 +141,24 @@ function AccountsBody({ isAdministrator }: { isAdministrator: boolean }) {
                 </Button>
               </Inline>
             </Stack>
-          </Card>
-        ) : (
-          <Inline gap={8}>
-            <Button variant="secondary" onClick={() => setCreating(true)}>
-              <UserPlus size={16} aria-hidden="true" /> Add an account
-            </Button>
-          </Inline>
-        )}
+          </Row>
+        </Group>
+      ) : (
+        <Inline gap={8}>
+          <IconButton
+            icon="add"
+            variant="filled"
+            label="Add an account"
+            tooltip="Add an account"
+            onClick={() => setCreating(true)}
+          />
+        </Inline>
+      )}
 
-        <Async query={accounts}>
-          {(data) => (
-            <Stack gap={12}>
+      <Async query={accounts}>
+        {(data) => (
+          <Stack gap={12}>
+            <Group>
               {data.items.map((account) => (
                 <AccountRow
                   key={account.id}
@@ -149,13 +169,14 @@ function AccountsBody({ isAdministrator }: { isAdministrator: boolean }) {
                   mutations={mutations}
                 />
               ))}
-              <Text size="11" muted>
-                {currentId === undefined ? "" : "You are signed in as one of these accounts. "}
-                At least one enabled administrator must always remain.
-              </Text>
-            </Stack>
-          )}
-        </Async>
+            </Group>
+            <Text size="11" muted>
+              {currentId === undefined ? "" : "You are signed in as one of these accounts. "}
+              At least one enabled administrator must always remain.
+            </Text>
+          </Stack>
+        )}
+      </Async>
     </Stack>
   );
 }
@@ -201,7 +222,7 @@ function AccountRow({
   }
 
   return (
-    <Card>
+    <Row>
       <Stack gap={12}>
         <Inline gap={12} align="center">
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -218,7 +239,7 @@ function AccountRow({
           </div>
           <Menu
             label={`Actions for ${account.username}`}
-            icon={mode.kind === "idle" ? ChevronRight : ChevronDown}
+            icon="more"
             items={actions}
             onSelect={onAction}
           />
@@ -244,7 +265,7 @@ function AccountRow({
                   onModeChange({ kind: "idle" });
                 }}
               >
-                Reset password
+                Save
               </Button>
               <Button variant="secondary" onClick={() => onModeChange({ kind: "idle" })}>Cancel</Button>
             </Inline>
@@ -281,6 +302,6 @@ function AccountRow({
           </Stack>
         )}
       </Stack>
-    </Card>
+    </Row>
   );
 }

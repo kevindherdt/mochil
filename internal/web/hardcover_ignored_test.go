@@ -19,6 +19,7 @@ func hardcoverIgnoreCall(server *multiServer, path, body string) *httptest.Respo
 }
 
 func TestABookRemovedFromTheHardcoverShelfIsNotAddedAgain(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	recorder := &shelfRecorder{}
 	server.hardcover = fakeHardcover(recorder) // its shelf is always empty, as if the reader deleted every entry
@@ -50,6 +51,7 @@ func TestABookRemovedFromTheHardcoverShelfIsNotAddedAgain(t *testing.T) {
 }
 
 func TestStoppingAndResumingSyncOfOneBook(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	recorder := &shelfRecorder{}
 	server.hardcover = fakeHardcover(recorder)

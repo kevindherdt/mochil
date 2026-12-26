@@ -14,6 +14,7 @@ import (
 )
 
 func TestMusicQualityIsScopedAndBounded(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "Unknown Track.mp3"), []byte("track"), 0o600); err != nil {
 		t.Fatal(err)
@@ -41,6 +42,7 @@ func TestMusicQualityIsScopedAndBounded(t *testing.T) {
 }
 
 func TestMusicQualityRejectsOtherLibraryKinds(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)

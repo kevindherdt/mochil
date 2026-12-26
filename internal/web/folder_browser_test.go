@@ -42,6 +42,7 @@ func createFolder(handler http.Handler, path, name string) (*httptest.ResponseRe
 // The folder picker is a dead end for a library that does not exist yet unless
 // it can make one, right there, without leaving the browser for a shell.
 func TestFolderBrowserCanCreateAFolder(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	handler := folderTestHandler(t, root)
 
@@ -76,6 +77,7 @@ func TestFolderBrowserCanCreateAFolder(t *testing.T) {
 }
 
 func TestFolderBrowserListsOnlyFoldersInsideRoots(t *testing.T) {
+	t.Parallel()
 	root, outside := t.TempDir(), t.TempDir()
 	for _, name := range []string{"Books/Calibre", "Books/Light Novels", "Books/.hidden", "audio"} {
 		if err := os.MkdirAll(filepath.Join(root, name), 0o755); err != nil {
@@ -108,6 +110,7 @@ func TestFolderBrowserListsOnlyFoldersInsideRoots(t *testing.T) {
 }
 
 func TestFolderBrowserRefusesEscapes(t *testing.T) {
+	t.Parallel()
 	root, outside := t.TempDir(), t.TempDir()
 	if err := os.Symlink(outside, filepath.Join(root, "escape")); err != nil {
 		t.Fatal(err)

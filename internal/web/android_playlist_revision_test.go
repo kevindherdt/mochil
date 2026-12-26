@@ -11,6 +11,7 @@ import (
 )
 
 func TestAndroidPlaylistRevisionSurvivesAuthenticatedForwarding(t *testing.T) {
+	t.Parallel()
 	m := newAudioCollectionTestServer(t)
 	devices, err := newAndroidDeviceStore(filepath.Join(t.TempDir(), "devices.json"))
 	if err != nil {

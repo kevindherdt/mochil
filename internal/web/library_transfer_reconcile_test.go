@@ -61,6 +61,7 @@ func moveTwoBooks(server *multiServer, mode string) *httptest.ResponseRecorder {
 }
 
 func TestTransferWithAFailingStepIsRecordedAndAnswered409(t *testing.T) {
+	t.Parallel()
 	server, journal, one, two, _ := brokenReadingServer(t)
 	response := moveTwoBooks(server, "move")
 	if response.Code != http.StatusConflict {
@@ -95,6 +96,7 @@ func TestTransferWithAFailingStepIsRecordedAndAnswered409(t *testing.T) {
 }
 
 func TestTransferClearsTheJournalEntryWhenEveryStepSucceeds(t *testing.T) {
+	t.Parallel()
 	server, journal, _, _ := journalTransferServer(t)
 	response := editorCall(server, http.MethodPost, "/api/metadata/editor/transfer", `{"library":"books","to":"shelf","ids":["a1"],"mode":"move"}`)
 	if response.Code != http.StatusOK {
@@ -126,6 +128,7 @@ func TestTransferClearsTheJournalEntryWhenEveryStepSucceeds(t *testing.T) {
 }
 
 func TestReconcileTransfersFinishesAnOpenEntryAndIsSafeToRepeat(t *testing.T) {
+	t.Parallel()
 	server, journal, _, _, readingPath := brokenReadingServer(t)
 	if response := moveTwoBooks(server, "move"); response.Code != http.StatusConflict {
 		t.Fatalf("the transfer should have been recorded: %d %s", response.Code, response.Body.String())
@@ -162,6 +165,7 @@ func TestReconcileTransfersFinishesAnOpenEntryAndIsSafeToRepeat(t *testing.T) {
 }
 
 func TestReconcileTransfersLeavesAnEmptyJournalAlone(t *testing.T) {
+	t.Parallel()
 	server, journal, one, two := journalTransferServer(t)
 	server.reconcileTransfers()
 	server.reconcileTransfers()
@@ -177,6 +181,7 @@ func TestReconcileTransfersLeavesAnEmptyJournalAlone(t *testing.T) {
 }
 
 func TestReconcileLeavesAnInFlightTransferAlone(t *testing.T) {
+	t.Parallel()
 	server, journal, one, two := journalTransferServer(t)
 	entry, err := journal.begin(transferJournalEntry{
 		From:  "books",
@@ -217,6 +222,7 @@ func TestReconcileLeavesAnInFlightTransferAlone(t *testing.T) {
 // file and nothing else of the old one, so a claim kept in memory there was invisible: the rebuild replayed the live
 // move, moved the file out from under the request, and the move path could then leave the book in neither library.
 func TestAReplacedServerStillLeavesAnInFlightTransferAlone(t *testing.T) {
+	t.Parallel()
 	server, journal, one, two := journalTransferServer(t)
 	entry, err := journal.begin(transferJournalEntry{
 		From:  "books",
@@ -271,6 +277,7 @@ func TestAReplacedServerStillLeavesAnInFlightTransferAlone(t *testing.T) {
 }
 
 func TestReconcileTransfersResumesAfterTheFilesStepWithoutRepeatingIt(t *testing.T) {
+	t.Parallel()
 	server, journal, one, two := journalTransferServer(t)
 	if err := server.metadataOverrides.Apply("books", map[string]map[string]string{"n1": {"title": "Neuromancer (fixed)"}}); err != nil {
 		t.Fatal(err)
@@ -301,6 +308,7 @@ func TestReconcileTransfersResumesAfterTheFilesStepWithoutRepeatingIt(t *testing
 }
 
 func TestTransferJournalRecordsCopyStepsThatCannotBeReplayed(t *testing.T) {
+	t.Parallel()
 	server, journal, _, _ := journalTransferServer(t)
 	path := filepath.Join(t.TempDir(), "columns.json")
 	columns, err := customcolumns.Open(path)
@@ -347,6 +355,7 @@ func TestTransferJournalRecordsCopyStepsThatCannotBeReplayed(t *testing.T) {
 // source, so a second application finds nothing and leaves the target's newer
 // values (and reading place) alone.
 func TestReconcileDoesNotOverwriteWorkDoneAfterAFinishedTransfer(t *testing.T) {
+	t.Parallel()
 	server, journal, _, _ := journalTransferServer(t)
 	columns, err := customcolumns.Open(filepath.Join(t.TempDir(), "columns.json"))
 	if err != nil {

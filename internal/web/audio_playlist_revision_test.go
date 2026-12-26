@@ -9,6 +9,7 @@ import (
 )
 
 func TestPlaylistConditionalStructureHTTP(t *testing.T) {
+	t.Parallel()
 	for _, method := range []string{http.MethodPatch, http.MethodDelete} {
 		t.Run(method, func(t *testing.T) {
 			m := newAudioCollectionTestServer(t)
@@ -42,6 +43,7 @@ func TestPlaylistConditionalStructureHTTP(t *testing.T) {
 }
 
 func TestPlaylistConditionalReplaceHTTP(t *testing.T) {
+	t.Parallel()
 	m := newAudioCollectionTestServer(t)
 	if err := m.audioPlaylists.Create("reader", "Saved"); err != nil {
 		t.Fatal(err)

@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"mochil/internal/added"
 	"mochil/internal/appconfig"
 	"mochil/internal/audio"
 	"mochil/internal/catalog"
@@ -30,12 +31,14 @@ import (
 )
 
 type runtimeConfig struct {
-	modules   map[string]bool
-	narration appconfig.Narration
-	hermes    appconfig.Hermes
-	avatar    appconfig.Avatar
-	listen    string
-	publicURL string
+	modules         map[string]bool
+	baseModules     map[string]bool
+	explicitModules map[string]bool
+	narration       appconfig.Narration
+	hermes          appconfig.Hermes
+	avatar          appconfig.Avatar
+	listen          string
+	publicURL       string
 	// theme is the default palette for clients with no pick of their own (config appearance.theme).
 	theme                  string
 	username               string
@@ -65,6 +68,7 @@ type runtimeConfig struct {
 	managedIngest          appconfig.ManagedIngest
 	libraries              []web.Library
 	libraryFingerprints    map[string]string
+	added                  *added.Store
 }
 
 func main() {
@@ -216,8 +220,18 @@ func saveConfig(path string, data []byte) error {
 }
 
 func configure(configPath string, legacy web.Config, legacyScanEvery time.Duration) (runtimeConfig, error) {
+	return configureWithAdded(configPath, legacy, legacyScanEvery, nil)
+}
+
+func configureWithAdded(configPath string, legacy web.Config, legacyScanEvery time.Duration, shared *added.Store) (runtimeConfig, error) {
 	if configPath == "" {
 		store := catalog.NewStore(legacy.Library, legacy.Cache)
+		recent, err := openAddedStore(filepath.Join(filepath.Dir(legacy.Cache), "added.json"), shared)
+		if err != nil {
+			return runtimeConfig{}, err
+		}
+		library := web.Library{ID: "library", Name: "Library", Kind: "books", SourceType: "filesystem", Store: store}
+		attachAddedToLibrary(&library, recent)
 		return runtimeConfig{
 			listen:                 legacy.Listen,
 			publicURL:              legacy.PublicURL,
@@ -236,11 +250,16 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 			kosyncEnabled:          legacy.Username != "" && legacy.Password != "",
 			kosyncWebReaderBridge:  true,
 			kosyncDatabase:         filepath.Join(filepath.Dir(legacy.Cache), "kosync.json"),
-			libraries:              []web.Library{{ID: "library", Name: "Library", Kind: "books", SourceType: "filesystem", Store: store}},
+			libraries:              []web.Library{library},
+			added:                  recent,
 		}, nil
 	}
 
 	cfg, err := appconfig.Load(configPath)
+	if err != nil {
+		return runtimeConfig{}, err
+	}
+	recent, err := openAddedStore(filepath.Join(cfg.CacheDirectory, "added.json"), shared)
 	if err != nil {
 		return runtimeConfig{}, err
 	}
@@ -255,7 +274,12 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 	libraries := make([]web.Library, 0, len(cfg.Libraries))
 	libraryFingerprints := make(map[string]string, len(cfg.Libraries))
 	libraryScanEvery := make(map[string]time.Duration, len(cfg.Libraries))
-	modules := cfg.EnabledModules()
+	explicitModules := make(map[string]bool, len(cfg.Modules))
+	for id, enabled := range cfg.Modules {
+		explicitModules[id] = enabled
+	}
+	baseModules := cfg.EnabledModules()
+	modules := cfg.EnabledModulesWithJellyfin(jellyfinConnectionsPresent(cfg.CacheDirectory))
 	for _, library := range cfg.Libraries {
 		if module := appconfig.ModuleForKind(library.Kind); module != "" && !modules[module] {
 			// The library stays in the config; it just isn't scanned or served.
@@ -330,6 +354,9 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 		}
 		libraryScanEvery[library.ID] = every
 	}
+	for index := range libraries {
+		attachAddedToLibrary(&libraries[index], recent)
+	}
 	username, password := os.Getenv("MOCHIL_USERNAME"), os.Getenv("MOCHIL_PASSWORD")
 	kosyncUsername, kosyncPassword := os.Getenv("MOCHIL_KOSYNC_USERNAME"), os.Getenv("MOCHIL_KOSYNC_PASSWORD")
 	if kosyncUsername == "" {
@@ -340,6 +367,8 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 	}
 	return runtimeConfig{
 		modules:                modules,
+		baseModules:            baseModules,
+		explicitModules:        explicitModules,
 		narration:              cfg.Narration,
 		hermes:                 cfg.Hermes,
 		avatar:                 cfg.Avatar,
@@ -373,6 +402,7 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 		managedIngest:          cfg.ManagedIngest,
 		libraries:              libraries,
 		libraryFingerprints:    libraryFingerprints,
+		added:                  recent,
 	}, nil
 }
 

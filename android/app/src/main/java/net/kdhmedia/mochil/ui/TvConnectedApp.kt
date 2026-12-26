@@ -21,6 +21,7 @@ import net.kdhmedia.mochil.ui.theme.MochilSpace
 import net.kdhmedia.mochil.catalogue.LibraryShellProjection
 import net.kdhmedia.mochil.catalogue.LibraryKind
 import net.kdhmedia.mochil.catalogue.LibraryCategory
+import net.kdhmedia.mochil.catalogue.isConnectedConnectionLibraryId
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -116,9 +117,16 @@ internal fun TvConnectedApp(
     // One corner cluster for every route: a screen contributes a control, this frame decides where it goes.
     val topRightCluster = remember { TvTopRightClusterState() }
     val selectLibrary: (LibrarySummary) -> Unit = { selected ->
+        val changed = libraryViewModel.state.value.selected?.id != selected.id
         libraryViewModel.select(selected)
+        // The connected hub keeps its own selected catalog in composition state, so the previous library's
+        // video state (a show, a collection or a catalog) must not survive a switch; otherwise the first Back
+        // is consumed by the old series and reloads the old catalogue.
+        if (changed) videoViewModel.clearLibrary()
         when (LibraryKind.fromWire(selected.kind)) {
-            LibraryKind.Movies, LibraryKind.Tv, LibraryKind.Anime -> videoViewModel.open(selected.id, selected.kind)
+            // A connected Jellyfin connection entry is the hub, not a queryable library id: its rows open catalogs.
+            LibraryKind.Movies, LibraryKind.Tv, LibraryKind.Anime ->
+                if (!isConnectedConnectionLibraryId(selected.id)) videoViewModel.open(selected.id, selected.kind)
             LibraryKind.Music, LibraryKind.Audiobooks -> {
                 if (selected.kind == "music") musicQueueViewModel.ensureLoaded()
                 musicViewModel.open(selected.id, selected.kind)

@@ -49,6 +49,7 @@ func saveMatchFields(t *testing.T, server *multiServer, body string) {
 // A library that has never chosen anything gets every field a match can carry, which is what taking a match
 // meant before this setting existed. The order is the editor's own, so the boxes have one order everywhere.
 func TestMatchFieldsStartWithEveryFieldInCanonicalOrder(t *testing.T) {
+	t.Parallel()
 	server := matchFieldsServer(t)
 	want := []string{"title", "authors", "series", "series_index", "published", "description", "identifiers"}
 	got := readMatchFields(t, server, "books")
@@ -66,6 +67,7 @@ func TestMatchFieldsStartWithEveryFieldInCanonicalOrder(t *testing.T) {
 // Saving replaces the whole list and reads back through the file, so a restart keeps the choice, and an
 // empty list stays an empty list: it means "a match writes nothing", not "never chosen".
 func TestMatchFieldsSaveThenRead(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct {
 		name string
 		body string
@@ -114,6 +116,7 @@ func TestMatchFieldsSaveThenRead(t *testing.T) {
 // Library ids are not unique in what they mean: books and comics are edited separately, and pinning a series
 // name in one must not pin it in the other.
 func TestMatchFieldsAreKeptPerLibrary(t *testing.T) {
+	t.Parallel()
 	server := matchFieldsServer(t)
 	server.libraries = append(server.libraries, Library{
 		ID: "comics", Name: "Comics", Kind: "books",
@@ -139,6 +142,7 @@ func TestMatchFieldsAreKeptPerLibrary(t *testing.T) {
 // A field name the editor cannot write is a refusal, not a silently dropped member: a typo that saved would
 // look like the choice was honoured while one field quietly did nothing. Nothing is written on the way out.
 func TestAnUnknownMatchFieldIsRefusedAndStoresNothing(t *testing.T) {
+	t.Parallel()
 	server := matchFieldsServer(t)
 	response := editorCall(server, http.MethodPut, "/api/metadata/editor/match-fields", `{"library":"books","fields":["title","publisher"]}`)
 	if response.Code != http.StatusBadRequest {
@@ -159,6 +163,7 @@ func TestAnUnknownMatchFieldIsRefusedAndStoresNothing(t *testing.T) {
 // A body without a fields member is not the same as an empty list: one means the client forgot, the other
 // means the person unticked everything, and guessing between them would either wipe the choice or widen it.
 func TestAMatchFieldsRequestMustNameItsFields(t *testing.T) {
+	t.Parallel()
 	server := matchFieldsServer(t)
 	response := editorCall(server, http.MethodPut, "/api/metadata/editor/match-fields", `{"library":"books"}`)
 	if response.Code != http.StatusBadRequest {
@@ -172,6 +177,7 @@ func TestAMatchFieldsRequestMustNameItsFields(t *testing.T) {
 // The library is validated the same way every other editor endpoint validates it: a name that is not a
 // publication library is a 404 before anything is read or written.
 func TestMatchFieldsRefuseALibraryThatCannotBeEdited(t *testing.T) {
+	t.Parallel()
 	server := matchFieldsServer(t)
 	for _, path := range []string{
 		"/api/metadata/editor/match-fields?library=nowhere",
@@ -189,6 +195,7 @@ func TestMatchFieldsRefuseALibraryThatCannotBeEdited(t *testing.T) {
 // the previous choice readable rather than half a list, and a stray temp file would be a second source of
 // truth for the next person to find.
 func TestTheMatchFieldsFileIsReplacedAtomically(t *testing.T) {
+	t.Parallel()
 	server := matchFieldsServer(t)
 	saveMatchFields(t, server, `{"library":"books","fields":["title"]}`)
 	saveMatchFields(t, server, `{"library":"books","fields":["description","published"]}`)

@@ -16,6 +16,7 @@ import (
 )
 
 func TestVaultTaskSaveRejectsUnindexedExternalEdit(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	path := filepath.Join(root, "Tasks.md")
 	original := "\ufeff---\r\ntitle: 日本語\r\n---\r\n- [ ] repeat\r\n- [ ] repeat\r\n"

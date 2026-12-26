@@ -8,6 +8,7 @@ import (
 )
 
 func TestAudioGroupSearchPreservesCompleteCompilation(t *testing.T) {
+	t.Parallel()
 	items := []audio.Item{
 		{ID: "first", Album: "Compilation", Artist: "Alice", Path: "Compilation/01.flac"},
 		{ID: "second", Album: "Compilation", Artist: "Bob", Path: "Compilation/02.flac"},

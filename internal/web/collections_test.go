@@ -16,6 +16,7 @@ import (
 )
 
 func TestCollectionStoreRejectsMalformedState(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "collections.json")
 	if err := os.WriteFile(path, []byte(`{"version":1,"accounts":{}} {}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -26,6 +27,7 @@ func TestCollectionStoreRejectsMalformedState(t *testing.T) {
 }
 
 func TestCollectionStoreRollsBackFailedPersistence(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	blocker := filepath.Join(root, "not-a-directory")
 	if err := os.WriteFile(blocker, []byte("file"), 0o600); err != nil {
@@ -56,6 +58,7 @@ func TestCollectionStoreRollsBackFailedPersistence(t *testing.T) {
 }
 
 func TestCollectionDynamicSeriesPersistenceAndNaturalOrder(t *testing.T) {
+	t.Parallel()
 	backend := staticBackend{books: []catalog.Book{
 		{ID: "10", Title: "Story Volume 10", Series: "Story"},
 		{ID: "2", Title: "Story Volume 2", Series: "Story"},

@@ -10,6 +10,7 @@ import (
 // test: text is inlined (works on every model), images ride as data URLs, and anything else is refused with a
 // reason rather than dropped — a person who attached a PDF has to be told it was not sent.
 func TestHermesAttachmentParts(t *testing.T) {
+	t.Parallel()
 	encode := func(value string) string { return base64.StdEncoding.EncodeToString([]byte(value)) }
 
 	t.Run("plain text is inlined", func(t *testing.T) {

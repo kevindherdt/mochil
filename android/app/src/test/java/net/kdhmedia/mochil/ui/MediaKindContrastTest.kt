@@ -3,6 +3,7 @@ package net.kdhmedia.mochil.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import net.kdhmedia.mochil.catalogue.LibraryKind
+import net.kdhmedia.mochil.ui.theme.AppPalette
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,10 +17,16 @@ class MediaKindContrastTest {
         return (light + 0.05) / (dark + 0.05)
     }
 
-    // The lightest surface a light palette can show (MaterialLight / Oat / ManjaroLight) and the
-    // lightest dark-palette surface (TwilightDark), so the test covers the worst case in each mode.
-    private val worstLightSurface = Color(0xFFFFFFFF)
-    private val worstDarkSurface = Color(0xFF2C2A40)
+    // Derived from the generated theme tokens rather than a fixed hex: the worst surface is the lightest
+    // page/card/raised surface any palette in that mode can paint, so a retuned theme is covered at once.
+    private fun surfaces(dark: Boolean): List<Color> = AppPalette.entries
+        .filter { if (dark) it.definesDark else it.definesLight }
+        .flatMap { palette ->
+            palette.tokens.mode(dark).let { mode -> listOf(Color(mode.bg), Color(mode.surface), Color(mode.raised)) }
+        }
+
+    private val worstLightSurface: Color by lazy { surfaces(dark = false).maxByOrNull { it.luminance() } ?: Color.White }
+    private val worstDarkSurface: Color by lazy { surfaces(dark = true).maxByOrNull { it.luminance() } ?: Color.Black }
 
     @Test
     fun everyKindIconStaysReadableOnLightAndDarkSurfaces() {
@@ -41,7 +48,7 @@ class MediaKindContrastTest {
     @Test
     fun tintPicksTheTwinMatchingTheSurface() {
         val style = mediaKindStyle("books")
-        assertTrue("a light surface must use the dark twin", style.tint(Color(0xFFFFFFFF)) == style.onLight)
-        assertTrue("a dark surface must keep the pastel", style.tint(Color(0xFF171513)) == style.color)
+        assertTrue("a light surface must use the dark twin", style.tint(worstLightSurface) == style.onLight)
+        assertTrue("a dark surface must keep the pastel", style.tint(worstDarkSurface) == style.color)
     }
 }

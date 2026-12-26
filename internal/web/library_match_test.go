@@ -13,6 +13,7 @@ import (
 // The match blurb is the largest field on an editor row and is read in one place only — filling a description that the
 // book does not have. Sending it for a book that already has one costs about 700 bytes per row for nothing.
 func TestMatchOverviewOnlyTravelsWhenItIsTheOnlyDescription(t *testing.T) {
+	t.Parallel()
 	candidate := matchCandidate{Suggestion: enrichment.Suggestion{Title: "Dune", Overview: "A long blurb about sand."}, Score: 0.9}
 
 	withDescription := candidate
@@ -46,6 +47,7 @@ func TestMatchOverviewOnlyTravelsWhenItIsTheOnlyDescription(t *testing.T) {
 // is not copied across when the candidate is built it never leaves the server — Replace then staged nothing at all for
 // the description, and the dialog showed candidates with no blurb to judge them by.
 func TestTheSingleBookSearchCarriesItsBlurb(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t) // "Dune" by Frank Herbert is book a1 in library "books"
 	server.cfg.Modules = map[string]bool{"hardcover": true}
 	server.hardcover = enrichment.NewHardcover("token", &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {

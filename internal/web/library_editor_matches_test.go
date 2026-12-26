@@ -59,15 +59,13 @@ func matchServer(t *testing.T) (*multiServer, *atomic.Int32) {
 
 func waitForMatches(t *testing.T, server *multiServer) map[string]any {
 	t.Helper()
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		var status map[string]any
+	var status map[string]any
+	waitForCondition(t, "matching to finish", func() bool {
+		status = nil
 		_ = json.Unmarshal(editorCall(server, http.MethodGet, "/api/metadata/editor/matches?library=books", "").Body.Bytes(), &status)
-		if status["status"] == "ready" || status["status"] == "failed" {
-			return status
-		}
-	}
-	t.Fatal("matching did not finish")
-	return nil
+		return status["status"] == "ready" || status["status"] == "failed"
+	})
+	return status
 }
 
 func TestMatchingFindsBooksByISBNExactlyAndByTitleOtherwiseAndAppliesNothing(t *testing.T) {
@@ -179,17 +177,25 @@ func TestMatchingRefreshesAFindingFromBeforeSeriesWereAsked(t *testing.T) {
 }
 
 func TestMatchingNeedsTheHardcoverModuleAndCanBeStopped(t *testing.T) {
-	server, _ := matchServer(t)
+	server, requests := matchServer(t)
 	server.cfg.Modules = map[string]bool{"hardcover": false}
 	if response := editorCall(server, http.MethodPost, "/api/metadata/editor/matches", `{"library":"books"}`); response.Code != http.StatusServiceUnavailable || !strings.Contains(response.Body.String(), "Turn on the Hardcover module") {
 		t.Fatalf("%d %s", response.Code, response.Body)
 	}
 	server.cfg.Modules = map[string]bool{"hardcover": true}
 	hardcoverTimingMu.Lock()
+	previousRequestGap := hardcoverTimingIs.requestGap
 	hardcoverTimingIs.requestGap = time.Minute // each pause lasts until the job is stopped
 	hardcoverTimingMu.Unlock()
+	t.Cleanup(func() {
+		hardcoverTimingMu.Lock()
+		hardcoverTimingIs.requestGap = previousRequestGap
+		hardcoverTimingMu.Unlock()
+	})
 	editorCall(server, http.MethodPost, "/api/metadata/editor/matches", `{"library":"books"}`)
-	time.Sleep(100 * time.Millisecond)
+	waitForCondition(t, "matching to make its first Hardcover request", func() bool {
+		return requests.Load() >= 1
+	})
 	if stop := editorCall(server, http.MethodDelete, "/api/metadata/editor/matches?library=books", ""); !strings.Contains(stop.Body.String(), `"stopped":true`) {
 		t.Fatalf("stop: %s", stop.Body)
 	}
@@ -237,6 +243,7 @@ func TestAMatchedBookKeepsItsFindingOnceItIsLinked(t *testing.T) {
 // Search ranks by how alike the words are, and every volume of a series has the same words: asking about volume 6 came
 // back with volume 1 first. The number is the question, so it decides the order.
 func TestTheRightVolumeComesBeforeADifferentOne(t *testing.T) {
+	t.Parallel()
 	one, six := 1.0, 6.0
 	candidates := []matchCandidate{
 		{Suggestion: enrichment.Suggestion{Title: "7th Time Loop: The Villainess Enjoys a Carefree Life (Light Novel), Vol. 1", SeriesIndex: &one}, Score: 48},
@@ -259,6 +266,7 @@ func TestTheRightVolumeComesBeforeADifferentOne(t *testing.T) {
 }
 
 func TestTheLastVolumeMarkerInATitleIsTheVolume(t *testing.T) {
+	t.Parallel()
 	for title, want := range map[string]float64{
 		"7th Time Loop - Volume 06":                        6,
 		"7th Time Loop - Side Stories - Volume 01.2":       1.2,

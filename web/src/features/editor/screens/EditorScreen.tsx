@@ -11,10 +11,9 @@
 // Deliberately included: preview-before-write and undo, the Calibre ownership guard, a details pane as the beginner's
 // comfort zone, spreadsheet keys (see keys.ts), the bulk-ops dialog, column resize, and the find-ISBNs / find-matches /
 // AI-ask tools, collections and transfer.
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Columns3, Folders, LibraryBig, ListFilter, Moon, Search, Sun } from "lucide-react";
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Page, Heading, Text, Button, TextField, Stack, Inline, Async, EmptyState, ResizeHandle, Menu, IconButton, Toolbar } from "../../../ui";
+import { Page, PageTitle, Heading, Divider, Text, Button, TextField, TextArea, Stack, Inline, Icon, Async, EmptyState, ResizeHandle, Menu, IconButton, Toolbar } from "../../../ui";
 import { useEditorEnabled } from "../../../lib/useModules";
 import { useThemeContext } from "../../theme/ThemeContext";
 import { useShellVariant } from "../../../shell/ShellVariant";
@@ -178,7 +177,7 @@ function readOnlyText(book: EditorBook, id: ColumnId): { text: string; title: st
       // reading a book that already carries an ISBN, so it is marked rather than silently shown.
       const state = isbnState(book);
       if (state === "differs") return { text: `${book.isbnFound} ≠`, title: `${book.isbnNote ?? ""}\nThe book's own metadata says ${isbnOf(book)}.`.trim() };
-      if (state === "same") return { text: `${book.isbnFound} ✓`, title: `${book.isbnNote ?? ""}\nAgrees with the metadata.`.trim() };
+      if (state === "same") return { text: book.isbnFound, title: `${book.isbnNote ?? ""}\nAgrees with the metadata.`.trim() };
       return { text: book.isbnFound, title: book.isbnNote };
     }
     case "match":
@@ -294,6 +293,7 @@ export function EditorScreen() {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsId = useId();
   const [transferOpen, setTransferOpen] = useState(false);
   // Books whose edits should be forgotten ("reset to files") — sent as the request's reset list, not as a field change.
   const [resets, setResets] = useState<string[]>([]);
@@ -906,7 +906,10 @@ export function EditorScreen() {
   if (variant === "phone") {
     return (
       <Page>
-        <EmptyState message="The metadata editor needs a wider screen. Open Mochil on a computer to edit the library." />
+        <Stack gap={16}>
+          <PageTitle>Metadata editor</PageTitle>
+          <EmptyState message="The metadata editor needs a wider screen. Open Mochil on a computer to edit the library." />
+        </Stack>
       </Page>
     );
   }
@@ -914,7 +917,10 @@ export function EditorScreen() {
   if (!editorEnabled) {
     return (
       <Page>
-        <EmptyState message="The library editor is switched off for this server. Open Settings → Modules to turn it on." />
+        <Stack gap={16}>
+          <PageTitle>Metadata editor</PageTitle>
+          <EmptyState message="The library editor is switched off for this server. Open Settings → Modules to turn it on." />
+        </Stack>
       </Page>
     );
   }
@@ -924,9 +930,7 @@ export function EditorScreen() {
       <Stack gap={12}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-12)" }}>
           <Inline gap={12} align="center" wrap>
-            <span title="Arrow keys move · Enter edits a cell · Space selects · Shift-click for a range">
-              <Heading level={1}>Metadata editor</Heading>
-            </span>
+            <PageTitle>Metadata editor</PageTitle>
             {calibreOwned && (
               <span
                 title={`This library is managed by Calibre, so ${CALIBRE_OWNED_FIELDS.map((field) => FIELD_LABELS[field].toLowerCase()).join(", ")} are read-only here — Calibre would overwrite them on its next save.`}
@@ -941,7 +945,7 @@ export function EditorScreen() {
               easier to read in light on a bright day, and easier in dark at night. It flips the app's own mode, so
               the rest of Mochil follows instead of the screen drifting out of step with the settings page. */}
           <IconButton
-            icon={mode === "dark" ? Sun : Moon}
+            icon={mode === "dark" ? "sun" : "themeDark"}
             label={mode === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             onClick={() => setMode(mode === "dark" ? "light" : "dark")}
           />
@@ -955,7 +959,7 @@ export function EditorScreen() {
                 <Text muted>No book libraries yet — add a folder of books first.</Text>
               ) : (
                 <Menu
-                  icon={LibraryBig}
+                  icon="libraries"
                   text={chosenLibraryName}
                   label={`Library: ${chosenLibraryName}`}
                   activeIds={[libraryId ?? ""]}
@@ -987,7 +991,7 @@ export function EditorScreen() {
             <TextField
               label="Search the library"
               hideLabel
-              icon={Search}
+              icon="search"
               placeholder="Search the library"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -995,7 +999,7 @@ export function EditorScreen() {
           </div>
           <div style={{ display: "flex", gap: "var(--space-8)", flexWrap: "wrap", alignItems: "center" }}>
             <Menu
-              icon={ListFilter}
+              icon="filter"
               text={FILTERS.find((entry) => entry.value === filter)?.label ?? "All books"}
               label={`Filter: ${FILTERS.find((entry) => entry.value === filter)?.label ?? "All books"}`}
               align="end"
@@ -1011,7 +1015,7 @@ export function EditorScreen() {
             />
             {(collections.data?.length ?? 0) > 0 && (
               <Menu
-                icon={Folders}
+                icon="collections"
                 text={collectionName === "All collections" ? "Collections" : collectionName}
                 label={`Collection filter: ${collectionName}`}
                 align="end"
@@ -1029,12 +1033,18 @@ export function EditorScreen() {
                 }}
               />
             )}
-            <Button variant="secondary" onClick={() => setToolsOpen(!toolsOpen)} aria-expanded={toolsOpen}>
-              Tools
-            </Button>
             <IconButton
-              icon={Columns3}
+              icon="tools"
+              label="Tools"
+              active={toolsOpen}
+              expanded={toolsOpen}
+              controls={toolsId}
+              onClick={() => setToolsOpen(!toolsOpen)}
+            />
+            <IconButton
+              icon="columns"
               label={showColumns ? "Hide the column picker" : "Show the column picker"}
+              active={showColumns}
               onClick={() => setShowColumns(!showColumns)}
             />
           </div>
@@ -1065,18 +1075,20 @@ export function EditorScreen() {
         )}
 
         {libraryId !== undefined && all.data !== undefined && (
-          <EditorTools
-            libraryId={libraryId}
-            books={books}
-            selected={selected}
-            open={toolsOpen}
-            editable={editable}
-            hermes={hermes}
-            pending={pending}
-            calibre={chosen?.sourceType === "calibre"}
-            onReviewTask={(tool, title, incoming) => void reviewTask(tool, title, incoming)}
-            refetch={all.refetch}
-          />
+          <div id={toolsId}>
+            <EditorTools
+              libraryId={libraryId}
+              books={books}
+              selected={selected}
+              open={toolsOpen}
+              editable={editable}
+              hermes={hermes}
+              pending={pending}
+              calibre={chosen?.sourceType === "calibre"}
+              onReviewTask={(tool, title, incoming) => void reviewTask(tool, title, incoming)}
+              refetch={all.refetch}
+            />
+          </div>
         )}
 
         {showColumns && (
@@ -1096,17 +1108,18 @@ export function EditorScreen() {
               </label>
             ))}
             {!fitToWindow && (
-              <Button
-                variant="secondary"
+              <IconButton
+                icon="restart"
+                label="Reset columns"
+                tooltip="Reset columns"
+                variant="filled"
                 onClick={() => {
                   // Fitting means going back to the starting widths *and* following the window again; keeping the
                   // dragged widths and merely re-flagging did nothing visible when a column was already too wide.
                   setWidths({});
                   setFitToWindow(true);
                 }}
-              >
-                Reset columns and fit
-              </Button>
+              />
             )}
           </Inline>
         )}
@@ -1117,9 +1130,7 @@ export function EditorScreen() {
           <div role="status" style={{ display: "flex", alignItems: "center", gap: "var(--space-12)", flexWrap: "wrap" }}>
             <Text size="13">{message}</Text>
             {undoToken !== undefined && (
-              <Button variant="secondary" onClick={() => void undo()} disabled={busy}>
-                Undo
-              </Button>
+              <IconButton icon="undo" label="Undo" tooltip="Undo the last change" disabled={busy} onClick={() => void undo()} />
             )}
           </div>
         )}
@@ -1127,20 +1138,14 @@ export function EditorScreen() {
         {selected.length > 0 && (
           <Inline gap={8} align="center" wrap>
             <Text size="12">{selected.length} selected</Text>
-            <Button variant="secondary" onClick={() => setBulkOpen(true)}>
-              Bulk edit…
-            </Button>
-            <Button variant="secondary" onClick={() => setCollectionsOpen(true)}>
-              Collections…
-            </Button>
+            <IconButton icon="edit" label="Bulk edit" variant="filled" onClick={() => setBulkOpen(true)} />
+            <IconButton icon="collections" label="Collections" variant="filled" onClick={() => setCollectionsOpen(true)} />
             {(all.data?.transferTo.length ?? 0) > 0 && (
               <Button variant="secondary" onClick={() => setTransferOpen(true)}>
-                Move or copy…
+                Move or copy
               </Button>
             )}
-            <Button variant="secondary" onClick={() => setSelected([])}>
-              Clear selection
-            </Button>
+            <IconButton icon="close" label="Clear selection" onClick={() => setSelected([])} />
           </Inline>
         )}
 
@@ -1277,7 +1282,7 @@ export function EditorScreen() {
                     onClick={() => void review()}
                     title={overCap ? `The server saves at most ${EDITOR_MAXIMUM_EDITS} books at a time. Apply this batch, then stage the rest.` : undefined}
                   >
-                    Review changes
+                    Review
                   </Button>
                 </Inline>
 
@@ -1297,16 +1302,28 @@ export function EditorScreen() {
                 )}
 
                 {focus !== undefined && (
-                  <div style={{ borderTop: "1px solid var(--color-line)", paddingTop: "var(--space-16)" }}>
+                  <div>
+                    <Divider />
+                    <div style={{ paddingTop: "var(--space-16)" }}>
                     <Stack gap={12}>
                       <Inline gap={8} align="center" wrap>
                         <Heading>{focus.title}</Heading>
                         {!calibreOwned && (
                           // The one place a wrong match can be argued with: the ranked candidates, and the words that
                           // were searched. Nothing here writes; choosing stages, and the review panel shows the diff.
-                          <Button variant="secondary" onClick={() => setMatchFor(focus)} title={focus.match === undefined ? "Search Hardcover for this book and see every candidate." : `Matched to ${focus.match.title} at ${Math.round(focus.match.score * 100)}% — see the other candidates.`}>
-                            {focus.match === undefined ? "Match…" : `Match… ${Math.round(focus.match.score * 100)}%`}
-                          </Button>
+                          <Inline gap={4} align="center">
+                            <IconButton
+                              icon="edit"
+                              label={focus.match === undefined ? `Match ${focus.title} on Hardcover` : `See match candidates for ${focus.title}`}
+                              tooltip={focus.match === undefined ? "Match on Hardcover" : `Match ${Math.round(focus.match.score * 100)}%`}
+                              onClick={() => setMatchFor(focus)}
+                            />
+                            {focus.match !== undefined && (
+                              <Text size="11" muted>
+                                {Math.round(focus.match.score * 100)}%
+                              </Text>
+                            )}
+                          </Inline>
                         )}
                         {focus.edited && (
                           <Text size="11" muted>
@@ -1322,54 +1339,24 @@ export function EditorScreen() {
                         {(["title", "authors", "series", "series_index", "published", "publisher", "language", "tags", "identifiers", "title_sort", "author_sort"] as EditorField[]).map((field) => {
                           const locked = !editable.includes(field);
                           return (
-                            <label key={field} style={{ display: "block" }}>
-                              <Text size="11" muted>
-                                {FIELD_LABELS[field]}
-                                {locked ? " · Calibre's" : ""}
-                              </Text>
-                              <input
-                                value={currentValue(focus, field)}
-                                disabled={locked}
-                                onChange={(event) => write(focus, field, event.target.value)}
-                                style={{
-                                  width: "100%",
-                                  boxSizing: "border-box",
-                                  padding: "6px 8px",
-                                  border: "1px solid var(--color-line)",
-                                  borderRadius: "var(--radius-8)",
-                                  background: locked ? "transparent" : "var(--color-bg)",
-                                  color: "var(--color-text)",
-                                  font: "inherit",
-                                  fontSize: "var(--font-size-12)",
-                                  opacity: locked ? 0.6 : 1,
-                                }}
-                              />
-                            </label>
+                            <TextField
+                              key={field}
+                              label={`${FIELD_LABELS[field]}${locked ? " · Calibre's" : ""}`}
+                              value={currentValue(focus, field)}
+                              disabled={locked}
+                              onChange={(event) => write(focus, field, event.target.value)}
+                            />
                           );
                         })}
-                        <label style={{ display: "block", gridColumn: "1 / -1" }}>
-                          <Text size="11" muted>
-                            Description
-                          </Text>
-                          <textarea
+                        <div style={{ gridColumn: "1 / -1" }}>
+                          <TextArea
+                            label="Description"
                             value={currentValue(focus, "description")}
                             disabled={!editable.includes("description")}
                             onChange={(event) => write(focus, "description", event.target.value)}
                             rows={4}
-                            style={{
-                              width: "100%",
-                              boxSizing: "border-box",
-                              padding: "8px",
-                              border: "1px solid var(--color-line)",
-                              borderRadius: "var(--radius-8)",
-                              background: "var(--color-bg)",
-                              color: "var(--color-text)",
-                              font: "inherit",
-                              fontSize: "var(--font-size-12)",
-                              resize: "vertical",
-                            }}
                           />
-                        </label>
+                        </div>
                       </div>
                       <Text size="11" muted>
                         {[
@@ -1381,6 +1368,7 @@ export function EditorScreen() {
                         ].join(" · ")}
                       </Text>
                     </Stack>
+                    </div>
                   </div>
                 )}
               </Stack>
@@ -1506,7 +1494,7 @@ function HeaderCell({
         }}
       >
         {column.label}
-        {active ? (dir === "asc" ? " ↑" : " ↓") : ""}
+        {active && <Icon name={dir === "asc" ? "moveUp" : "moveDown"} size="inline" />}
       </button>
       {/* The column rule is the resize handle: see ui/ResizeHandle. */}
       <ResizeHandle
@@ -1583,7 +1571,10 @@ const Row = memo(function Row({
       {columns.map((column, columnIndex) => {
         const isCursor = cursorCol === columnIndex;
         const field = column.field;
-        const ring = { boxShadow: isCursor ? "inset 0 0 0 1px var(--color-accent)" : "none" } as const;
+        const ring = {
+          outline: isCursor ? "var(--chrome-ring) solid var(--color-accent)" : "none",
+          outlineOffset: "var(--chrome-ring-offset-inset)",
+        } as const;
 
         // Read-only columns carry no edit path: they are a value the server computed, not a field.
         if (field === undefined) {
@@ -1642,7 +1633,17 @@ const Row = memo(function Row({
                   : "quiet";
           // The match score carries its judgement as a character as well as a colour, because e-ink maps all three tones
           // to one ink and because a fifth of readers cannot separate the hues.
-          const text = column.id === "match" ? scoreLabel(book.match?.score) || cell.text : cell.text;
+          const text =
+            column.id === "match"
+              ? scoreLabel(book.match?.score) || cell.text
+              : column.id === "isbn_found" && isbnState(book) === "same"
+                ? (
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-4)" }}>
+                      {cell.text}
+                      <Icon name="check" size="inline" />
+                    </span>
+                  )
+                : cell.text;
           const clickable = column.id === "match" && onMatch !== undefined;
           return (
             <div key={column.id} role="gridcell" aria-colindex={columnIndex + 2} id={`cell-${rowIndex}-${columnIndex}`} style={{ minWidth: 0, ...ring }}>

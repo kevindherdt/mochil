@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"mochil/internal/narration"
@@ -19,27 +18,30 @@ import (
 // How many sentences are made ahead of the one being played.
 const narrationAhead = 4
 
-var (
-	narrationClipCache = newNarrationClips(96 << 20)
-	// narrationLookahead is per book, so one reader moving through another book
-	// cannot cancel the sentences being prepared for this one.
-	narrationLookaheadMu sync.Mutex
-	narrationLookahead   = map[string]int64{}
-)
-
-// nextNarrationLookahead claims the newest generation for one book and returns it.
-func nextNarrationLookahead(book string) int64 {
-	narrationLookaheadMu.Lock()
-	defer narrationLookaheadMu.Unlock()
-	narrationLookahead[book]++
-	return narrationLookahead[book]
+// nextNarrationLookahead claims the newest generation for one book on this server and returns it.
+func (m *multiServer) nextNarrationLookahead(book string) int64 {
+	m.narrationLookaheadMu.Lock()
+	defer m.narrationLookaheadMu.Unlock()
+	if m.narrationLookahead == nil {
+		m.narrationLookahead = map[string]int64{}
+	}
+	m.narrationLookahead[book]++
+	return m.narrationLookahead[book]
 }
 
-// narrationLookaheadCurrent reports whether this generation is still the newest for the book.
-func narrationLookaheadCurrent(book string, generation int64) bool {
-	narrationLookaheadMu.Lock()
-	defer narrationLookaheadMu.Unlock()
-	return narrationLookahead[book] == generation
+// narrationLookaheadCurrent reports whether this generation is still the newest for the book on this server.
+func (m *multiServer) narrationLookaheadCurrent(book string, generation int64) bool {
+	m.narrationLookaheadMu.Lock()
+	defer m.narrationLookaheadMu.Unlock()
+	return m.narrationLookahead[book] == generation
+}
+
+// narrationClipStore returns the audio this server has made for sentences, opening the cache on first use.
+func (m *multiServer) narrationClipStore() *narrationClips {
+	m.narrationClipsOnce.Do(func() {
+		m.narrationClips = newNarrationClips(96 << 20)
+	})
+	return m.narrationClips
 }
 
 // narrationBook serves the text of an EPUB for reading aloud, and the audio of one sentence:
@@ -205,8 +207,8 @@ func (m *multiServer) narrationSentenceAudio(w http.ResponseWriter, r *http.Requ
 			return audio.WAV(), nil
 		}
 	}
-	generation := nextNarrationLookahead(id)
-	wav, err := narrationClipCache.get(r.Context(), clipKey(index), speak(index))
+	generation := m.nextNarrationLookahead(id)
+	wav, err := m.narrationClipStore().get(r.Context(), clipKey(index), speak(index))
 	if err == nil {
 		// Only once this sentence is made, so the lookahead never delays the one being played.
 		go contained("narration look-ahead", func() { m.narrationMakeAhead(id, generation, index, len(sentences), clipKey, speak) })
@@ -233,15 +235,16 @@ func (m *multiServer) narrationSentenceAudio(w http.ResponseWriter, r *http.Requ
 // for a different place makes the older lookahead stop, so a jump does not leave the
 // voice busy with sentences nobody will hear.
 func (m *multiServer) narrationMakeAhead(book string, generation int64, from, count int, clipKey func(int) string, speak func(int) func(context.Context) ([]byte, error)) {
+	clips := m.narrationClipStore()
 	for i := from + 1; i <= from+narrationAhead && i < count; i++ {
-		if !narrationLookaheadCurrent(book, generation) {
+		if !m.narrationLookaheadCurrent(book, generation) {
 			return
 		}
-		if narrationClipCache.has(clipKey(i)) {
+		if clips.has(clipKey(i)) {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-		_, err := narrationClipCache.get(ctx, clipKey(i), speak(i))
+		_, err := clips.get(ctx, clipKey(i), speak(i))
 		cancel()
 		if err != nil {
 			return

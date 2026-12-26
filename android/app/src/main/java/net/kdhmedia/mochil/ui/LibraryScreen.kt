@@ -46,6 +46,9 @@ import net.kdhmedia.mochil.catalogue.PublicationCollection
 import net.kdhmedia.mochil.catalogue.PublicationGrouping
 import net.kdhmedia.mochil.catalogue.PublicationLayout
 import net.kdhmedia.mochil.catalogue.SeriesSummary
+import net.kdhmedia.mochil.catalogue.connectedConnectionIdOf
+import net.kdhmedia.mochil.catalogue.connectedHubLibraries
+import net.kdhmedia.mochil.catalogue.connectionHubSections
 import net.kdhmedia.mochil.catalogue.isPublicationLibrary
 import net.kdhmedia.mochil.video.VideoCatalog
 import net.kdhmedia.mochil.video.VideoItem
@@ -55,6 +58,8 @@ import net.kdhmedia.mochil.video.VideoState
 data class VideoBindings(
     val state: VideoState,
     val open: (String, String) -> Unit,
+    val openRoot: (String, String) -> Unit = open,
+    val clearLibrary: () -> Unit = {},
     val artworkUrl: (String) -> String,
     val authorizationHeader: String?,
     val openShow: (VideoShow) -> Unit,
@@ -170,16 +175,6 @@ fun LibraryScreen(
                 }
                 state.selected?.kind?.lowercase() in setOf("movies", "tv", "anime", "video", "videos") -> {
                     val selected = requireNotNull(state.selected)
-                    // A Jellyfin connection is a list of catalogs, not a catalogue: its entry draws the catalogs as
-                    // rows, and a row then opens the same VideoScreen for that catalog's own library id. Nothing in
-                    // the grid changes — only what the entry shows before a catalog is chosen.
-                    val sections = rememberJellyfinSections(selected.id)
-                    var openCatalog by remember(selected.id) { mutableStateOf<VideoCatalog?>(null) }
-                    LaunchedEffect(selected.id, openCatalog, sections) {
-                        // A connection's own id is not a catalog, so it is never asked for items: its entry only lists
-                        // its catalogs, and a catalog is opened with its own id.
-                        if (openCatalog == null && sections.isEmpty()) videos.open(selected.id, selected.kind.lowercase())
-                    }
                     val grid: @Composable () -> Unit = {
                         VideoScreen(
                             videos.state, videos.artworkUrl, videos.authorizationHeader, videos.openShow, videos.closeShow,
@@ -187,8 +182,53 @@ fun LibraryScreen(
                             onOpenCollection = videos.openCollection, onCloseCollection = videos.closeCollection,
                         )
                     }
-                    if (sections.isEmpty()) grid() else {
-                        JellyfinConnectionPage(selected.id, selected.kind.lowercase(), sections, videos, openCatalog, { openCatalog = it }, grid)
+                    val connectedConnection = connectedConnectionIdOf(selected.id)
+                    if (connectedConnection != null) {
+                        // Connected Jellyfin views collapse into one rail entry: its screen is the sectioned hub,
+                        // and a row opens the existing video/show library screen under that view's own id.
+                        val hubLibraries = remember(state.allLibraries, state.visibleSourceLibraries, connectedConnection) {
+                            state.connectedHubLibraries(connectedConnection)
+                        }
+                        val hubSections = remember(hubLibraries) { connectionHubSections(hubLibraries) }
+                        var openCatalog by remember(selected.id) { mutableStateOf<LibrarySummary?>(null) }
+                        val catalog = openCatalog
+                        if (catalog == null) {
+                            ConnectedConnectionHub(
+                                sections = hubSections,
+                                onOpen = { library ->
+                                    openCatalog = library
+                                    videos.openRoot(library.id, library.kind.lowercase())
+                                },
+                            )
+                        } else {
+                            val leaveCatalog = {
+                                openCatalog = null
+                                videos.clearLibrary()
+                            }
+                            BackHandler { leaveCatalog() }
+                            Column(Modifier.fillMaxSize()) {
+                                CatalogBackBar(
+                                    name = catalog.name,
+                                    backLabel = "Back to ${selected.name}",
+                                    onBack = leaveCatalog,
+                                )
+                                Box(Modifier.weight(1f)) { grid() }
+                            }
+                        }
+                    } else {
+                        // A Jellyfin connection is a list of catalogs, not a catalogue: its entry draws the catalogs as
+                        // rows, and a row then opens the same VideoScreen for that catalog's own library id. Nothing in
+                        // the grid changes — only what the entry shows before a catalog is chosen.
+                        val sections = rememberJellyfinSections(selected.id)
+                        var openCatalog by remember(selected.id) { mutableStateOf<VideoCatalog?>(null) }
+                        LaunchedEffect(selected.id, openCatalog, sections) {
+                            // A connection's own id is not a catalog, so it is never asked for items: its entry only lists
+                            // its catalogs, and a catalog is opened with its own id.
+                            if (openCatalog == null && sections.isEmpty()) videos.open(selected.id, selected.kind.lowercase())
+                        }
+                        if (sections.isEmpty()) grid() else {
+                            JellyfinConnectionPage(selected.id, selected.kind.lowercase(), sections, videos, openCatalog, { openCatalog = it }, grid)
+                        }
                     }
                 }
                 state.selected?.kind?.lowercase() == "vault" -> {

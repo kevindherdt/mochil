@@ -14,9 +14,23 @@
 //   * saving is a live apply, so the panel reports what the server actually did (`libraries_scanned`) instead of
 //     telling the reader to restart or rescan by hand.
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { Async, Button, Card, Heading, Inline, Page, PillRow, Stack, Switch, Text, TextField } from "../../../ui";
-import { ChevronLeft, Folder, FolderOpen, Pencil } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  Async,
+  Button,
+  EmptyState,
+  FilterChips,
+  Icon,
+  IconButton,
+  Inline,
+  Page,
+  PageTitle,
+  Stack,
+  Switch,
+  Text,
+  TextField,
+} from "../../../ui";
+import { Group, Row } from "../../../ui";
 import { useSession } from "../../auth/useSession";
 import { useEditorEnabled } from "../../../lib/useModules";
 import { useLibraries } from "../../library/useLibraries";
@@ -37,59 +51,56 @@ import { messageFromError } from "../api/accounts";
 export function LibrariesScreen() {
   const session = useSession();
   const editorEnabled = useEditorEnabled();
+  const navigate = useNavigate();
   return (
     <Page>
       <Stack gap={24}>
-        <Heading level={1}>Libraries</Heading>
-        {/* The editor is the other half of "libraries": adding one is here, correcting what is in it lives in the
-            grid. It was reachable by URL only, which is no way to ship a daily-use screen. */}
-        {editorEnabled && (
-          <Inline gap={8} align="center" wrap>
-            <Text size="12" muted>
-              Correcting the metadata of many books at once?
-            </Text>
-            <Link
-              to="/editor"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                minHeight: "var(--space-24)",
-                fontSize: "var(--font-size-12)",
-                color: "var(--color-accent)",
-              }}
-            >
-              Open the metadata editor
-            </Link>
-          </Inline>
-        )}
-        <Async query={session}>
-          {(me) => (
-            <Stack gap={12}>
-              {/* Import is a basic need, not the optional spreadsheet editor, so it is not behind the editor module; the
-                  endpoints are administrator-only, so the link is too. */}
-              {me.role === "administrator" ? (
-                <Inline gap={8} align="center" wrap>
-                  <Text size="12" muted>
-                    Filling a library from a folder of files?
-                  </Text>
-                  <Link
-                    to="/import"
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      minHeight: "var(--space-24)",
-                      fontSize: "var(--font-size-12)",
-                      color: "var(--color-accent)",
-                    }}
-                  >
-                    Open Import
-                  </Link>
-                </Inline>
-              ) : null}
-              <LibrariesBody isAdministrator={me.role === "administrator"} />
-            </Stack>
+        <Stack gap={8}>
+          <PageTitle>Libraries</PageTitle>
+          {/* The editor is the other half of "libraries": adding one is here, correcting what is in it lives in the
+              grid. It was reachable by URL only, which is no way to ship a daily-use screen. */}
+          {editorEnabled && (
+            <Inline gap={8} align="center" wrap>
+              <Text size="13" muted>
+                Correcting the metadata of many books at once?
+              </Text>
+              <Button
+                variant="secondary"
+                aria-label="Open the metadata editor"
+                title="Open the metadata editor"
+                onClick={() => void navigate({ to: "/editor" })}
+              >
+                <Icon name="editor" size="inline" />
+                Editor
+              </Button>
+            </Inline>
           )}
-        </Async>
+          <Async query={session}>
+            {(me) => (
+              <Stack gap={16}>
+                {/* Import is a basic need, not the optional spreadsheet editor, so it is not behind the editor module; the
+                    endpoints are administrator-only, so the link is too. */}
+                {me.role === "administrator" ? (
+                  <Inline gap={8} align="center" wrap>
+                    <Text size="13" muted>
+                      Filling a library from a folder of files?
+                    </Text>
+                    <Button
+                      variant="secondary"
+                      aria-label="Open Import"
+                      title="Open Import"
+                      onClick={() => void navigate({ to: "/import" })}
+                    >
+                      <Icon name="folderOpen" size="inline" />
+                      Import
+                    </Button>
+                  </Inline>
+                ) : null}
+                <LibrariesBody isAdministrator={me.role === "administrator"} />
+              </Stack>
+            )}
+          </Async>
+        </Stack>
       </Stack>
     </Page>
   );
@@ -132,7 +143,7 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
   });
 
   if (!isAdministrator) {
-    return <Text muted>Only an administrator can add or change libraries on this server.</Text>;
+    return <EmptyState message="Only an administrator can add or change libraries on this server." />;
   }
 
   const counts = new Map((browsing.data ?? []).map((library) => [library.id, library.count]));
@@ -154,7 +165,7 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
 
   return (
     <Stack gap={24}>
-      <Text muted>
+      <Text size="13" muted>
         Each library is one folder of files on this server. Saving takes effect immediately — the server opens the
         new folder and scans it.
       </Text>
@@ -166,280 +177,311 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
 
       <Async query={admin}>
         {(state) => (
-          <Stack gap={12}>
-            {state.entries.length === 0 && <Text muted>No libraries configured yet.</Text>}
-            {state.entries.map((entry) => (
-              <Card key={entry.id}>
-                <Stack gap={8}>
-                  <Inline gap={12} align="center">
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      {editing === entry.id ? (
-                        <Stack gap={8}>
-                          <TextField label="Name" value={editName} onChange={(event) => setEditName(event.target.value)} />
-                          <Stack gap={4}>
-                            <Text size="11" muted>
-                              Kind — decides how this folder is scanned and which metadata provider is used. The files
-                              are not touched; the index is rebuilt on the next scan.
-                            </Text>
-                            <PillRow
-                              items={LIBRARY_KINDS}
-                              activeId={editKind}
-                              onSelect={(id) => setEditKind(id as LibraryKind)}
-                            />
-                          </Stack>
-
-                          <Stack gap={4}>
-                            <Text size="11" muted>
-                              Rescan — how often this one library is checked. Large or rarely changing folders can be
-                              checked less often than the server default.
-                            </Text>
-                            <PillRow
-                              items={SCAN_INTERVAL_OPTIONS}
-                              activeId={editOptions.scanEvery}
-                              onSelect={(id) => setEditOptions({ ...editOptions, scanEvery: id })}
-                            />
-                          </Stack>
-
-                          {isPublicationKind(editKind) && (
+          state.entries.length === 0 ? (
+            <EmptyState message="No libraries configured yet." />
+          ) : (
+            <Group>
+              {state.entries.map((entry) => (
+                <Row key={entry.id}>
+                  <Stack gap={8}>
+                    <Inline gap={12} align="center">
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        {editing === entry.id ? (
+                          <Stack gap={8}>
+                            <TextField label="Name" value={editName} onChange={(event) => setEditName(event.target.value)} />
                             <Stack gap={4}>
                               <Text size="11" muted>
-                                Preferred formats — first match wins when the same book exists in several. Tap in the
-                                order you want them; the number is that order.
+                                Kind — decides how this folder is scanned and which metadata provider is used. The files
+                                are not touched; the index is rebuilt on the next scan.
                               </Text>
-                              <Inline gap={8}>
-                                {PREFERRED_FORMATS.map((format) => {
-                                  const position = editOptions.preferredFormats.indexOf(format);
-                                  return (
-                                    <Button
-                                      key={format}
-                                      variant={position === -1 ? "secondary" : "primary"}
-                                      onClick={() =>
-                                        setEditOptions({
-                                          ...editOptions,
-                                          preferredFormats:
-                                            position === -1
-                                              ? [...editOptions.preferredFormats, format]
-                                              : editOptions.preferredFormats.filter((value) => value !== format),
-                                        })
-                                      }
-                                    >
-                                      {position === -1 ? format : `${position + 1}. ${format}`}
-                                    </Button>
-                                  );
-                                })}
-                              </Inline>
-                            </Stack>
-                          )}
-
-                          {/* `Switch` is a bare track with only an aria-label — the caller draws the text, or the
-                              panel shows two unlabelled toggles nobody can identify. */}
-                          <Stack gap={8}>
-                            <Inline gap={12} align="center">
-                              <Switch
-                                label="OPDS page streaming"
-                                checked={editOptions.pageStreaming}
-                                onChange={(checked) => setEditOptions({ ...editOptions, pageStreaming: checked })}
+                              <FilterChips
+                                label="Kind"
+                                items={LIBRARY_KINDS}
+                                activeId={editKind}
+                                onSelect={(id) => setEditKind(id as LibraryKind)}
                               />
+                            </Stack>
+
+                            <Stack gap={4}>
+                              <Text size="11" muted>
+                                Rescan — how often this one library is checked. Large or rarely changing folders can be
+                                checked less often than the server default.
+                              </Text>
+                              <FilterChips
+                                label="Rescan"
+                                items={SCAN_INTERVAL_OPTIONS}
+                                activeId={editOptions.scanEvery}
+                                onSelect={(id) => setEditOptions({ ...editOptions, scanEvery: id })}
+                              />
+                            </Stack>
+
+                            {isPublicationKind(editKind) && (
                               <Stack gap={4}>
-                                <Text size="12">OPDS page streaming</Text>
                                 <Text size="11" muted>
-                                  Let compatible readers open comic pages one at a time instead of the whole file.
+                                  Preferred formats — first match wins when the same book exists in several. Tap in the
+                                  order you want them; the number is that order.
                                 </Text>
+                                <Inline gap={8} wrap>
+                                  {PREFERRED_FORMATS.map((format) => {
+                                    const position = editOptions.preferredFormats.indexOf(format);
+                                    return (
+                                      <Button
+                                        key={format}
+                                        variant={position === -1 ? "secondary" : "primary"}
+                                        onClick={() =>
+                                          setEditOptions({
+                                            ...editOptions,
+                                            preferredFormats:
+                                              position === -1
+                                                ? [...editOptions.preferredFormats, format]
+                                                : editOptions.preferredFormats.filter((value) => value !== format),
+                                          })
+                                        }
+                                      >
+                                        {position === -1 ? format : `${position + 1}. ${format}`}
+                                      </Button>
+                                    );
+                                  })}
+                                </Inline>
                               </Stack>
-                            </Inline>
-                            {supportsMetadataWrites(entry) && isPublicationKind(editKind) && (
+                            )}
+
+                            {/* `Switch` is a bare track with only an aria-label — the caller draws the text, or the
+                                panel shows two unlabelled toggles nobody can identify. */}
+                            <Stack gap={8}>
                               <Inline gap={12} align="center">
                                 <Switch
-                                  label="Write metadata into files"
-                                  checked={editOptions.metadataWrites}
-                                  onChange={(checked) => setEditOptions({ ...editOptions, metadataWrites: checked })}
+                                  label="OPDS page streaming"
+                                  checked={editOptions.pageStreaming}
+                                  onChange={(checked) => setEditOptions({ ...editOptions, pageStreaming: checked })}
                                 />
                                 <Stack gap={4}>
-                                  <Text size="12">Write metadata into files</Text>
+                                  <Text size="12">OPDS page streaming</Text>
                                   <Text size="11" muted>
-                                    Let Mochil save corrected metadata back into the book files. Off keeps every file
-                                    read-only.
+                                    Let compatible readers open comic pages one at a time instead of the whole file.
                                   </Text>
                                 </Stack>
                               </Inline>
-                            )}
+                              {supportsMetadataWrites(entry) && isPublicationKind(editKind) && (
+                                <Inline gap={12} align="center">
+                                  <Switch
+                                    label="Write metadata into files"
+                                    checked={editOptions.metadataWrites}
+                                    onChange={(checked) => setEditOptions({ ...editOptions, metadataWrites: checked })}
+                                  />
+                                  <Stack gap={4}>
+                                    <Text size="12">Write metadata into files</Text>
+                                    <Text size="11" muted>
+                                      Let Mochil save corrected metadata back into the book files. Off keeps every file
+                                      read-only.
+                                    </Text>
+                                  </Stack>
+                                </Inline>
+                              )}
+                            </Stack>
                           </Stack>
-                        </Stack>
+                        ) : (
+                          <Stack gap={4}>
+                            <Text as="span" size="14">
+                              {entry.name}
+                              <Text as="span" size="11" muted>
+                                {` · ${entry.kind}`}
+                                {counts.get(entry.id) === undefined ? "" : ` · ${counts.get(entry.id)} items`}
+                              </Text>
+                            </Text>
+                            {entry.path !== "" && <Text size="11" muted>{entry.path}</Text>}
+                          </Stack>
+                        )}
+                      </div>
+                    </Inline>
+                    <Inline gap={8} wrap>
+                      {editing === entry.id ? (
+                        <>
+                          <Button
+                            variant="primary"
+                            disabled={mutations.isPending || editName.trim() === ""}
+                            onClick={() =>
+                              mutations.update(
+                                {
+                                  id: entry.id,
+                                  name: editName.trim(),
+                                  ...(editKind === entry.kind ? {} : { kind: editKind }),
+                                  options: editOptions,
+                                },
+                                (result) => {
+                                  setEditing(undefined);
+                                  setJustAdded(`${editName.trim()} updated.${result.applied ? "" : " Restart Mochil to finish applying it."}`);
+                                },
+                              )
+                            }
+                          >
+                            Save
+                          </Button>
+                          <Button variant="secondary" onClick={() => setEditing(undefined)}>
+                            Cancel
+                          </Button>
+                        </>
                       ) : (
-                      <Stack gap={4}>
-                        <Text as="span" size="14">
-                          {entry.name}
-                          <Text as="span" size="11" muted>
-                            {` · ${entry.kind}`}
-                            {counts.get(entry.id) === undefined ? "" : ` · ${counts.get(entry.id)} items`}
-                          </Text>
-                        </Text>
-                        {entry.path !== "" && <Text size="11" muted>{entry.path}</Text>}
-                      </Stack>
-                      )}
-                    </div>
-                  </Inline>
-                  <Inline gap={8}>
-                    {editing === entry.id ? (
-                      <>
-                        <Button
-                          variant="primary"
-                          disabled={mutations.isPending || editName.trim() === ""}
-                          onClick={() =>
-                            mutations.update(
-                              {
-                                id: entry.id,
-                                name: editName.trim(),
-                                ...(editKind === entry.kind ? {} : { kind: editKind }),
-                                options: editOptions,
-                              },
-                              (result) => {
-                                setEditing(undefined);
-                                setJustAdded(`${editName.trim()} updated.${result.applied ? "" : " Restart Mochil to finish applying it."}`);
-                              },
-                            )
-                          }
-                        >
-                          Save
-                        </Button>
-                        <Button variant="secondary" onClick={() => setEditing(undefined)}>
-                          Cancel
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        variant="secondary"
-                        aria-label={`Edit ${entry.name}`}
-                        title="Edit library"
-                        onClick={() => {
-                          setEditing(entry.id);
-                          setEditName(entry.name);
-                          setEditKind(entry.kind as LibraryKind);
-                          setEditOptions(readLibraryOptions(entry));
-                        }}
-                      >
-                        <Pencil size={16} aria-hidden="true" />
-                      </Button>
-                    )}
-                    <Button variant="secondary" onClick={() => mutations.scan(entry.id)}>
-                      Scan now
-                    </Button>
-                    {confirmRemove === entry.id ? (
-                      <>
-                        <Button
-                          variant="primary"
+                        <IconButton
+                          icon="edit"
+                          label={`Edit ${entry.name}`}
+                          tooltip="Edit library"
                           onClick={() => {
-                            setConfirmRemove(undefined);
-                            mutations.reset();
-                            mutations.remove(entry.id, () => {
-                              setJustAdded(`Removed ${entry.name}. Its files were not touched.`);
-                            });
+                            setEditing(entry.id);
+                            setEditName(entry.name);
+                            setEditKind(entry.kind as LibraryKind);
+                            setEditOptions(readLibraryOptions(entry));
                           }}
-                        >
-                          Remove {entry.name}
-                        </Button>
-                        <Button variant="secondary" onClick={() => setConfirmRemove(undefined)}>Cancel</Button>
-                      </>
-                    ) : (
-                      <Button variant="secondary" onClick={() => setConfirmRemove(entry.id)}>Remove</Button>
-                    )}
-                  </Inline>
-                </Stack>
-              </Card>
-            ))}
-          </Stack>
+                        />
+                      )}
+                      <IconButton
+                        icon="refresh"
+                        label={`Scan ${entry.name} now`}
+                        tooltip="Scan now"
+                        onClick={() => mutations.scan(entry.id)}
+                      />
+                      {confirmRemove === entry.id ? (
+                        <>
+                          <Button
+                            variant="primary"
+                            aria-label={`Remove ${entry.name}`}
+                            onClick={() => {
+                              setConfirmRemove(undefined);
+                              mutations.reset();
+                              mutations.remove(entry.id, () => {
+                                setJustAdded(`Removed ${entry.name}. Its files were not touched.`);
+                              });
+                            }}
+                          >
+                            Remove
+                          </Button>
+                          <Button variant="secondary" onClick={() => setConfirmRemove(undefined)}>Cancel</Button>
+                        </>
+                      ) : (
+                        <IconButton
+                          icon="delete"
+                          variant="danger"
+                          label={`Remove ${entry.name}`}
+                          tooltip="Remove library"
+                          onClick={() => setConfirmRemove(entry.id)}
+                        />
+                      )}
+                    </Inline>
+                  </Stack>
+                </Row>
+              ))}
+            </Group>
+          )
         )}
       </Async>
 
       {pickPath === undefined ? (
         <Inline gap={8}>
-          <Button variant="secondary" onClick={startAdding}>Add a library</Button>
+          <IconButton
+            icon="add"
+            variant="filled"
+            label="Add a library"
+            tooltip="Add a library"
+            onClick={startAdding}
+          />
         </Inline>
       ) : (
-        <Card>
-          <Stack gap={12}>
-            <Heading level={2}>Add a library</Heading>
-
-            {chosenPath === undefined ? (
-              <FolderBrowser
-                path={pickPath}
-                onNavigate={setPickPath}
-                onChoose={(path) => {
-                  setChosenPath(path);
-                  setName(path.split("/").filter(Boolean).pop() ?? "Library");
-                  setInspection(undefined);
-                  setInspecting(true);
-                  void inspectLibraryFolder(path)
-                    .then((result) => {
-                      // The folder's own name is a better default than a guess, and only an empty name is replaced.
-                      setName((current) => (current.trim() === "" ? result.suggestedName : current));
-                      setKind(result.suggestedKind);
-                      setInspection({ evidence: result.evidence, storage: result.storage });
-                    })
-                    .catch(() => setInspection(undefined))
-                    .finally(() => setInspecting(false));
-                }}
-              />
-            ) : (
-              <Stack gap={12}>
-                <Text size="13" muted>{chosenPath}</Text>
-                <TextField label="Name" value={name} autoComplete="off" onChange={(event) => setName(event.target.value)} />
-                {inspecting && (
-                  <Text size="11" muted>
-                    Looking at what is in this folder…
-                  </Text>
-                )}
-                {inspection !== undefined && (
-                  <Stack gap={4}>
-                    <Text size="12">
-                      {inspection.storage === "calibre"
-                        ? "This looks like a Calibre library."
-                        : "This looks like a plain folder."}
-                    </Text>
-                    {inspection.evidence.length > 0 && (
-                      <Text size="11" muted>
-                        {inspection.evidence.join(" · ")}
-                      </Text>
-                    )}
-                  </Stack>
-                )}
-                <Stack gap={8}>
-                  <Text size="13" muted>Kind</Text>
-                  <PillRow items={LIBRARY_KINDS} activeId={kind} onSelect={(id) => setKind(id as LibraryKind)} />
-                  <Text size="11" muted>
-                    The kind decides what Mochil looks for in the folder, and which metadata source it uses.
-                  </Text>
-                </Stack>
-                <Inline gap={8}>
-                  <Button
-                    variant="primary"
-                    disabled={name.trim() === "" || mutations.isPending}
-                    onClick={() =>
-                      mutations.add(
-                        { name: name.trim(), kind, path: chosenPath, ...(inspection === undefined ? {} : { storage: inspection.storage }) },
-                        (result) => {
-                        const scanned = result.libraries_scanned ?? 0;
-                        setJustAdded(
-                          `Added ${name.trim()}. ${result.applied ? "Applied" : "Saved"} — ${result.libraries} ${
-                            result.libraries === 1 ? "library" : "libraries"
-                          }${scanned > 0 ? `, ${scanned} scanned` : ""}.`,
-                        );
-                        setPickPath(undefined);
-                        setChosenPath(undefined);
-                        setName("");
-                        setInspection(undefined);
+        <Group title="Add a library">
+          <Row>
+            <Stack gap={12}>
+              {chosenPath === undefined ? (
+                <FolderBrowser
+                  path={pickPath}
+                  onNavigate={setPickPath}
+                  onChoose={(path) => {
+                    setChosenPath(path);
+                    setName(path.split("/").filter(Boolean).pop() ?? "Library");
+                    setInspection(undefined);
+                    setInspecting(true);
+                    void inspectLibraryFolder(path)
+                      .then((result) => {
+                        // The folder's own name is a better default than a guess, and only an empty name is replaced.
+                        setName((current) => (current.trim() === "" ? result.suggestedName : current));
+                        setKind(result.suggestedKind);
+                        setInspection({ evidence: result.evidence, storage: result.storage });
                       })
-                    }
-                  >
-                    Add library
-                  </Button>
-                  <Button variant="secondary" onClick={() => setChosenPath(undefined)}>Choose another folder</Button>
-                  <Button variant="secondary" onClick={cancelAdding}>Cancel</Button>
-                </Inline>
-              </Stack>
-            )}
-          </Stack>
-        </Card>
+                      .catch(() => setInspection(undefined))
+                      .finally(() => setInspecting(false));
+                  }}
+                />
+              ) : (
+                <Stack gap={12}>
+                  <Text size="13" muted>{chosenPath}</Text>
+                  <TextField label="Name" value={name} autoComplete="off" onChange={(event) => setName(event.target.value)} />
+                  {inspecting && (
+                    <Text size="11" muted>
+                      Looking at what is in this folder…
+                    </Text>
+                  )}
+                  {inspection !== undefined && (
+                    <Stack gap={4}>
+                      <Text size="12">
+                        {inspection.storage === "calibre"
+                          ? "This looks like a Calibre library."
+                          : "This looks like a plain folder."}
+                      </Text>
+                      {inspection.evidence.length > 0 && (
+                        <Text size="11" muted>
+                          {inspection.evidence.join(" · ")}
+                        </Text>
+                      )}
+                    </Stack>
+                  )}
+                  <Stack gap={8}>
+                    <Text size="13" muted>Kind</Text>
+                    <FilterChips
+                      label="Kind"
+                      items={LIBRARY_KINDS}
+                      activeId={kind}
+                      onSelect={(id) => setKind(id as LibraryKind)}
+                    />
+                    <Text size="11" muted>
+                      The kind decides what Mochil looks for in the folder, and which metadata source it uses.
+                    </Text>
+                  </Stack>
+                  <Inline gap={8} wrap>
+                    <Button
+                      variant="primary"
+                      disabled={name.trim() === "" || mutations.isPending}
+                      onClick={() =>
+                        mutations.add(
+                          { name: name.trim(), kind, path: chosenPath, ...(inspection === undefined ? {} : { storage: inspection.storage }) },
+                          (result) => {
+                            const scanned = result.libraries_scanned ?? 0;
+                            setJustAdded(
+                              `Added ${name.trim()}. ${result.applied ? "Applied" : "Saved"} — ${result.libraries} ${
+                                result.libraries === 1 ? "library" : "libraries"
+                              }${scanned > 0 ? `, ${scanned} scanned` : ""}.`,
+                            );
+                            setPickPath(undefined);
+                            setChosenPath(undefined);
+                            setName("");
+                            setInspection(undefined);
+                          },
+                        )
+                      }
+                    >
+                      Save
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setChosenPath(undefined)}
+                    >
+                      <Icon name="back" size="inline" />
+                      Change folder
+                    </Button>
+                    <Button variant="secondary" onClick={cancelAdding}>Cancel</Button>
+                  </Inline>
+                </Stack>
+              )}
+            </Stack>
+          </Row>
+        </Group>
       )}
 
       <Text size="11" muted>
@@ -460,36 +502,52 @@ function FolderBrowser({ path, onNavigate, onChoose }: { path: string; onNavigat
     <Stack gap={12}>
       <Inline gap={8} align="center">
         {path !== "" && (
-          <Button variant="secondary" onClick={() => onNavigate(listing.data?.parent ?? "")}>
-            <ChevronLeft size={16} aria-hidden="true" /> Up
-          </Button>
+          <IconButton
+            icon="back"
+            label="Up to the parent folder"
+            tooltip="Up"
+            onClick={() => onNavigate(listing.data?.parent ?? "")}
+          />
         )}
         <Text size="12" muted>{path === "" ? "Browsable folders" : path}</Text>
       </Inline>
 
       <Async query={listing}>
         {(data) => (
-          <Stack gap={8}>
-            {data.directories.length === 0 && <Text size="13" muted>No sub-folders here.</Text>}
-            {data.directories.map((directory) => (
-              <Inline key={directory.path} gap={8} align="center">
-                <Button variant="secondary" onClick={() => onNavigate(directory.path)}>
-                  <Folder size={16} aria-hidden="true" /> {directory.name}
-                </Button>
-                <Button variant="secondary" onClick={() => onChoose(directory.path)}>
-                  <FolderOpen size={16} aria-hidden="true" /> Use this folder
-                </Button>
-              </Inline>
-            ))}
+          <>
+            {data.directories.length === 0 ? (
+              <Text size="13" muted>No sub-folders here.</Text>
+            ) : (
+              <Group>
+                {data.directories.map((directory) => (
+                  <Row key={directory.path}>
+                    <Inline gap={8} align="center" justify="space-between">
+                      <Button variant="secondary" onClick={() => onNavigate(directory.path)} style={{ flex: "1 1 auto", minWidth: 0, justifyContent: "flex-start" }}>
+                        <Icon name="folder" size="inline" />
+                        {directory.name}
+                      </Button>
+                      <IconButton
+                        icon="check"
+                        variant="filled"
+                        label={`Use ${directory.name}`}
+                        tooltip="Use this folder"
+                        onClick={() => onChoose(directory.path)}
+                      />
+                    </Inline>
+                  </Row>
+                ))}
+              </Group>
+            )}
             {data.truncated && <Text size="11" muted>Only the first 500 folders are listed.</Text>}
-          </Stack>
+          </>
         )}
       </Async>
 
       {path !== "" && (
         <Inline gap={8}>
           <Button variant="primary" onClick={() => onChoose(path)}>
-            <FolderOpen size={16} aria-hidden="true" /> Use this folder
+            <Icon name="check" size="inline" />
+            Use this folder
           </Button>
         </Inline>
       )}

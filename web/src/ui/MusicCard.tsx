@@ -1,43 +1,39 @@
 // MusicCard — deliberately different from Book/VideoCard (memory: "Music deliberately different, artwork
 // scarcity"): square artwork, no bookmark/progress chrome, and no format strip — on a lossless library the FLAC strip
 // was the same word on every card (Kevin, 7 Dec 2026: "the flac badge is not necessary"); the track page names it.
-// No tag pill either — same ruling as BookCard (Kevin, 22 Nov 2026): a card's kind is a glyph on the artwork,
-// not another line of text under the artist.
-import type { ComponentType } from "react";
+// The boxed card was retired 24 Dec 2026: artwork (1:1, radius 12, soft shadow) is the card, title below at
+// 15/600, artist at 13 muted. The now-playing badge stays a sibling overlay because a <button> cannot contain
+// another <button>.
+import type { IconName } from "./icons";
 import { CoverImage } from "./CoverImage";
+import { MediaCard } from "./MediaCard";
 import { NowPlayingBadge, type NowPlayingCardState } from "./NowPlayingBadge";
-import styles from "./MusicCard.module.css";
 
 export interface MusicCardProps {
   title: string;
   artist: string;
   coverUrl: string;
-  /** The kind glyph on the artwork (Music2 for an album, ListMusic for a playlist). */
-  kindIcon?: ComponentType<{ size?: number }> | undefined;
+  /** The kind glyph on the artwork ("music" for an album, "playlists" for a playlist). Mixed rows pass it. */
+  kindIcon?: IconName | undefined;
   /** Present only while this item is the player's current track; draws the interactive badge on the artwork. */
   nowPlaying?: NowPlayingCardState | undefined;
   onClick?: () => void;
 }
 
-/** The card stays a real <button> so its default rendering (UA button metrics, baked into the gallery visual
-    baselines per engine) does not move. The now-playing badge is a sibling overlay rather than a child, because a
-    <button> cannot legally contain another <button>; the wrapper mirrors CoverImage's artwork box so the badge sits
-    bottom-right on the cover, clear of the printed title. */
 export function MusicCard({ title, artist, coverUrl, kindIcon, nowPlaying, onClick }: MusicCardProps) {
   return (
-    <div className={styles.cardWrap}>
-      <button type="button" className={styles.card} onClick={onClick}>
-        <CoverImage src={coverUrl} alt="" ratio="1x1" radius="8" kindIcon={kindIcon} />
-        <div className={styles.textBlock}>
-          <p className={styles.title}>{title}</p>
-          <p className={styles.artist}>{artist}</p>
-        </div>
-      </button>
-      {nowPlaying && (
-        <span className={styles.badgeSlot}>
+    <MediaCard
+      onClick={onClick}
+      title={title}
+      subtitle={artist}
+      artwork={
+        <CoverImage src={coverUrl} alt="" ratio="1x1" radius="12" fallbackTitle={title} kindIcon={kindIcon} />
+      }
+      overlay={
+        nowPlaying && (
           <NowPlayingBadge title={title} isPlaying={nowPlaying.isPlaying} onTogglePlay={nowPlaying.onTogglePlay} />
-        </span>
-      )}
-    </div>
+        )
+      }
+    />
   );
 }

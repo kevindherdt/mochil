@@ -9,6 +9,7 @@ import (
 )
 
 func TestEditorForgetsCachedMatchesWhenMatchInputsChange(t *testing.T) {
+	t.Parallel()
 	store, err := filefacts.Open[bulkMatch](filepath.Join(t.TempDir(), "found.json"))
 	if err != nil {
 		t.Fatal(err)

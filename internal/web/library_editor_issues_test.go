@@ -13,6 +13,7 @@ import (
 // compares folded series bytes and volume bits instead of a built "series\x00number" string: two books belong to the
 // same group exactly when that string would have been the same for both.
 func TestDuplicateVolumesGroupsTheWayTheStringKeyDid(t *testing.T) {
+	t.Parallel()
 	numbered := func(id, series string, index float64) catalog.Book {
 		return catalog.Book{ID: id, Title: "Book " + id, Authors: []string{"Author"}, Series: series, SeriesIndex: &index}
 	}
@@ -101,6 +102,7 @@ func equalIssues(got, want [][]string) bool {
 // TestContainsLoweredAnswersWhatLoweringWould checks the allocation-free scan against the function it replaced, over
 // text it can and cannot take its fast path on, including a byte that is not valid UTF-8.
 func TestContainsLoweredAnswersWhatLoweringWould(t *testing.T) {
+	t.Parallel()
 	for _, title := range []string{
 		"", "Side Story", "SIDE STORY", "a side story of sorts", "side stor", "s", "Sidestory",
 		"Dune", "The É side story", "Ōe side story", "İ side story", "ǅ side story", "side stor\xff",

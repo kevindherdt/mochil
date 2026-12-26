@@ -4,6 +4,9 @@
    instead. Colours/space/radius are tokens only (law L3) — nothing here is a raw px or hex. */
 
 .shell {
+  --glass-blur: 22px;
+  --glass-saturation: 1.2;
+
   display: flex;
   flex-direction: column;
   position: fixed;
@@ -11,6 +14,14 @@
   left: 0;
   width: 100%;
   height: var(--vvh, 100dvh);
+
+  /* iPhone Add to Home Screen (index.html opts into viewport-fit=cover): the installed app runs behind the status
+     bar and notch, so the shell itself takes the top and side safe-area insets. They are 0px on desktop, on Android
+     browsers and in Safari's normal tab (env()'s fallback), so no normal layout moves. The bottom inset is left to
+     the dock below, which paints its own surface all the way under the home indicator. */
+  padding-top: env(safe-area-inset-top, 0);
+  padding-right: env(safe-area-inset-right, 0);
+  padding-left: env(safe-area-inset-left, 0);
 
   /* Android Chrome auto-scrolls the page to clear the keyboard from a focused input; `position: fixed` tracks
      the layout viewport, not the visual one, so without this the whole shell drifts away from the real screen
@@ -27,7 +38,8 @@
 
   /* Without min-height:0 a flex child refuses to shrink below its content, so the grid pushed the dock 8px past
      the bottom of the shell (measured: shell 844, dock bottom 852). The scroll area has to be the thing that
-     shrinks, never the dock. */
+     shrinks, never the dock. The mini player and dock are flex siblings after this region, so the last row can
+     always be scrolled clear of both without a spacer or magic bottom padding. */
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
@@ -52,6 +64,47 @@
   padding: 0;
 }
 
+/* Glass, full width (Kevin, 24 Dec 2026): the dock and the mini player above it are edge to edge over a blur of
+   about 22px with light saturation, with the navigation colour at 90% opacity. No top border and no floating pill.
+   The solid navigation colour is the base; browsers that support backdrop-filter get the translucent glass. Where
+   blur is unsupported, when the system asks for reduced transparency, and in e-ink the solid colour stays. */
+.dock,
+.player {
+  flex: 0 0 auto;
+  background: var(--color-nav);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dock,
+  .player {
+    background: color-mix(in srgb, var(--color-nav) 90%, transparent);
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+
+    /* stylelint-disable-next-line property-no-vendor-prefix -- Safari still needs the prefixed backdrop filter */
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dock,
+  .player {
+    background: var(--color-nav);
+    backdrop-filter: none;
+
+    /* stylelint-disable-next-line property-no-vendor-prefix -- Safari still needs the prefixed backdrop filter */
+    -webkit-backdrop-filter: none;
+  }
+}
+
+:root[data-palette="eink"] .dock,
+:root[data-palette="eink"] .player {
+  background: var(--color-nav);
+  backdrop-filter: none;
+
+  /* stylelint-disable-next-line property-no-vendor-prefix -- Safari still needs the prefixed backdrop filter */
+  -webkit-backdrop-filter: none;
+}
+
 .dock {
   /* No `bottom: var(--dock-bottom)`: the shell is already exactly --vvh tall, so the dock's own bottom edge is the
      visual viewport's bottom. Offsetting it again floated it a second hidden-bottom above the real edge — measured on
@@ -60,9 +113,13 @@
      this one is a flex child of a shell that already followed it. */
   position: sticky;
   bottom: 0;
-  flex: 0 0 auto;
+
+  /* Installed on iPhone: the home indicator sits over the bottom of the screen, so the dock's own surface is
+     padded into the bottom safe area while the inner nav stays the normal 54px tall above it. content-box lets
+     the padding add to the height without a calc; the inset is 0 on desktop, Android and Safari's normal tab. */
+  box-sizing: content-box;
   height: var(--chrome-dock-height-phone);
-  background: var(--color-surface);
+  padding-bottom: env(safe-area-inset-bottom, 0);
 }
 
 .sidebar {
@@ -71,14 +128,7 @@
   left: 0;
   bottom: 0;
   width: var(--chrome-sidebar-width);
-  background: var(--color-surface);
-  border-right: 1px solid var(--color-line);
-
-  /* A hairline is enough to divide, but not enough to make the column read as chrome sitting *in front of* the
-     content. The inset shadow is the cheapest honest way to give the rail a little depth against a 1440px dark
-     ground where a 1px #1e4f50 rule was the only thing separating 196px of chrome from 1244px of content. Not a
-     gradient on the surface (the plan forbids that) — just the seam. */
-  box-shadow: var(--shadow-1);
+  background: var(--color-nav);
   z-index: 1;
 }
 

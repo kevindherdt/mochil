@@ -1,0 +1,46 @@
+/* PageTitle — large display-face page title, 36px on phones and 44px once the title has desktop room (24 Dec 2026
+   direction). The wrapper is the container the title queries, so the size follows the title's own room rather than
+   a screen @media rule (L7). Tokens only (L3). */
+.wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  min-width: 0;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--font-size-36);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+@container (min-width: 560px) {
+  .title {
+    font-size: var(--font-size-44);
+  }
+}
+
+.label {
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-14);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

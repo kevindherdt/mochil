@@ -52,6 +52,14 @@ func ModuleForKind(kind string) string {
 // otherwise a module runs exactly when a library needs it, so an install that
 // only has books never pays for video or audio.
 func (cfg Config) ModuleEnabled(id string) bool {
+	return cfg.ModuleEnabledWithJellyfin(id, false)
+}
+
+// ModuleEnabledWithJellyfin reports whether a module runs when any account has
+// at least one Jellyfin connection. A Jellyfin connection needs the video
+// module even when no local video library is configured; an explicit setting
+// always wins.
+func (cfg Config) ModuleEnabledWithJellyfin(id string, hasJellyfinConnections bool) bool {
 	if enabled, ok := cfg.Modules[id]; ok {
 		return enabled
 	}
@@ -59,6 +67,9 @@ func (cfg Config) ModuleEnabled(id string) bool {
 		if module.ID == id && module.DefaultOn {
 			return true
 		}
+	}
+	if id == "video" && hasJellyfinConnections {
+		return true
 	}
 	for _, library := range cfg.Libraries {
 		if ModuleForKind(library.Kind) == id {
@@ -70,9 +81,15 @@ func (cfg Config) ModuleEnabled(id string) bool {
 
 // EnabledModules returns the effective state of every module.
 func (cfg Config) EnabledModules() map[string]bool {
+	return cfg.EnabledModulesWithJellyfin(false)
+}
+
+// EnabledModulesWithJellyfin returns the effective state of every module when
+// the server has any Jellyfin connection.
+func (cfg Config) EnabledModulesWithJellyfin(hasJellyfinConnections bool) map[string]bool {
 	state := make(map[string]bool, len(Modules))
 	for _, module := range Modules {
-		state[module.ID] = cfg.ModuleEnabled(module.ID)
+		state[module.ID] = cfg.ModuleEnabledWithJellyfin(module.ID, hasJellyfinConnections)
 	}
 	return state
 }

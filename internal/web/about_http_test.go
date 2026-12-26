@@ -13,6 +13,7 @@ import (
 // caches. These tests pin the three properties that make it useful: it names the running version, it is never
 // cached, and the plain-text form answers before anyone signs in.
 func TestVersionAPINamesTheRunningBuild(t *testing.T) {
+	t.Parallel()
 	recorder := httptest.NewRecorder()
 	(&multiServer{}).versionAPI(recorder, httptest.NewRequest("GET", "/api/version", nil))
 
@@ -32,6 +33,7 @@ func TestVersionAPINamesTheRunningBuild(t *testing.T) {
 }
 
 func TestAboutTextIsReadableFromACurl(t *testing.T) {
+	t.Parallel()
 	recorder := httptest.NewRecorder()
 	(&multiServer{}).aboutText(recorder, httptest.NewRequest("GET", "/about", nil))
 
@@ -50,6 +52,7 @@ func TestAboutTextIsReadableFromACurl(t *testing.T) {
 // The About answer must never grow into a report: libraries, paths and accounts are exactly the things that cannot
 // be handed out unauthenticated, and this endpoint is reachable without a session by design.
 func TestVersionAPICarriesNoServerDetails(t *testing.T) {
+	t.Parallel()
 	recorder := httptest.NewRecorder()
 	(&multiServer{}).versionAPI(recorder, httptest.NewRequest("GET", "/api/version", nil))
 

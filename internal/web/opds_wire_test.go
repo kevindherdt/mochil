@@ -11,6 +11,7 @@ import (
 )
 
 func TestOPDSWireFeedUsesNewestModificationAndPageNamespace(t *testing.T) {
+	t.Parallel()
 	older := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
 	newer := older.Add(24 * time.Hour)
 	server := &Server{cfg: Config{BasePath: "/opds", PageStreaming: true}}
@@ -31,6 +32,7 @@ func TestOPDSWireFeedUsesNewestModificationAndPageNamespace(t *testing.T) {
 }
 
 func TestOpenSearchEscapesConfiguredCatalogueURL(t *testing.T) {
+	t.Parallel()
 	server := &Server{cfg: Config{BasePath: "/opds?from=books&kind=all"}}
 	recorder := httptest.NewRecorder()
 	server.openSearch(recorder, httptest.NewRequest("GET", "/opensearch.xml", nil))
@@ -43,6 +45,7 @@ func TestOpenSearchEscapesConfiguredCatalogueURL(t *testing.T) {
 // An empty catalogue is a normal first-run state. Dating its feed 1970 tells every reader the
 // server is broken and makes clients with an if-modified-since cache keep re-downloading nothing.
 func TestEmptyCatalogueFeedIsDatedNow(t *testing.T) {
+	t.Parallel()
 	stamp := updated(nil)
 	parsed, err := time.Parse(time.RFC3339, stamp)
 	if err != nil {
@@ -58,6 +61,7 @@ func TestEmptyCatalogueFeedIsDatedNow(t *testing.T) {
 
 // A catalogue with books keeps using the newest modification, not the clock.
 func TestCatalogueFeedUsesTheNewestBook(t *testing.T) {
+	t.Parallel()
 	newest := time.Date(2026, 11, 15, 9, 0, 0, 0, time.UTC)
 	older := newest.Add(-48 * time.Hour)
 	if got := updated([]catalog.Book{{Modified: older}, {Modified: newest}}); got != newest.Format(time.RFC3339) {

@@ -177,3 +177,27 @@ func TestPatchWatchedCreatesAtomicCompletedProgress(t *testing.T) {
 		t.Fatalf("watched progress = %+v, %v", patched, err)
 	}
 }
+
+func TestPatchUnwatchedResetsNearEndPosition(t *testing.T) {
+	store, _ := OpenProgressStore("")
+	if err := store.Put("alice", Progress{LibraryID: "tv", ItemID: "episode", Position: 96, Duration: 100}); err != nil {
+		t.Fatal(err)
+	}
+	saved, _ := store.Get("alice", "tv", "episode")
+	if !saved.Finished || saved.Position != 96 {
+		t.Fatalf("stored near-end progress = %+v", saved)
+	}
+	no := false
+	patched, err := store.PatchStatus("alice", "tv", "episode", 100, &no, nil)
+	if err != nil || patched.Finished || patched.Position != 0 || patched.Duration != 100 {
+		t.Fatalf("unwatched near-end progress = %+v, %v", patched, err)
+	}
+	// Un-finishing an item below the 95% finished rule keeps its position.
+	if err := store.Put("alice", Progress{LibraryID: "tv", ItemID: "episode-2", Position: 40, Duration: 100}); err != nil {
+		t.Fatal(err)
+	}
+	patched, err = store.PatchStatus("alice", "tv", "episode-2", 100, &no, nil)
+	if err != nil || patched.Finished || patched.Position != 40 {
+		t.Fatalf("unwatched mid-item progress = %+v, %v", patched, err)
+	}
+}

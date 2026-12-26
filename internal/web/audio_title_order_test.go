@@ -12,6 +12,7 @@ import (
 )
 
 func TestPreparedAudioTitlesPreserveAllSortModes(t *testing.T) {
+	t.Parallel()
 	names := []string{"The Song 2", "Song 02", "SONG 2", "Song 10", "Été", "", "音楽", "An Album 9"}
 	for _, kind := range []string{"music", "audiobooks", "podcasts"} {
 		for _, mode := range []string{"", "title", "artist", "album", "series", "recent", "oldest", "newest"} {

@@ -3,7 +3,7 @@
 // Thin by design: the list and the tracklist live in features/library/PlaylistsView, because both are composed from
 // the same primitives a shelf uses and neither owns layout. These screens exist to read the route, hand the player a
 // queue, and navigate — which is what a screen is allowed to do under the layering rule.
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { usePlayerActions, type NowPlayingTrack } from "../../player/PlayerContext";
 import { Page, Stack } from "../../../ui";
 import { PlaylistDetail, PlaylistsList } from "../PlaylistsView";
@@ -23,6 +23,7 @@ export function PlaylistsScreen() {
 export function PlaylistScreen() {
   const { name } = useParams({ strict: false }) as { name?: string };
   const navigate = useNavigate();
+  const router = useRouter();
   const player = usePlayerActions();
 
   // The playlist is the queue, in its own order: "Play all" then Next walks it. A track with no stream URL cannot be
@@ -52,7 +53,16 @@ export function PlaylistScreen() {
   return (
     <Page>
       <Stack gap={16}>
-        <PlaylistDetail name={name} onBack={() => void navigate({ to: "/playlists" })} onPlay={play} />
+        <PlaylistDetail
+          name={name}
+          onBack={() => {
+            // Going up is browser Back when the list is the screen behind this one; a direct link has
+            // nothing to go back to, so replace this entry with the list instead of stacking a new one.
+            if (router.history.canGoBack()) router.history.back();
+            else void navigate({ to: "/playlists", replace: true });
+          }}
+          onPlay={play}
+        />
       </Stack>
     </Page>
   );

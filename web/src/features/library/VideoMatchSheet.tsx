@@ -9,9 +9,13 @@
 // The search is a TanStack query rather than an effect: `query` starts as the scanner's own title, so there is no
 // "retype the name into an empty box" step, and editing the text re-queries. A series is searched as TV and a film
 // as a film — otherwise TMDB answers with films that happen to share the show's name.
+//
+// 24 Dec 2026 direction: the candidate rows are the shared MediaList (square artwork thumbnail + title + overview
+// line, hairline rows, 44px touch targets) instead of a hand-drawn inline-bordered button, and removing a match is
+// the icon-only delete control per Kevin's icon rule; the final removal stays a worded confirm.
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Stack, Inline, Text, TextField, Button, CoverImage } from "../../ui";
+import { Button, IconButton, Inline, MediaList, Stack, Text, TextField } from "../../ui";
 import { messageFromError } from "../settings/api/accounts";
 import { candidateToOverride, readItemOverride, readShowOverride, searchMatches, type VideoOverride } from "./api/videoMatch";
 
@@ -32,6 +36,7 @@ export function VideoMatchSheet({ libraryId, itemId, show, initialQuery, onSave,
   const [submitted, setSubmitted] = useState(initialQuery);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
   const series = itemId === undefined;
 
   // What it points at right now — fetched here rather than passed in, so a screen only has to say *what* to match.
@@ -70,9 +75,7 @@ export function VideoMatchSheet({ libraryId, itemId, show, initialQuery, onSave,
     <Stack gap={12}>
       <Inline justify="space-between" align="center">
         <Text size="13">{series ? "Match series to TMDB" : "Match film to TMDB"}</Text>
-        <Button variant="secondary" onClick={onClose}>
-          Done
-        </Button>
+        <IconButton icon="close" label="Close" variant="filled" onClick={onClose} />
       </Inline>
 
       {current !== undefined && (
@@ -93,9 +96,14 @@ export function VideoMatchSheet({ libraryId, itemId, show, initialQuery, onSave,
             }}
           />
         </div>
-        <Button variant="secondary" disabled={searching || query.trim() === ""} onClick={() => setSubmitted(query.trim())}>
-          Search
-        </Button>
+        <IconButton
+          icon="search"
+          variant="filled"
+          label="Search"
+          busy={searching}
+          disabled={query.trim() === ""}
+          onClick={() => setSubmitted(query.trim())}
+        />
       </Inline>
 
       {searching && (
@@ -116,50 +124,51 @@ export function VideoMatchSheet({ libraryId, itemId, show, initialQuery, onSave,
       )}
 
       {results !== undefined && results.length > 0 && (
-        <Stack gap={4}>
-          {results.map((candidate) => (
-            <button
-              key={candidate.providerId}
-              type="button"
-              disabled={busy}
-              onClick={() => void apply(() => onSave(candidateToOverride(candidate)))}
-              style={{
-                all: "unset",
-                cursor: "pointer",
-                display: "flex",
-                gap: "var(--space-12)",
-                alignItems: "center",
-                padding: "var(--space-8) 0",
-                borderBottom: "1px solid var(--color-line)",
-                width: "100%",
-                boxSizing: "border-box",
-              }}
-            >
-              <div style={{ width: 40, flexShrink: 0 }}>
-                <CoverImage src={candidate.posterThumbUrl} alt="" ratio="2x3" radius="8" />
-              </div>
-              <Stack gap={4}>
-                <Text size="14">
-                  {candidate.title}
-                  {candidate.year === undefined ? "" : ` · ${candidate.year}`}
-                </Text>
-                {candidate.overview !== "" && (
-                  <Text size="11" muted>
-                    {candidate.overview.length > 90 ? `${candidate.overview.slice(0, 88)}…` : candidate.overview}
-                  </Text>
-                )}
-              </Stack>
-            </button>
-          ))}
-        </Stack>
+        <MediaList
+          items={results.map((candidate) => ({
+            id: candidate.providerId,
+            title: `${candidate.title}${candidate.year === undefined ? "" : ` · ${candidate.year}`}`,
+            subtitle:
+              candidate.overview === ""
+                ? undefined
+                : candidate.overview.length > 90
+                  ? `${candidate.overview.slice(0, 88)}…`
+                  : candidate.overview,
+            coverUrl: candidate.posterThumbUrl,
+            onClick: () => {
+              if (!busy) void apply(() => onSave(candidateToOverride(candidate)));
+            },
+          }))}
+        />
       )}
 
       {current !== undefined && (
-        <div>
-          <Button variant="secondary" disabled={busy} onClick={() => void apply(onClear)}>
-            Remove this match
-          </Button>
-        </div>
+        <>
+          {confirmingRemove ? (
+            <Stack gap={8}>
+              <Text size="12">Remove this match? The library’s own title will be used again.</Text>
+              <Inline gap={8}>
+                <Button variant="secondary" disabled={busy} onClick={() => void apply(onClear)}>
+                  Remove
+                </Button>
+                <Button variant="secondary" disabled={busy} onClick={() => setConfirmingRemove(false)}>
+                  Cancel
+                </Button>
+              </Inline>
+            </Stack>
+          ) : (
+            <Inline>
+              <IconButton
+                icon="delete"
+                variant="danger"
+                label="Remove this match"
+                tooltip="Remove this match"
+                disabled={busy}
+                onClick={() => setConfirmingRemove(true)}
+              />
+            </Inline>
+          )}
+        </>
       )}
     </Stack>
   );

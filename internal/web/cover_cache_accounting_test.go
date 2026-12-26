@@ -22,6 +22,7 @@ func directoryBytes(t *testing.T, directory string) int64 {
 // file they replaced, so a cover re-rendered a few times counted several times
 // its real size against the disk budget, and variant writes never evicted at all.
 func TestThumbnailWritesCountOnceAndRespectTheBudget(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	cache := newCoverCache(directory, 1<<30, 300, 450, 75, nil)
 	cache.sizeReady = true
@@ -62,6 +63,7 @@ func TestThumbnailWritesCountOnceAndRespectTheBudget(t *testing.T) {
 // The full-cover path and the thumbnail path share one accounting rule, so a
 // replacement counts as a delta rather than as a second copy.
 func TestReplacingACoverCountsOnlyTheDifference(t *testing.T) {
+	t.Parallel()
 	cache := newCoverCache(t.TempDir(), 1<<30, 300, 450, 75, nil)
 	cache.sizeReady = true
 	path := cache.path("books", "one")

@@ -15,6 +15,7 @@ import (
 // The device's own statistics database only sees what was read on that reader, so books finished on the phone and
 // reading spread over several devices have to come from the server.
 func TestKoReaderStatsCountsReadingFromEveryDevice(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	server.libraries[0].Store = staticBackend{books: []catalog.Book{
 		{ID: "a1", Path: "Dune.epub", Title: "Dune", Authors: []string{"Frank Herbert"}, PageCount: 100, Size: 10},
@@ -66,6 +67,7 @@ func TestKoReaderStatsCountsReadingFromEveryDevice(t *testing.T) {
 
 // A server with no reading store refuses the whole device API with 501 rather than answering an empty summary.
 func TestKoReaderStatsWithoutReadingStore(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	server.reading = nil
 	if got := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/stats", token); got.Code != http.StatusNotImplemented {
@@ -77,6 +79,7 @@ func TestKoReaderStatsWithoutReadingStore(t *testing.T) {
 // same thing: a book only opened at page one was never read, and a book parked as on hold or
 // dropped is not in progress either. Both are still counted for pages read.
 func TestKoReaderStatsInProgressAgreesWithTheContinueShelf(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	server.libraries[0].Store = staticBackend{books: []catalog.Book{
 		{ID: "a1", Path: "Reading.epub", Title: "Reading", PageCount: 100, Size: 10},

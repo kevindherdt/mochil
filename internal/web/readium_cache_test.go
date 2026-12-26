@@ -8,6 +8,7 @@ import (
 )
 
 func TestDerivedCacheEvictsOldestAndIgnoresHugeBodies(t *testing.T) {
+	t.Parallel()
 	cache := newDerivedCache(2, 1000)
 	cache.put("a", []byte("1"))
 	cache.put("b", []byte("2"))
@@ -26,6 +27,7 @@ func TestDerivedCacheEvictsOldestAndIgnoresHugeBodies(t *testing.T) {
 }
 
 func TestDerivedKeyChangesWithTheFile(t *testing.T) {
+	t.Parallel()
 	book := catalog.Book{ID: "x", Size: 10, Modified: time.Unix(1, 0), Title: "T"}
 	first := derivedKey("lib", book, "overlay")
 	book.Modified = time.Unix(2, 0)

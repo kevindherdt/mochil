@@ -1,8 +1,12 @@
 package net.kdhmedia.mochil.catalogue
 
 data class LibraryState(
+    /** Every source library as the server/device listed it, including ones hidden from the rail. */
     val allLibraries: List<LibrarySummary> = emptyList(),
+    /** The rail entries: connected Jellyfin views collapsed into one row per connection, then filtered for visibility. */
     val libraries: List<LibrarySummary> = emptyList(),
+    /** Visibility-filtered source libraries (before connected grouping); what the connection hub lists. */
+    val visibleSourceLibraries: List<LibrarySummary> = emptyList(),
     val selected: LibrarySummary? = null,
     val grouping: PublicationGrouping = PublicationGrouping.Series,
     /** How the ungrouped list of all books is ordered: "" for title, or "author", "series", "recent". */
@@ -78,13 +82,19 @@ private fun LibraryState.shelved(
     all: List<LibrarySummary>,
     visible: List<LibrarySummary>,
 ): LibraryState {
-    val refreshedSelection = selected?.let { old -> visible.firstOrNull { it.id == old.id } }
-        ?: visible.firstOrNull { it.isPublicationLibrary() }
-        ?: visible.firstOrNull()
+    val rail = groupConnectedLibraries(visible)
+    val refreshedSelection = selected?.let { old ->
+        rail.firstOrNull { it.id == old.id }
+            ?: visible.firstOrNull { it.id == old.id }?.jellyfinConnectionId?.let { connectionId ->
+                rail.firstOrNull { it.id == connectedConnectionLibraryId(connectionId) }
+            }
+    } ?: rail.firstOrNull { it.isPublicationLibrary() }
+        ?: rail.firstOrNull()
     val changedShelf = selected?.id != refreshedSelection?.id
     return copy(
         allLibraries = all,
-        libraries = visible,
+        libraries = rail,
+        visibleSourceLibraries = visible,
         selected = refreshedSelection,
         books = if (changedShelf) emptyList() else books,
         // A different library starts unfiltered, as if it had been chosen from the pills.

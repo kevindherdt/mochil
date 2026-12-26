@@ -17,7 +17,8 @@ import (
 // answers 202 and the player retries — that keeps every request short instead of pinning a connection for a minute,
 // and it means two people opening the same film share one extraction rather than racing each other.
 func (m *multiServer) serveSubtitleImage(w http.ResponseWriter, r *http.Request, openItem func(string) (*os.File, video.Item, error), item video.Item, streamIndex int, name string) {
-	if m.subtitleImages == nil {
+	subtitleImages := m.videoState().SubtitleImages
+	if subtitleImages == nil {
 		http.Error(w, "Image subtitles are unavailable", http.StatusServiceUnavailable)
 		return
 	}
@@ -34,7 +35,7 @@ func (m *multiServer) serveSubtitleImage(w http.ResponseWriter, r *http.Request,
 	}
 
 	if name != "manifest.json" {
-		file, err := m.subtitleImages.Open(item, streamIndex, name)
+		file, err := subtitleImages.Open(item, streamIndex, name)
 		if err != nil {
 			http.NotFound(w, r)
 			return
@@ -48,7 +49,7 @@ func (m *multiServer) serveSubtitleImage(w http.ResponseWriter, r *http.Request,
 	}
 
 	itemID := item.ID
-	images, ready, err := m.subtitleImages.Manifest(r.Context(), item, nil, streamIndex, func() (*os.File, error) {
+	images, ready, err := subtitleImages.Manifest(r.Context(), item, nil, streamIndex, func() (*os.File, error) {
 		file, _, openErr := openItem(itemID)
 		return file, openErr
 	})

@@ -20,6 +20,7 @@ import (
 )
 
 func TestVaultMutationCreatesAndConflictChecksMarkdown(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := document.NewVaultStore("vault", root, "")
 	if _, err := store.Scan(); err != nil {
@@ -95,6 +96,7 @@ func TestVaultMutationCreatesAndConflictChecksMarkdown(t *testing.T) {
 }
 
 func TestAndroidDeviceTokenCanReadAndWriteVaultWithoutBrowserSession(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "Welcome.md"), []byte("# Welcome"), 0o644); err != nil {
 		t.Fatal(err)
@@ -157,6 +159,7 @@ func requestJSONBody(t *testing.T, handler http.Handler, method, path, body stri
 }
 
 func TestVaultPermissionFailureExplainsItself(t *testing.T) {
+	t.Parallel()
 	response := httptest.NewRecorder()
 	writeVaultMutationError(response, fmt.Errorf("prepare vault save: %w", fs.ErrPermission))
 	if response.Code != http.StatusForbidden || !strings.Contains(response.Body.String(), "MOCHIL_UID") {
@@ -170,6 +173,7 @@ func TestVaultPermissionFailureExplainsItself(t *testing.T) {
 }
 
 func TestVaultFolderRenameAndImageUpload(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	store := document.NewVaultStore("vault", root, "")
 	if _, err := store.Scan(); err != nil {

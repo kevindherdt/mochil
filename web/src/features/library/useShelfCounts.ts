@@ -10,15 +10,15 @@
 // "id → count".
 import { useQueries } from "@tanstack/react-query";
 import { fetchBooksPage } from "./api/books";
-import { fetchAudioItems } from "./api/media";
+import { fetchAudioItems, fetchShows, fetchVideoItems } from "./api/media";
 
 /** A count needs the header only. Asking for one row keeps the payload trivial while still making the server
     compute the real total for this filter. */
 const COUNT_PROBE_LIMIT = 1;
 
 export interface ShelfCountParams {
-  /** Which endpoint answers: books (catalogue), audio (tracks/episodes), or none for a shelf with no tab row. */
-  source: "catalogue" | "audio" | "none";
+  /** Which endpoint answers: books (catalogue), audio (tracks/episodes), video shelves (videos/shows), or none. */
+  source: "catalogue" | "audio" | "videos" | "shows" | "none";
   libraryId: string | undefined;
   /** The tab ids, exactly as the chip row draws them. "all" is the unfiltered total. */
   ids: string[];
@@ -42,6 +42,15 @@ export function useShelfCounts({ source, libraryId, ids, q, feed }: ShelfCountPa
             played: id === "all" ? undefined : (id as "played" | "unplayed" | "continue"),
             feed,
           });
+          return page.total;
+        }
+        if (source === "videos" || source === "shows") {
+          const options = {
+            limit: COUNT_PROBE_LIMIT,
+            q: q === "" ? undefined : q,
+            played: id === "all" ? undefined : (id as "unplayed"),
+          };
+          const page = source === "videos" ? await fetchVideoItems(libraryId!, options) : await fetchShows(libraryId!, options);
           return page.total;
         }
         const bookFilter = {

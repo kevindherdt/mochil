@@ -12,6 +12,7 @@ import (
 )
 
 func TestPendingKoSyncKeepsOneUpdatePerUserAndDocument(t *testing.T) {
+	t.Parallel()
 	server := &multiServer{}
 	server.noteUnmatchedKoSync("alice", koSyncProgress{Document: "doc", Progress: "10"})
 	server.noteUnmatchedKoSync("bob", koSyncProgress{Document: "doc", Progress: "20"})
@@ -32,6 +33,7 @@ func TestPendingKoSyncKeepsOneUpdatePerUserAndDocument(t *testing.T) {
 // A replay scans the catalogue outside the digest lock. If a newer update for the same document arrives during
 // that scan, the older replay finishing later must not replace it in the waiting queue.
 func TestAnOlderKoSyncReplayCannotOverwriteANewerWaitingUpdate(t *testing.T) {
+	t.Parallel()
 	book := catalog.Book{ID: "one", Path: "One.epub", Title: "One", MediaType: "application/epub+zip", Modified: time.Unix(10, 0)}
 	store, err := reading.Open(filepath.Join(t.TempDir(), "reading.json"))
 	if err != nil {
@@ -87,6 +89,7 @@ func (b *blockingScanBackend) Books() []catalog.Book {
 // Replay requeue runs after an unmatched update was already taken out of the waiting map. An update that
 // arrived for the same document during that scan is now in the map and must not be replaced by the requeue.
 func TestReplayRequeueCannotOverwriteAnUpdateQueuedDuringTheScan(t *testing.T) {
+	t.Parallel()
 	book := catalog.Book{ID: "one", Path: "One.epub", Title: "One", MediaType: "application/epub+zip", Modified: time.Unix(10, 0)}
 	backend := &blockingScanBackend{staticBackend: staticBackend{books: []catalog.Book{book}}, blockOn: 2, started: make(chan struct{}), release: make(chan struct{})}
 	store, err := reading.Open(filepath.Join(t.TempDir(), "reading.json"))

@@ -14,6 +14,7 @@ import (
 )
 
 func TestAdministratorOnlyPolicySeparatesGlobalAndPersonalMutations(t *testing.T) {
+	t.Parallel()
 	global := [][2]string{
 		{"/api/settings", http.MethodGet},
 		{"/api/restart", http.MethodPost},
@@ -29,7 +30,6 @@ func TestAdministratorOnlyPolicySeparatesGlobalAndPersonalMutations(t *testing.T
 		{"/api/podcast-opml", http.MethodPost},
 		{"/api/video-metadata-search/movies/one", http.MethodPost},
 		{"/api/audio-analysis", http.MethodPost},
-		{"/api/video-preferences", http.MethodPut},
 		{"/api/source-connection", http.MethodPost},
 	}
 	for _, request := range global {
@@ -41,6 +41,8 @@ func TestAdministratorOnlyPolicySeparatesGlobalAndPersonalMutations(t *testing.T
 		{"/api/reading/books/one", http.MethodPut},
 		{"/api/audio-progress", http.MethodPut},
 		{"/api/video-progress", http.MethodPut},
+		// A language choice is the signed-in account's own, not a server-wide setting.
+		{"/api/video-preferences", http.MethodPut},
 		{"/api/wiki", http.MethodPost},
 		{"/api/collections", http.MethodPost},
 		{"/api/annotations/books/one", http.MethodPost},
@@ -57,6 +59,7 @@ func TestAdministratorOnlyPolicySeparatesGlobalAndPersonalMutations(t *testing.T
 }
 
 func TestOrdinaryAccountCannotReachGlobalControls(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	store, err := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "owner password")
 	if err != nil {
@@ -93,6 +96,7 @@ func TestOrdinaryAccountCannotReachGlobalControls(t *testing.T) {
 }
 
 func TestAdministratorOnlyCoversDiagnosticsAndSharedVoiceChanges(t *testing.T) {
+	t.Parallel()
 	for _, request := range [][2]string{
 		{"/api/diagnostics", http.MethodGet},
 		{"/api/narration/voices/one", http.MethodPatch},
@@ -113,6 +117,7 @@ func TestAdministratorOnlyCoversDiagnosticsAndSharedVoiceChanges(t *testing.T) {
 }
 
 func TestSharedVaultAndVoiceCloningAreAdministratorWrites(t *testing.T) {
+	t.Parallel()
 	for _, request := range [][2]string{
 		{"/api/narration/voices", http.MethodPost},
 		{"/api/vaults/notes/pages", http.MethodPost},
@@ -136,6 +141,7 @@ func TestSharedVaultAndVoiceCloningAreAdministratorWrites(t *testing.T) {
 }
 
 func TestOnlyAdministratorsSeeTheVaultAsEditable(t *testing.T) {
+	t.Parallel()
 	r := httptest.NewRequest(http.MethodGet, "/api/documents", nil)
 	if !(&multiServer{}).mayEditVaults(r) {
 		t.Fatal("without accounts the single owner may edit")
@@ -153,6 +159,7 @@ func TestOnlyAdministratorsSeeTheVaultAsEditable(t *testing.T) {
 }
 
 func TestNarrationStatusTellsWhoMayManageVoices(t *testing.T) {
+	t.Parallel()
 	status := func(server *multiServer, identity *accounts.Identity) bool {
 		r := httptest.NewRequest(http.MethodGet, "/api/narration/status", nil)
 		if identity != nil {

@@ -10,6 +10,7 @@ import (
 )
 
 func TestLibraryScanQueuesConfiguredLibrary(t *testing.T) {
+	t.Parallel()
 	var selected string
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ScanLibrary: func(id string) (string, error) {
 		selected = id
@@ -26,6 +27,7 @@ func TestLibraryScanQueuesConfiguredLibrary(t *testing.T) {
 }
 
 func TestLibraryScanQueuesAllConfiguredLibraries(t *testing.T) {
+	t.Parallel()
 	var selected []string
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ScanLibrary: func(id string) (string, error) {
 		selected = append(selected, id)

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"mochil/internal/jellyfinsource"
 	"mochil/internal/video"
 )
 
@@ -31,8 +32,16 @@ func (m *multiServer) videoArtworkHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	libraryID, libraryErr := url.PathUnescape(parts[0])
 	itemID, itemErr := url.PathUnescape(parts[1])
+	if libraryErr != nil || itemErr != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if jellyfinsource.IsLibraryID(libraryID) {
+		m.jellyfinSourceArtworkHTTP(w, r, libraryID, itemID)
+		return
+	}
 	library, ok := m.library(libraryID)
-	if libraryErr != nil || itemErr != nil || !ok || library.Video == nil {
+	if !ok || library.Video == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -63,7 +72,8 @@ func (m *multiServer) videoArtworkHTTP(w http.ResponseWriter, r *http.Request) {
 		serveVideoArtwork(w, r, file, extension, modified)
 		return
 	}
-	if m.videoArtwork == nil {
+	videoArtwork := m.videoState().VideoArtwork
+	if videoArtwork == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -72,7 +82,7 @@ func (m *multiServer) videoArtworkHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	generated, err := m.videoArtwork.Poster(source, item)
+	generated, err := videoArtwork.Poster(source, item)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -102,7 +112,8 @@ func serveVideoArtwork(w http.ResponseWriter, r *http.Request, file *os.File, ex
 }
 
 func (m *multiServer) videoPreviewHTTP(w http.ResponseWriter, r *http.Request) {
-	if (r.Method != http.MethodGet && r.Method != http.MethodHead) || m.videoPreviews == nil {
+	videoPreviews := m.videoState().VideoPreviews
+	if (r.Method != http.MethodGet && r.Method != http.MethodHead) || videoPreviews == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -124,7 +135,7 @@ func (m *multiServer) videoPreviewHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	generated, resolved, err := m.videoPreviews.Frame(file, item, position)
+	generated, resolved, err := videoPreviews.Frame(file, item, position)
 	if err != nil {
 		http.Error(w, "This preview could not be prepared", http.StatusServiceUnavailable)
 		return
@@ -146,52 +157,27 @@ func (m *multiServer) videoPreviewHTTP(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(newStallGuard(w), r, "preview.jpg", info.ModTime(), preview)
 }
 
-func (m *multiServer) apiVideoPreferences(w http.ResponseWriter, r *http.Request) {
-	if m.videoPreferences == nil {
-		http.Error(w, "Video preferences are unavailable", http.StatusNotFound)
-		return
-	}
-	library, show := strings.TrimSpace(r.URL.Query().Get("library")), strings.TrimSpace(r.URL.Query().Get("show"))
-	if library == "" {
-		http.Error(w, "library is required", http.StatusBadRequest)
-		return
-	}
-	if _, ok := m.library(library); !ok {
-		http.Error(w, "Unknown library", http.StatusNotFound)
-		return
-	}
-	switch r.Method {
-	case http.MethodGet:
-		effective, override := m.videoPreferences.Effective(library, show)
-		writeJSON(w, http.StatusOK, map[string]any{"effective": effective, "override": override})
-	case http.MethodPut:
-		if show == "" {
-			http.Error(w, "show is required", http.StatusBadRequest)
-			return
-		}
-		var value video.LanguagePreferences
-		if err := decodeJSONRequest(w, r, 4096, &value, false); err != nil {
-			http.Error(w, "Invalid preferences", http.StatusBadRequest)
-			return
-		}
-		if err := m.videoPreferences.Set(library, show, value); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		effective, override := m.videoPreferences.Effective(library, show)
-		writeJSON(w, http.StatusOK, map[string]any{"effective": effective, "override": override})
-	default:
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-	}
-}
-
 func (m *multiServer) videoHLS(w http.ResponseWriter, r *http.Request) {
 	isStop := r.Method == http.MethodDelete || r.Method == http.MethodPost
-	if (r.Method != http.MethodGet && !isStop) || m.hls == nil {
+	if r.Method != http.MethodGet && !isStop {
 		http.NotFound(w, r)
 		return
 	}
-	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/video-hls/"), "/"), "/")
+	rawParts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/video-hls/"), "/"), "/")
+	if len(rawParts) >= 2 {
+		rawLibraryID, libraryErr := url.PathUnescape(rawParts[0])
+		rawItemID, itemErr := url.PathUnescape(rawParts[1])
+		if libraryErr == nil && itemErr == nil && jellyfinsource.IsLibraryID(rawLibraryID) {
+			m.videoHLSJellyfin(w, r, rawLibraryID, rawItemID, rawParts, isStop)
+			return
+		}
+	}
+	hls := m.videoState().HLS
+	if hls == nil {
+		http.NotFound(w, r)
+		return
+	}
+	parts := rawParts
 	if len(parts) != 4 && len(parts) != 5 {
 		http.NotFound(w, r)
 		return
@@ -220,7 +206,7 @@ func (m *multiServer) videoHLS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if isStop {
-		key := m.hls.Key(item, audioIndex, quality)
+		key := hls.Key(item, audioIndex, quality)
 		// One encoder serves everyone watching the same episode, so a player closing
 		// must not cancel an encode someone else is still streaming. With no other
 		// viewer the stop is honoured immediately; otherwise the passive idle timeout
@@ -237,12 +223,12 @@ func (m *multiServer) videoHLS(w http.ResponseWriter, r *http.Request) {
 		// never started, is a harmless no-op either way: the client may
 		// race a close against an encoder that is already done, so this
 		// always reports success.
-		m.hls.Stop(key)
+		hls.Stop(key)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	if resource == "index.m3u8" || strings.HasSuffix(resource, ".ts") || strings.HasSuffix(resource, ".m4s") {
-		m.videoViewers.observe(m.hls.Key(item, audioIndex, quality), m.readingAccount(r))
+		m.videoViewers.observe(hls.Key(item, audioIndex, quality), m.readingAccount(r))
 	}
 	key := ""
 	if resource == "index.m3u8" {
@@ -251,7 +237,7 @@ func (m *multiServer) videoHLS(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		key, err = m.hls.Start(file, opened, audioIndex, quality)
+		key, err = hls.Start(file, opened, audioIndex, quality)
 		if err != nil {
 			// Start also fails for transient conditions (a retry window, the previous
 			// encoder still stopping, a full job queue), which the client should retry
@@ -266,20 +252,20 @@ func (m *multiServer) videoHLS(w http.ResponseWriter, r *http.Request) {
 			prefix = "/api/android/v1/video-hls/"
 		}
 		base := prefix + url.PathEscape(libraryID) + "/" + url.PathEscape(itemID) + "/" + strconv.Itoa(audioIndex) + "/" + string(quality) + "/"
-		_, _ = w.Write(video.RewriteHLSPlaylist(m.hls.Playlist(opened), base, key))
+		_, _ = w.Write(video.RewriteHLSPlaylist(hls.Playlist(opened), base, key))
 		return
 	} else {
-		key = m.hls.Key(item, audioIndex, quality)
+		key = hls.Key(item, audioIndex, quality)
 	}
 	if matches := videoHLSSegment.FindStringSubmatch(resource); len(matches) == 2 {
 		segment, _ := strconv.Atoi(matches[1])
 		file, opened, err := library.Video.Open(itemID)
-		if err != nil || m.hls.EnsureSegment(file, opened, audioIndex, quality, segment) != nil {
+		if err != nil || hls.EnsureSegment(file, opened, audioIndex, quality, segment) != nil {
 			http.Error(w, "This part of the movie could not be prepared", http.StatusServiceUnavailable)
 			return
 		}
 	}
-	file, mediaType, err := m.hls.Open(key, resource)
+	file, mediaType, err := hls.Open(key, resource)
 	if err != nil {
 		http.Error(w, "Compatibility stream is not ready", http.StatusServiceUnavailable)
 		return
@@ -296,7 +282,7 @@ func (m *multiServer) videoHLS(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *multiServer) videoSubtitle(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet || m.subtitles == nil {
+	if r.Method != http.MethodGet {
 		http.NotFound(w, r)
 		return
 	}
@@ -316,8 +302,25 @@ func (m *multiServer) videoSubtitle(w http.ResponseWriter, r *http.Request) {
 		trackToken = parts[2]
 	}
 	streamIndex, thirdErr := strconv.Atoi(strings.TrimSuffix(trackToken, ".vtt"))
+	if firstErr != nil || secondErr != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if jellyfinsource.IsLibraryID(libraryID) {
+		if imageShape || thirdErr != nil || streamIndex < 0 {
+			http.NotFound(w, r)
+			return
+		}
+		m.videoSubtitleJellyfin(w, r, libraryID, itemID, streamIndex)
+		return
+	}
+	subtitles := m.videoState().Subtitles
+	if subtitles == nil {
+		http.NotFound(w, r)
+		return
+	}
 	library, ok := m.library(libraryID)
-	if firstErr != nil || secondErr != nil || thirdErr != nil || !ok || library.Video == nil {
+	if thirdErr != nil || !ok || library.Video == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -356,7 +359,7 @@ func (m *multiServer) videoSubtitle(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 50*time.Second)
 	defer cancel()
-	data, err := m.subtitles.Extract(ctx, file, streamIndex)
+	data, err := subtitles.Extract(ctx, file, streamIndex)
 	if err != nil {
 		http.Error(w, "Could not prepare subtitles", http.StatusUnprocessableEntity)
 		return
@@ -367,9 +370,11 @@ func (m *multiServer) videoSubtitle(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *multiServer) apiVideoProgress(w http.ResponseWriter, r *http.Request) {
-	if m.videoProgress == nil {
-		http.Error(w, "Video progress storage is unavailable", http.StatusServiceUnavailable)
-		return
+	if r.URL.Path == "/api/video-progress" {
+		if m.videoProgress == nil && m.jellyfinSource == nil {
+			http.Error(w, "Video progress storage is unavailable", http.StatusServiceUnavailable)
+			return
+		}
 	}
 	account := m.readingAccount(r)
 	if r.URL.Path == "/api/video-progress" {
@@ -377,8 +382,11 @@ func (m *multiServer) apiVideoProgress(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		progressItems := m.videoProgress.List(account)
-		sort.Slice(progressItems, func(i, j int) bool { return progressItems[i].UpdatedAt > progressItems[j].UpdatedAt })
+		var progressItems []video.Progress
+		if m.videoProgress != nil {
+			progressItems = m.videoProgress.List(account)
+			sort.Slice(progressItems, func(i, j int) bool { return progressItems[i].UpdatedAt > progressItems[j].UpdatedAt })
+		}
 		continueOnly := r.URL.Query().Get("continue") == "1"
 		limit := len(progressItems)
 		if continueOnly {
@@ -387,7 +395,11 @@ func (m *multiServer) apiVideoProgress(w http.ResponseWriter, r *http.Request) {
 				limit = 5
 			}
 		}
-		writeJSON(w, http.StatusOK, m.videoProgressViews(account, progressItems, continueOnly, limit))
+		views := m.videoProgressViews(account, progressItems, continueOnly, limit)
+		if continueOnly && m.jellyfinSource != nil && len(views) < limit {
+			views = m.appendJellyfinResumeViews(r, account, views, limit)
+		}
+		writeJSON(w, http.StatusOK, views)
 		return
 	}
 	parts := strings.SplitN(strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/video-progress/"), "/"), "/", 2)
@@ -397,8 +409,20 @@ func (m *multiServer) apiVideoProgress(w http.ResponseWriter, r *http.Request) {
 	}
 	libraryID, firstErr := url.PathUnescape(parts[0])
 	itemID, secondErr := url.PathUnescape(parts[1])
+	if firstErr != nil || secondErr != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if jellyfinsource.IsLibraryID(libraryID) {
+		m.apiJellyfinVideoProgress(w, r, account, libraryID, itemID)
+		return
+	}
+	if m.videoProgress == nil {
+		http.Error(w, "Video progress storage is unavailable", http.StatusServiceUnavailable)
+		return
+	}
 	library, ok := m.library(libraryID)
-	if firstErr != nil || secondErr != nil || !ok || library.Video == nil {
+	if !ok || library.Video == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -474,25 +498,4 @@ func (m *multiServer) apiVideoProgress(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 	}
-}
-
-func (m *multiServer) videoProgressViews(account string, progressItems []video.Progress, continueOnly bool, limit int) []videoView {
-	items := make([]videoView, 0, min(limit, len(progressItems)))
-	for _, progress := range progressItems {
-		if continueOnly && (progress.Finished || progress.Dismissed || progress.Position <= 0 || progress.Duration > 0 && progress.Position/progress.Duration >= .95) {
-			continue
-		}
-		library, ok := m.library(progress.LibraryID)
-		if !ok || library.Video == nil {
-			continue
-		}
-		item, ok := library.Video.Item(progress.ItemID)
-		if ok {
-			items = append(items, m.videoView(account, library, item))
-			if continueOnly && len(items) == limit {
-				break
-			}
-		}
-	}
-	return items
 }

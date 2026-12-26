@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -18,9 +19,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -106,6 +111,12 @@ internal fun CatalogBackBar(
     }
 }
 
+/** One drawable catalog row: stable key, label and item count. */
+internal data class CatalogRowModel(val key: String, val name: String, val count: Int)
+
+/** One section of rows with a muted heading. */
+internal data class CatalogRowSectionModel(val key: String, val title: String, val rows: List<CatalogRowModel>)
+
 /**
  * A Jellyfin connection as its catalogs: one heading per section the server gave, the catalogs under it in the
  * server's order, and nothing at all for a section with no catalogs.
@@ -116,16 +127,75 @@ internal fun JellyfinCatalogRows(
     onOpen: (VideoCatalog) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val rows = remember(sections) {
+        sections.mapIndexed { index, section ->
+            CatalogRowSectionModel(
+                // Keyed on the catalog a section starts with, not on its title: a mixed catalog is drawn under its own
+                // name and the server may repeat one, so two sections can share a title -- and a repeated lazy-list key
+                // throws during composition. Library ids are unique by construction.
+                key = section.catalogs.firstOrNull()?.libraryId ?: "index:$index",
+                title = section.title,
+                rows = section.catalogs.map { CatalogRowModel(it.libraryId, it.name, it.count) },
+            )
+        }
+    }
+    val byKey = remember(sections) { sections.flatMap { section -> section.catalogs }.associateBy { it.libraryId } }
+    CatalogRowSections(rows, onOpen = { key -> byKey[key]?.let(onOpen) }, modifier = modifier)
+}
+
+/**
+ * The shared sectioned catalog list used by a Jellyfin connection's device-direct screen and a connected
+ * connection's hub: muted section headings above full-width clickable rows (name, count, chevron), one focus
+ * target per row so remote/D-pad navigation reads like the rest of the TV library screens.
+ *
+ * When [focusOnOpen] is set (the TV hub), the first row takes focus on entry and [initialFocusKey] — the row the
+ * viewer was on before opening a catalog — takes it back on return instead of leaving the ring nowhere.
+ */
+@Composable
+internal fun CatalogRowSections(
+    sections: List<CatalogRowSectionModel>,
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    initialFocusKey: String? = null,
+    focusOnOpen: Boolean = false,
+    onRowFocused: (String) -> Unit = {},
+) {
+    val listState = rememberLazyListState()
+    val allRows = remember(sections) { sections.flatMap { it.rows } }
+    val focusTarget = remember(sections, initialFocusKey) {
+        initialFocusKey?.takeIf { key -> allRows.any { it.key == key } } ?: allRows.firstOrNull()?.key
+    }
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(sections, focusOnOpen, title) {
+        if (!focusOnOpen) return@LaunchedEffect
+        val target = focusTarget ?: return@LaunchedEffect
+        val sectionIndex = sections.indexOfFirst { section -> section.rows.any { it.key == target } }
+        if (sectionIndex >= 0) {
+            runCatching { listState.scrollToItem(sectionIndex + if (title != null) 1 else 0) }
+            focusRequester.requestFocusSoon(frames = 30)
+        }
+    }
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        sections.forEachIndexed { index, section ->
-            // Keyed on the catalog a section starts with, not on its title: a mixed catalog is drawn under its own
-            // name and the server may repeat one, so two sections can share a title -- and a repeated lazy-list key
-            // throws during composition. Library ids are unique by construction.
-            item(key = "section:${section.catalogs.firstOrNull()?.libraryId ?: index}") {
+        if (title != null) {
+            item(key = "title") {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        sections.forEach { section ->
+            item(key = "section:${section.key}") {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         section.title,
@@ -134,8 +204,13 @@ internal fun JellyfinCatalogRows(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
                     )
-                    section.catalogs.forEach { catalog ->
-                        CatalogRow(catalog, onOpen)
+                    section.rows.forEach { row ->
+                        CatalogRowItem(
+                            row = row,
+                            onOpen = onOpen,
+                            focusRequester = focusRequester.takeIf { row.key == focusTarget },
+                            onFocused = { onRowFocused(row.key) },
+                        )
                     }
                 }
             }
@@ -144,23 +219,35 @@ internal fun JellyfinCatalogRows(
 }
 
 @Composable
-private fun CatalogRow(catalog: VideoCatalog, onOpen: (VideoCatalog) -> Unit) {
+private fun CatalogRowItem(
+    row: CatalogRowModel,
+    onOpen: (String) -> Unit,
+    focusRequester: FocusRequester?,
+    onFocused: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onOpen(catalog) }
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { if (it.isFocused) onFocused() }
+            .clickable {
+                onFocused()
+                onOpen(row.key)
+            }
             .padding(horizontal = 4.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            catalog.name,
+            row.name,
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        if (catalog.count > 0) {
+        if (row.count > 0) {
             Text(
-                catalog.count.toString(),
+                row.count.toString(),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

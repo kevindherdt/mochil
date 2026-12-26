@@ -18,6 +18,7 @@ import (
 // store and retried, never answered as a 500 that would make the plugin resend
 // a position the server has already accepted.
 func TestPluginProgressKeepsTheKoSyncMirrorWhenTheReadingStoreCannotSave(t *testing.T) {
+	t.Parallel()
 	server, token := browseTestServer(t)
 	dir := t.TempDir()
 	readingPath := filepath.Join(dir, "reading.json")

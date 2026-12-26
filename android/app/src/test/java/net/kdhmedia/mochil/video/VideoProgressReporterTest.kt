@@ -29,8 +29,10 @@ class VideoProgressReporterTest {
         val entry = VideoPlaybackEntry("anime", "one", "Episode", "unused", "", 600_000, 600.0, "", progressRevision = 7, finished = true)
         reporter.submit(credential, entry, 10_000, 600_000, false, false)
         reporter.submit(credential, entry, 0, 600_000, false, false)
+        reporter.flush()
         assertEquals(10.0, journal.entries().single().positionSeconds, 0.0)
         reporter.submit(credential, entry, 0, 600_000, false, true)
+        reporter.flush()
         assertEquals(0.0, journal.entries().single().positionSeconds, 0.0)
         assertEquals(1000L, journal.entries().single().explicitSeekAtEpochMs)
     }
@@ -68,6 +70,9 @@ class VideoProgressReporterTest {
             val second = entry.copy(itemId = "two")
             reporter.submit(credential, second, 1000, 2_000_000, false, true)
             repeat(1000) { reporter.submit(credential, second, (it + 1L) * 1000, 2_000_000, false, false) }
+            // The writer is asynchronous now; let the entire burst reach the submissions queue before the
+            // blocked first request is released so the assertion observes the coalesced final position.
+            reporter.flush()
             release.countDown()
             assertTrue(delivered.await(5, TimeUnit.SECONDS))
             assertEquals(2, requests.size)
@@ -94,6 +99,7 @@ class VideoProgressReporterTest {
         val entry = VideoPlaybackEntry("anime", "one", "Episode", "unused", "", 0, 600.0, "")
         reporter.submit(credential, entry, 10_000, 600_000, false, true)
         reporter.submit(credential, entry, 11_000, 600_000, false, false)
+        reporter.flush()
         val retained = journal.entries().single()
         assertEquals(11.0, retained.positionSeconds, 0.0)
         assertEquals(1000L, retained.explicitSeekAtEpochMs)

@@ -82,6 +82,7 @@ func getCollectionBooks(t *testing.T, handler http.Handler, id, query string) ([
 }
 
 func TestCollectionDetailPagesWithoutChangingTheSingleShotCall(t *testing.T) {
+	t.Parallel()
 	handler, collection, titles := collectionPagingServer(t)
 
 	// No limit: exactly what the endpoint returned before paging existed.
@@ -131,6 +132,7 @@ func TestCollectionDetailPagesWithoutChangingTheSingleShotCall(t *testing.T) {
 }
 
 func TestCollectionDetailPagesWalkTheSameBooksAsTheSingleShot(t *testing.T) {
+	t.Parallel()
 	handler, collection, titles := collectionPagingServer(t)
 	walked := make([]string, 0, len(titles))
 	for offset := 0; offset < len(titles); offset += defaultCollectionPageSize {

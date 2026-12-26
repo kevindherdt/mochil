@@ -9,7 +9,26 @@ data class LibrarySummary(
     val name: String,
     val kind: String,
     val count: Int,
+    /** Server-side Jellyfin connection grouping metadata; null for local and plain libraries. */
+    val jellyfinConnectionId: String? = null,
+    val jellyfinConnectionName: String? = null,
+    val jellyfinInferredKind: Boolean? = null,
+    val jellyfinFavorite: Boolean? = null,
 )
+
+internal fun JSONObject.toLibrarySummary(): LibrarySummary = LibrarySummary(
+    id = getString("id"),
+    name = getString("name"),
+    kind = optString("kind"),
+    count = optInt("count"),
+    jellyfinConnectionId = optString("jellyfin_connection_id").takeIf(String::isNotBlank),
+    jellyfinConnectionName = optString("jellyfin_connection_name").takeIf(String::isNotBlank),
+    jellyfinInferredKind = optBooleanOrNull("jellyfin_inferred_kind"),
+    jellyfinFavorite = optBooleanOrNull("jellyfin_favorite"),
+)
+
+private fun JSONObject.optBooleanOrNull(key: String): Boolean? =
+    if (has(key) && !isNull(key)) optBoolean(key) else null
 
 data class BookSummary(
     val id: String,

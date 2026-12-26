@@ -23,7 +23,12 @@ import (
 	"mochil/internal/appconfig"
 )
 
+func shippedDefaultShell() string {
+	return `<html lang="en"><head><meta name="theme-color" content="` + appconfig.ThemeBackground[appconfig.DefaultTheme] + `" /></head></html>`
+}
+
 func TestDefaultThemeNameFallsBackRatherThanGoingBlank(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ configured, want string }{
 		{"", appconfig.DefaultTheme},
 		{"  ", appconfig.DefaultTheme},
@@ -45,6 +50,7 @@ func TestDefaultThemeNameFallsBackRatherThanGoingBlank(t *testing.T) {
 // light/dark control look broken on Latte and Mocha: the attribute was written as asked, and the stylesheet had no
 // block to match it, so the page kept the previous colours.
 func TestServedThemeOnlyEverReturnsAModeThePaletteDefines(t *testing.T) {
+	t.Parallel()
 	for _, palette := range appconfig.Themes {
 		modes := appconfig.ThemeModes[palette]
 		if len(modes) == 0 {
@@ -71,6 +77,7 @@ func TestServedThemeOnlyEverReturnsAModeThePaletteDefines(t *testing.T) {
 // A store that was never opened still has to answer. Handlers are built in tests, and pages are rendered during
 // startup before the stores come up; a nil store that panicked or answered "" would take the sign-in page with it.
 func TestUnopenedThemeStoreStillAnswersWithColours(t *testing.T) {
+	t.Parallel()
 	var store *themeStore
 	choice := store.effective("")
 	if choice.Palette == "" || choice.Mode == "" {
@@ -79,6 +86,7 @@ func TestUnopenedThemeStoreStillAnswersWithColours(t *testing.T) {
 }
 
 func TestThemeStoreKeepsAChoiceAcrossReopening(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "theme.json")
 	store := openThemeStore(path, func() string { return "" })
 	if err := store.set("account-1", themeChoice{Palette: "latte", Mode: "light"}, true); err != nil {
@@ -97,6 +105,7 @@ func TestThemeStoreKeepsAChoiceAcrossReopening(t *testing.T) {
 }
 
 func TestThemeStoreRollsBackWhenSaveFails(t *testing.T) {
+	t.Parallel()
 	store := openThemeStore("", func() string { return "" })
 	if err := store.set("admin", themeChoice{Palette: "latte", Mode: "light"}, true); err != nil {
 		t.Fatal(err)
@@ -127,6 +136,7 @@ func TestThemeStoreRollsBackWhenSaveFails(t *testing.T) {
 }
 
 func TestThemeStoreIgnoresAPaletteItNoLongerShips(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "theme.json")
 	if err := os.WriteFile(path, []byte(`{"version":1,"choices":{"":{"palette":"retired","mode":"dark"}}}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -140,13 +150,15 @@ func TestThemeStoreIgnoresAPaletteItNoLongerShips(t *testing.T) {
 // The app shell is the one document whose attributes decide whether the first paint has colours. Both edits are
 // anchored on the shipped tags, so this also catches a build that changes them.
 func TestThemeShellWritesThePaletteIntoTheDocument(t *testing.T) {
-	shell := `<html lang="en"><head><meta name="theme-color" content="#2b1e3a" /></head></html>`
+	t.Parallel()
+	shell := shippedDefaultShell()
+	shipped := appconfig.ThemeBackground[appconfig.DefaultTheme]
 	got := themedShell(shell, "latte", "light")
 	if !strings.Contains(got, `data-palette="latte"`) || !strings.Contains(got, `data-theme="light"`) {
 		t.Fatalf("themedShell did not write the palette onto <html>: %s", got)
 	}
-	if strings.Contains(got, `content="#2b1e3a"`) {
-		t.Fatalf("themedShell left the status-bar colour on the shipped default: %s", got)
+	if strings.Contains(got, `content="`+shipped+`"`) {
+		t.Fatalf("themedShell left the status-bar colour on the shipped default %s: %s", shipped, got)
 	}
 	if want := appconfig.ThemeBackground["latte"]; !strings.Contains(got, `content="`+want+`"`) {
 		t.Fatalf("themedShell wrote %s, want latte's own background %s", got, want)
@@ -160,6 +172,7 @@ func TestThemeShellWritesThePaletteIntoTheDocument(t *testing.T) {
 // A signed-in member's app shell must arrive already wearing their own palette, not the household default that
 // React only corrects after /api/theme answers.
 func TestAppShellWearsTheMembersTheme(t *testing.T) {
+	t.Parallel()
 	store := openThemeStore(filepath.Join(t.TempDir(), "theme.json"), func() string { return "" })
 	if err := store.set("admin", themeChoice{Palette: "mocha", Mode: "dark"}, true); err != nil {
 		t.Fatal(err)
@@ -168,7 +181,7 @@ func TestAppShellWearsTheMembersTheme(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := &multiServer{themes: store, cfg: MultiConfig{DefaultTheme: "mocha"}}
-	shell := []byte(`<html lang="en"><head><meta name="theme-color" content="#2b1e3a" /></head></html>`)
+	shell := []byte(shippedDefaultShell())
 
 	memberRequest := httptest.NewRequest(http.MethodGet, "/", nil)
 	memberRequest = memberRequest.WithContext(contextWithIdentity(memberRequest.Context(), accounts.Identity{ID: "member", Username: "member"}))
@@ -189,6 +202,7 @@ func TestAppShellWearsTheMembersTheme(t *testing.T) {
 }
 
 func TestThemeEndpointRejectsAnUnknownPalette(t *testing.T) {
+	t.Parallel()
 	handler := newTestHandler(t, MultiConfig{AllowOpen: true})
 	request := httptest.NewRequest(http.MethodPut, "/api/theme", strings.NewReader(`{"palette":"no-such-palette","mode":"dark"}`))
 	request.Header.Set("Content-Type", "application/json")
@@ -200,6 +214,7 @@ func TestThemeEndpointRejectsAnUnknownPalette(t *testing.T) {
 }
 
 func TestThemeEndpointStoresAChoiceAndReadsItBack(t *testing.T) {
+	t.Parallel()
 	handler := newTestHandler(t, MultiConfig{AllowOpen: true})
 	put := httptest.NewRequest(http.MethodPut, "/api/theme", strings.NewReader(`{"palette":"dusk","mode":"light"}`))
 	put.Header.Set("Content-Type", "application/json")
@@ -221,6 +236,7 @@ func TestThemeEndpointStoresAChoiceAndReadsItBack(t *testing.T) {
 // The sign-in page is where "the theme did not stick" was most visible: it shipped data-theme="dark" and a palette
 // of its own, so it could not follow any setting at all.
 func TestLoginPageIsServedInTheConfiguredPalette(t *testing.T) {
+	t.Parallel()
 	// Username/password, so the request really reaches the sign-in page. With AllowOpen the app shell answers /login
 	// instead and this would pass while the template stayed hardcoded.
 	handler := newTestHandler(t, MultiConfig{Username: "owner", Password: "owner password", DefaultTheme: "latte"})
@@ -238,6 +254,7 @@ func TestLoginPageIsServedInTheConfiguredPalette(t *testing.T) {
 }
 
 func TestAMembersThemeDoesNotRepaintTheHousehold(t *testing.T) {
+	t.Parallel()
 	store := openThemeStore(filepath.Join(t.TempDir(), "theme.json"), func() string { return "" })
 	if err := store.set("member", themeChoice{Palette: "latte", Mode: "light"}, false); err != nil {
 		t.Fatal(err)
@@ -257,19 +274,44 @@ func TestAMembersThemeDoesNotRepaintTheHousehold(t *testing.T) {
 }
 
 func TestRetiredPaletteNamesResolveInConfigAndShell(t *testing.T) {
+	t.Parallel()
 	if got := defaultThemeName("Catppuccin-Mocha"); got != "mocha" {
 		t.Fatalf("defaultThemeName(catppuccin-mocha) = %q, want mocha", got)
 	}
-	shell := `<html lang="en"><head><meta name="theme-color" content="#2b1e3a" /></head></html>`
+	shell := shippedDefaultShell()
 	got := themedShell(shell, "latte", "light")
 	if want := appconfig.ThemeBackgroundLight["latte"]; want == "" || !strings.Contains(got, `content="`+want+`"`) {
 		t.Fatalf("light mode should use the light background %q: %s", want, got)
 	}
 }
 
+// The shipped documents that repeat the default theme colour must read it from the generated token tables too;
+// this pins the static files to tokens.json so retuning the default palette cannot leave a stale status bar behind.
+func TestShippedDocumentsCarryTheDefaultThemeColour(t *testing.T) {
+	t.Parallel()
+	shipped := appconfig.ThemeBackground[appconfig.DefaultTheme]
+	page, err := staticFiles.ReadFile("static/404.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(page), `content="`+shipped+`"`) {
+		t.Errorf("static/404.html does not carry the default theme colour %s", shipped)
+	}
+	manifest, err := staticFiles.ReadFile("static/manifest.webmanifest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"background_color", "theme_color"} {
+		if !strings.Contains(string(manifest), `"`+field+`": "`+shipped+`"`) {
+			t.Errorf("static/manifest.webmanifest %s does not match the default theme colour %s", field, shipped)
+		}
+	}
+}
+
 // The 404 page used to be hardcoded to the Mochil palette in dark, so a reader on Latte who mistyped a URL was thrown
 // into a page from a theme they were not using. It now wears whatever the household is wearing.
 func TestNotFoundPageWearsTheHouseholdTheme(t *testing.T) {
+	t.Parallel()
 	handler := newTestHandler(t, MultiConfig{AllowOpen: true, DefaultTheme: "latte"})
 	// A dotted path is served by the static branded page rather than the React shell (which paints itself from the
 	// same tokens anyway), so this is the page that had the palette baked in.
@@ -289,6 +331,7 @@ func TestNotFoundPageWearsTheHouseholdTheme(t *testing.T) {
 // The browser cannot ask "is this still my account?" any other way, and without the answer a pick made on a shared
 // browser outlives the sign-in that made it and overrides every later account's own theme.
 func TestThemeEndpointNamesTheAccountItsAnswerBelongsTo(t *testing.T) {
+	t.Parallel()
 	handler := newTestHandler(t, MultiConfig{AllowOpen: true})
 	request := httptest.NewRequest(http.MethodGet, "/api/theme", nil)
 	recorder := httptest.NewRecorder()
@@ -309,6 +352,7 @@ func firstLine(body string) string {
 // A live reload reuses the session auth because the credentials did not change. The sign-in and setup pages
 // must wear the new handler's theme source rather than the closure captured by the first handler.
 func TestLoginPageUsesTheLatestThemeSourceAfterReload(t *testing.T) {
+	t.Parallel()
 	sessions := NewSessionContinuity()
 	open := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	bypass := func(*http.Request) bool { return false }
@@ -335,6 +379,7 @@ func TestLoginPageUsesTheLatestThemeSourceAfterReload(t *testing.T) {
 }
 
 func TestAndroidThemeIsTheSameStoreAsTheBrowsers(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	store, err := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "owner password")
 	if err != nil {

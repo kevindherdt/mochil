@@ -12,6 +12,7 @@ import (
 )
 
 func TestPlayFromLibraryCanBeSwitchedOff(t *testing.T) {
+	t.Parallel()
 	store := audio.NewStore("music", t.TempDir(), "")
 	called := false
 	hermes := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -31,6 +32,7 @@ func TestPlayFromLibraryCanBeSwitchedOff(t *testing.T) {
 }
 
 func TestHermesFeaturesDefaultOnAndHonourTheLegacySwitch(t *testing.T) {
+	t.Parallel()
 	var h appconfig.Hermes
 	for _, name := range appconfig.HermesFeatures {
 		if !h.Feature(name) {

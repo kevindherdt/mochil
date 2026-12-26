@@ -9,13 +9,16 @@ export interface TextProps {
   muted?: boolean;
   tone?: "default" | "error" | "warning";
   as?: ElementType;
+  /** Extra class for a caller that needs to truncate or position this text in its row. */
+  className?: string | undefined;
 }
 
-export function Text({ children, size = "14", muted, tone = "default", as: Tag = "p" }: TextProps) {
+export function Text({ children, size = "14", muted, tone = "default", as: Tag = "p", className }: TextProps) {
   const classes = [styles.text];
   if (muted) classes.push(styles.muted);
   if (tone === "error") classes.push(styles.error);
   if (tone === "warning") classes.push(styles.warning);
+  if (className !== undefined) classes.push(className);
   return (
     <Tag className={classes.join(" ")} style={{ fontSize: `var(--font-size-${size})` }}>
       {children}
@@ -46,13 +49,16 @@ export interface HeadingProps {
   /** Ellipsis instead of growing: for a heading in a row with something after it, where the text is a user's
       own label and its length must not move the control beside it. */
   truncate?: boolean;
+  /** Muted secondary word beside the heading (e.g. a video shelf's "Movies"/"Shows" type), part of the same
+      heading element so the title still reads as one phrase. */
+  label?: string | undefined;
 }
 
 /** The type ladder, by rank and nothing else. One place decides how big a page title is, which is the point: the
     sizes used to be chosen per screen and four of them disagreed. */
 const HEADING_SIZE: Record<1 | 2 | 3 | 4, FontSizeKey> = { 1: "22", 2: "16", 3: "14", 4: "13" };
 
-export function Heading({ children, level = 2, size, variant = "default", visuallyHidden, truncate }: HeadingProps) {
+export function Heading({ children, level = 2, size, variant = "default", visuallyHidden, truncate, label }: HeadingProps) {
   const Tag = (`h${level}` as const) as ElementType;
   const classes = [
     styles.heading,
@@ -66,6 +72,12 @@ export function Heading({ children, level = 2, size, variant = "default", visual
     // and pin the label back to the h2 default.
     <Tag className={classes} style={variant === "eyebrow" ? undefined : { fontSize: `var(--font-size-${resolved})` }}>
       {children}
+      {label !== undefined && (
+        <>
+          {" "}
+          <span className={styles.label}>{label}</span>
+        </>
+      )}
     </Tag>
   );
 }

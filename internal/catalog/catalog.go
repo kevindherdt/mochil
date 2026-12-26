@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"mochil/internal/added"
 	"mochil/internal/jobs"
 	"mochil/internal/statefile"
 )
@@ -136,6 +137,9 @@ type Store struct {
 	pagesMu   sync.Mutex
 	pageLists map[pageCacheKey][]int
 	pageQueue []pageCacheKey
+	// added is the shared first-seen store; addedLibraryID names this library.
+	added          *added.Store
+	addedLibraryID string
 }
 
 func (s *Store) CatalogVersion() uint64 {
@@ -388,6 +392,9 @@ func (s *Store) ScanContext(ctx context.Context) (Stats, error) {
 	stats.Books = len(books)
 	jobs.Report(ctx, int64(stats.Books), int64(stats.Books), fmt.Sprintf("Indexed %d files", stats.Books))
 	if err := s.saveCache(cacheFile{Version: catalogCacheVersion, Fingerprint: s.fingerprint(), Books: books, Sidecars: sidecars, Scanned: time.Now().UTC()}); err != nil {
+		return stats, err
+	}
+	if err := s.recordAdded(books); err != nil {
 		return stats, err
 	}
 	return stats, nil

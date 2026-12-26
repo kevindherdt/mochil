@@ -13,7 +13,8 @@
 // "Should the idle timer be off?" is expressed as 0 = never shut down, the server's own meaning for the field, rather
 // than a second switch that would need to agree with the number underneath it.
 import { useState } from "react";
-import { Async, Button, Card, Heading, Inline, Page, Stack, Text, TextField, Switch } from "../../../ui";
+import { Async, Button, EmptyState, Inline, Page, PageTitle, Stack, Switch, Text, TextField } from "../../../ui";
+import { Group, Row } from "../../../ui";
 import { useSession } from "../../auth/useSession";
 import { useNarration, useNarrationStatus, useSaveNarration } from "../useNarration";
 import { describeRuntime, type NarrationSettings } from "../api/narration";
@@ -24,7 +25,7 @@ export function NarrationScreen() {
   return (
     <Page>
       <Stack gap={24}>
-        <Heading level={1}>Narration</Heading>
+        <PageTitle>Narration</PageTitle>
         <Async query={session}>{(me) => <NarrationBody isAdministrator={me.role === "administrator"} />}</Async>
       </Stack>
     </Page>
@@ -41,30 +42,31 @@ function NarrationBody({ isAdministrator }: { isAdministrator: boolean }) {
   const [saved, setSaved] = useState(false);
 
   if (!isAdministrator) {
-    return <Text muted>Only an administrator can change narration settings on this server.</Text>;
+    return <EmptyState message="Only an administrator can change narration settings on this server." />;
   }
 
   return (
     <Stack gap={24}>
-      <Text muted>
+      <Text size="13" muted>
         Reads books aloud with a local voice. Nothing leaves this server, apart from downloading the voice models the
         first time they are used.
       </Text>
 
       <Async query={status}>
         {(runtime) => (
-          <Card>
-            <Stack gap={4}>
-              <Heading level={2}>Runtime</Heading>
-              <Text size="13">{describeRuntime(runtime)}</Text>
-              <Text size="11" muted>
-                {runtime.voices.length === 0
-                  ? "No voices available yet."
-                  : `${runtime.voices.length} ${runtime.voices.length === 1 ? "voice" : "voices"} available.`}
-                {runtime.listen ? " Speech recognition is available too." : ""}
-              </Text>
-            </Stack>
-          </Card>
+          <Group title="Runtime">
+            <Row>
+              <Stack gap={4}>
+                <Text size="13">{describeRuntime(runtime)}</Text>
+                <Text size="11" muted>
+                  {runtime.voices.length === 0
+                    ? "No voices available yet."
+                    : `${runtime.voices.length} ${runtime.voices.length === 1 ? "voice" : "voices"} available.`}
+                  {runtime.listen ? " Speech recognition is available too." : ""}
+                </Text>
+              </Stack>
+            </Row>
+          </Group>
         )}
       </Async>
 
@@ -82,9 +84,9 @@ function NarrationBody({ isAdministrator }: { isAdministrator: boolean }) {
             setDraft({ ...current, ...next });
           };
           return (
-            <Stack gap={16}>
-              <Card>
-                <Stack gap={12}>
+            <Stack gap={24}>
+              <Group>
+                <Row>
                   <Inline gap={12} align="center">
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <Stack gap={4}>
@@ -101,62 +103,65 @@ function NarrationBody({ isAdministrator }: { isAdministrator: boolean }) {
                       label="Work without network access"
                     />
                   </Inline>
-                </Stack>
-              </Card>
+                </Row>
+              </Group>
 
-              <Card>
-                <Stack gap={12}>
-                  <Heading level={2}>Performance</Heading>
-                  <TextField
-                    label="Worker threads (0 lets the runtime decide)"
-                    type="number"
-                    min={0}
-                    value={String(current.threads)}
-                    onChange={(event) => patch({ threads: Number(event.target.value) || 0 })}
-                  />
-                  <TextField
-                    label="Stop after this many seconds idle (0 keeps it loaded)"
-                    type="number"
-                    min={0}
-                    value={String(current.idleSeconds)}
-                    onChange={(event) => patch({ idleSeconds: Number(event.target.value) || 0 })}
-                  />
-                  <Text size="11" muted>
-                    Keeping the voice loaded answers the first sentence instantly but holds its memory while the
-                    server runs.
-                  </Text>
-                </Stack>
-              </Card>
+              <Group title="Performance">
+                <Row>
+                  <Stack gap={12}>
+                    <TextField
+                      label="Worker threads (0 lets the runtime decide)"
+                      type="number"
+                      min={0}
+                      value={String(current.threads)}
+                      onChange={(event) => patch({ threads: Number(event.target.value) || 0 })}
+                    />
+                    <TextField
+                      label="Stop after this many seconds idle (0 keeps it loaded)"
+                      type="number"
+                      min={0}
+                      value={String(current.idleSeconds)}
+                      onChange={(event) => patch({ idleSeconds: Number(event.target.value) || 0 })}
+                    />
+                    <Text size="11" muted>
+                      Keeping the voice loaded answers the first sentence instantly but holds its memory while the
+                      server runs.
+                    </Text>
+                  </Stack>
+                </Row>
+              </Group>
 
-              <Card>
-                <Stack gap={12}>
-                  <Heading level={2}>Hugging Face token</Heading>
-                  <Text size="13" muted>
-                    {current.tokenConfigured
-                      ? "A token is saved. Enter a new one to replace it."
-                      : "Only needed for the gated voice-cloning models."}
-                  </Text>
-                  <TextField
-                    label="Token"
-                    type="password"
-                    value={newToken}
-                    autoComplete="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    onChange={(event) => setNewToken(event.target.value)}
-                  />
-                </Stack>
-              </Card>
+              <Group title="Hugging Face token">
+                <Row>
+                  <Stack gap={12}>
+                    <Text size="13" muted>
+                      {current.tokenConfigured
+                        ? "A token is saved. Enter a new one to replace it."
+                        : "Only needed for the gated voice-cloning models."}
+                    </Text>
+                    <TextField
+                      label="Token"
+                      type="password"
+                      value={newToken}
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      onChange={(event) => setNewToken(event.target.value)}
+                    />
+                  </Stack>
+                </Row>
+              </Group>
 
-              <Card>
-                <Stack gap={8}>
-                  <Heading level={2}>Where it runs from</Heading>
-                  <Text size="11" muted>Shown for troubleshooting; change these in the server's config file.</Text>
-                  <Text size="11" muted>Runtime: {current.python === "" ? "bundled" : current.python}</Text>
-                  {current.cache !== "" && <Text size="11" muted>Model cache: {current.cache}</Text>}
-                  <Text size="11" muted>Voices: {current.voiceDirectory}</Text>
-                </Stack>
-              </Card>
+              <Group title="Where it runs from">
+                <Row>
+                  <Stack gap={8}>
+                    <Text size="11" muted>Shown for troubleshooting; change these in the server's config file.</Text>
+                    <Text size="11" muted>Runtime: {current.python === "" ? "bundled" : current.python}</Text>
+                    {current.cache !== "" && <Text size="11" muted>Model cache: {current.cache}</Text>}
+                    <Text size="11" muted>Voices: {current.voiceDirectory}</Text>
+                  </Stack>
+                </Row>
+              </Group>
 
               <Inline gap={8}>
                 <Button
@@ -190,7 +195,7 @@ function NarrationBody({ isAdministrator }: { isAdministrator: boolean }) {
                     saving.reset();
                   }}
                 >
-                  Discard changes
+                  Cancel
                 </Button>
               </Inline>
             </Stack>

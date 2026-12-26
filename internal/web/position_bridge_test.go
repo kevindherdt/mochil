@@ -52,6 +52,7 @@ func writeTestEPUB(t *testing.T, path string, chapters ...string) {
 // must turn them into text anchors for the web reader, and hand a newer web
 // position back as an XPointer.
 func TestStockKoSyncPositionsRoundTripThroughWebReader(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	writeTestEPUB(t, filepath.Join(root, "One.epub"),
 		`<p>A different first chapter with its own wording, long enough to never be confused.</p>`,
@@ -78,6 +79,12 @@ func TestStockKoSyncPositionsRoundTripThroughWebReader(t *testing.T) {
 	if put.Code != http.StatusOK {
 		t.Fatalf("progress put = %d %s", put.Code, put.Body.String())
 	}
+	var putReply struct {
+		Timestamp int64 `json:"timestamp"`
+	}
+	if err := json.Unmarshal(put.Body.Bytes(), &putReply); err != nil || putReply.Timestamp == 0 {
+		t.Fatalf("progress put reply = %s: %v", put.Body.String(), err)
+	}
 	var position struct {
 		WebAnchor *struct {
 			Exact      string `json:"exact"`
@@ -92,7 +99,12 @@ func TestStockKoSyncPositionsRoundTripThroughWebReader(t *testing.T) {
 		t.Fatalf("KOReader position did not become a web anchor: %d %s", read.Code, read.Body.String())
 	}
 
-	time.Sleep(1100 * time.Millisecond) // KoSync timestamps have one-second precision
+	// KoSync timestamps have one-second precision; wait for the wall clock to pass
+	// the stored KoSync second so the web save is strictly newer, instead of a
+	// fixed sleep that could still land in the same second after a clock step.
+	waitForCondition(t, "KoSync timestamp second to pass", func() bool {
+		return time.Now().Unix() > putReply.Timestamp
+	})
 	web := fmt.Sprintf(`{"fraction":0.9,"base_revision":%d,"device_id":"web","web_anchor":{"version":2,"prefix":"","exact":"Closing paragraph after the interesting one, again with plenty of words","suffix":"to read.","spine_index":1,"progress":0.9}}`, position.Revision)
 	save := httptest.NewRecorder()
 	handler.ServeHTTP(save, httptest.NewRequest(http.MethodPut, "/api/reading/books/"+book.ID, strings.NewReader(web)))
@@ -110,6 +122,7 @@ func TestStockKoSyncPositionsRoundTripThroughWebReader(t *testing.T) {
 // Android saves a CREngine-style location with an empty text quote. The server
 // fills the quote in, so the web reader and KOReader can reopen the same page.
 func TestPositionWithoutAQuoteGetsOneFromItsKoReaderLocation(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	writeTestEPUB(t, filepath.Join(root, "One.epub"),
 		`<p>A different first chapter with its own wording, long enough to never be confused.</p>`,
@@ -150,6 +163,7 @@ func TestPositionWithoutAQuoteGetsOneFromItsKoReaderLocation(t *testing.T) {
 // anchor behind, or the web reader reopens at the old place while Home shows
 // the new percentage.
 func TestChapterLevelKoSyncPositionReplacesTheWebPosition(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	writeTestEPUB(t, filepath.Join(root, "One.epub"),
 		`<p>The first chapter has plenty of distinctive words so that its place can be found again later.</p>`,
@@ -196,7 +210,6 @@ func TestChapterLevelKoSyncPositionReplacesTheWebPosition(t *testing.T) {
 		t.Fatalf("web position lost its anchor: %+v", got)
 	}
 
-	time.Sleep(1100 * time.Millisecond)
 	body := fmt.Sprintf(`{"document":%q,"progress":"/body/DocFragment[3].0","percentage":0.66,"device":"Boox","device_id":"boox-1"}`, document)
 	put := httptest.NewRecorder()
 	handler.ServeHTTP(put, koSyncRequest(http.MethodPut, "/syncs/progress", "reader", key, body))

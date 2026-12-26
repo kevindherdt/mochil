@@ -15,6 +15,7 @@ import (
 // GET /api/accounts, which is administrator-only. Both halves of that are worth pinning down — the identity comes
 // back for a non-administrator, and the same account still cannot use the administrator list.
 func TestMeAnswersTheCallersOwnIdentityForAnyAccount(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	handler, err := NewMulti(MultiConfig{Username: "owner", Password: "owner password", ReadingState: filepath.Join(directory, "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {

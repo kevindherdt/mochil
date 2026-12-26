@@ -8,7 +8,6 @@
 // filtered by `feed=` on the server.
 import { useQuery } from "@tanstack/react-query";
 import { Async, MediaGrid, MediaList } from "../../ui";
-import { Mic } from "lucide-react";
 import { GroupCard } from "../../ui";
 import { fetchPodcastShows } from "./api/podcastShows";
 
@@ -34,6 +33,7 @@ export function PodcastShows({ layout, onOpen }: PodcastShowsProps) {
               title: show.title,
               subtitle: show.episodeCount === 1 ? "1 episode" : `${show.episodeCount} episodes`,
               coverUrl: show.coverUrl,
+              square: true,
               onClick: () => onOpen(show.id, show.title),
             }))}
           />
@@ -46,7 +46,6 @@ export function PodcastShows({ layout, onOpen }: PodcastShowsProps) {
                 count={show.episodeCount}
                 countLabel={show.episodeCount === 1 ? "1 episode" : `${show.episodeCount} episodes`}
                 coverUrl={show.coverUrl}
-                kindIcon={Mic}
                 // Podcast artwork is square, and a show holds many episodes, so it stacks exactly like a series.
                 ratio="1x1"
                 stack

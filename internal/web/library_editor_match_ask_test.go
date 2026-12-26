@@ -8,7 +8,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"mochil/internal/appconfig"
 )
@@ -40,15 +39,13 @@ func runMatchAsk(t *testing.T, server *multiServer) map[string]any {
 	if response := editorCall(server, http.MethodPost, "/api/metadata/editor/match-ask", `{"library":"books"}`); response.Code != http.StatusAccepted {
 		t.Fatalf("start: %d %s", response.Code, response.Body)
 	}
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		var status map[string]any
+	var status map[string]any
+	waitForCondition(t, "asking to finish", func() bool {
+		status = nil
 		_ = json.Unmarshal(editorCall(server, http.MethodGet, "/api/metadata/editor/match-ask?library=books", "").Body.Bytes(), &status)
-		if status["status"] == "ready" || status["status"] == "failed" {
-			return status
-		}
-	}
-	t.Fatal("asking did not finish")
-	return nil
+		return status["status"] == "ready" || status["status"] == "failed"
+	})
+	return status
 }
 
 func TestHermesSettlesAnUnsureMatchAndItIsOnlyAFinding(t *testing.T) {

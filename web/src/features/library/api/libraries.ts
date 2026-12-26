@@ -10,6 +10,16 @@ const librarySchema = z.object({
   kind: z.string(),
   count: z.number(),
   metadata_provider: z.optional(z.string()),
+  // Present only on server-side Jellyfin views; they let the client collapse all views of one connection into a
+  // single shelf row without inventing a connection-level library id.
+  jellyfin_connection_id: z.optional(z.string()),
+  jellyfin_connection_name: z.optional(z.string()),
+  // Present only on an untyped Jellyfin view whose kind was inferred from its items; the web app labels it
+  // Files and draws its items as filename cards instead of poster cards.
+  jellyfin_inferred_kind: z.optional(z.boolean()),
+  // Ready for H2's two virtual favorite libraries per connection (Favorite movies / Favorite shows): the hub's
+  // Favorites section draws these before Movies/Shows. Absent until the server starts sending it.
+  jellyfin_favorite: z.optional(z.boolean()),
 });
 
 export type LibraryInfo = z.infer<typeof librarySchema>;

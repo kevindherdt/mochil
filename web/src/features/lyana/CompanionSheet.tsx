@@ -7,7 +7,7 @@
 // Everything here is backed by a real endpoint (see api/companion.ts) except the name, which is a per-browser
 // preference and says so plainly rather than implying it is server-wide.
 import { useState } from "react";
-import { Stack, Inline, Heading, Text, Button, TextField, PillRow, Switch, Card } from "../../ui";
+import { Stack, Inline, Heading, Text, TextField, PillRow, Switch, Card, IconButton } from "../../ui";
 import { messageFromError } from "../settings/api/accounts";
 import { selectAvatar, setDefaultVoice } from "./api/companion";
 import { setCompanionName, setHandsFree, useAvatar, useCompanionName, useHandsFree, useNarration } from "./useCompanion";
@@ -55,9 +55,7 @@ export function CompanionSheet({ onClose }: { onClose: () => void }) {
       <Stack gap={16}>
         <Inline justify="space-between" align="center">
           <Heading>Assistant settings</Heading>
-          <Button variant="secondary" onClick={onClose}>
-            Done
-          </Button>
+          <IconButton icon="close" label="Close assistant settings" onClick={onClose} />
         </Inline>
 
         <Stack gap={8}>

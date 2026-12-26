@@ -105,6 +105,7 @@ func TestPodcastMediaPreservesResumeHeadersAcrossRedirect(t *testing.T) {
 }
 
 func TestAndroidPodcastShowsAreSearchableAndBounded(t *testing.T) {
+	t.Parallel()
 	state := filepath.Join(t.TempDir(), "podcasts.json")
 	data := `{"version":1,"feeds":[{"id":"second","url":"https://example.com/second","title":"Second Show","description":"Science","episodes":[]},{"id":"first","url":"https://example.com/first","title":"First Show","description":"Books","episodes":[{"id":"episode","feed_id":"first","feed_title":"First Show","title":"One"}]}]}`
 	if err := os.WriteFile(state, []byte(data), 0o600); err != nil {
@@ -123,6 +124,7 @@ func TestAndroidPodcastShowsAreSearchableAndBounded(t *testing.T) {
 }
 
 func TestAndroidPodcastSubscriptionRoutesRequireDeviceAndCanRemoveFeed(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	state := filepath.Join(root, "podcasts.json")
 	data := `{"version":1,"feeds":[{"id":"first","url":"https://example.com/first","title":"First Show","episodes":[]}]}`
@@ -172,6 +174,7 @@ func TestAndroidPodcastSubscriptionRoutesRequireDeviceAndCanRemoveFeed(t *testin
 // page, the way the audio shelf does, instead of replaying the first page into
 // the list the client is still appending to.
 func TestAndroidPodcastShowPagesEndAtTheEndInsteadOfReplayingTheFirst(t *testing.T) {
+	t.Parallel()
 	state := filepath.Join(t.TempDir(), "podcasts.json")
 	data := `{"version":1,"feeds":[
 		{"id":"a","url":"https://example.com/a","title":"Alpha","episodes":[]},

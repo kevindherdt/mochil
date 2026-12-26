@@ -82,6 +82,18 @@ describe("request", () => {
     const headers = (fetchSpy.mock.calls[0]?.[1] as RequestInit).headers as Record<string, string>;
     expect(headers["X-CSRF-Token"]).toBeUndefined();
   });
+
+  it("forwards keepalive so a final save survives the page being backgrounded", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
+    vi.stubGlobal("fetch", fetchSpy);
+    await request("/api/video-progress/films/a-film", {
+      method: "PUT",
+      body: { position_seconds: 30, duration_seconds: 6000 },
+      keepalive: true,
+    });
+    const init = fetchSpy.mock.calls[0]?.[1] as RequestInit;
+    expect(init.keepalive).toBe(true);
+  });
 });
 
 /** A JSON response carrying paging headers — `jsonResponse` deliberately pins Content-Type, so headers are merged

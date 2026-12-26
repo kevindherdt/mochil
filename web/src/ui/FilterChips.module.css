@@ -1,16 +1,20 @@
-/* FilterChips — the status filter row under the heading (ui-overhaul-plan.md §6: "the sheet's row is a filter,
-   not navigation"), smaller and text-only vs PillRow's icon+label media switcher. Tokens only (L3). */
+/* FilterChips — underlined text tabs with quiet counts (24 Dec 2026 direction). Replaces the old pill chips and
+   the segmented control so books, podcasts and video share one filter component. Tokens only (L3). */
 .row {
   display: flex;
-  align-items: center;
+  align-items: stretch;
+
+  /* 8px gap + 8px inline chip padding each side keeps the old 24px rhythm between tab labels while giving the
+     inset focus ring room inside every chip. The matching negative inline margin pulls the first label back
+     flush with the content column (the padding is ring room, not an indent). */
   gap: var(--space-8);
+  margin-inline: calc(var(--space-8) * -1);
   overflow-x: auto;
   scrollbar-width: none;
 
-  /* Room for each chip's touch area (below). A scrolling row clips in both axes, so the 8px the hit area reaches
-     above and below the drawn chip has to be inside the row; the negative margin gives it back so nothing moves. */
-  padding-block: calc((var(--chrome-touch-min) - var(--chrome-chip-height)) / 2);
-  margin-block: calc((var(--chrome-chip-height) - var(--chrome-touch-min)) / 2);
+  /* No block padding here: the row clips in both axes, so the focus ring is drawn inset inside the chip (see
+     `.chip:focus-visible`) and the hairline stays flush against the tabs' bottom edge. */
+  border-bottom: var(--chrome-hairline) solid var(--color-divider);
 }
 
 .row::-webkit-scrollbar {
@@ -21,28 +25,32 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-4);
+  justify-content: center;
+  gap: var(--space-8);
   flex-shrink: 0;
-  height: var(--chrome-chip-height);
-  padding: 0 var(--space-12);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
+  min-width: var(--chrome-touch-min);
+  min-height: var(--chrome-touch-min);
+
+  /* Inline room so the inset focus ring (outline + negative offset) clears the first and last glyph. */
+  padding: 0 var(--space-8);
+  border: none;
+  border-bottom: var(--chrome-ring) solid transparent;
+  border-radius: 0;
   background: transparent;
   color: var(--color-muted);
-  font-size: var(--font-size-12);
+  font-size: var(--font-size-14);
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
   white-space: nowrap;
   transition:
-    background-color var(--duration-fast) var(--ease),
     border-color var(--duration-fast) var(--ease),
     color var(--duration-fast) var(--ease);
 }
 
-/* The count is a second voice, not a second colour: smaller and lighter than the label so the words stay the
-   subject, but inheriting the chip's own colour so it passes contrast in every palette without a per-theme value.
-   Tabular figures keep "323 / 3 / 1,388" from shifting the label as the numbers change between tabs. */
+/* The count is a second voice, not a second colour: smaller and lighter than the label, inheriting the muted
+   voice so the words stay the subject. Tabular figures keep "323 / 3 / 1,388" from shifting the label as the
+   numbers change between tabs. */
 .count {
   font-size: var(--font-size-11);
   font-weight: 500;
@@ -50,36 +58,31 @@
   line-height: 1;
 }
 
-/* Drawn at 28px, touched at 44: the chip keeps its compact look while a thumb gets the same target the Android
-   chips have (kit/Chip.kt, heightIn(min = touchMin)). Invisible, so no baseline changes. */
-.chip::before {
-  content: "";
-  position: absolute;
-  inset: calc((var(--chrome-chip-height) - var(--chrome-touch-min)) / 2) 0;
-}
-
 .chip:hover {
-  border-color: var(--color-line-strong);
   color: var(--color-text);
 }
 
+/* Loading tab placeholder: the same 44px row height and inline padding as a real chip. */
+.chipSkeleton {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  justify-content: center;
+  min-width: var(--chrome-touch-min);
+  min-height: var(--chrome-touch-min);
+  padding: 0 var(--space-8);
+}
+
+/* Inset ring (same token as the sidebar rows): the scrolling row clips in both axes and the row's hairline must
+   stay flush under the tabs, so the ring lives inside the chip's own 44px box rather than in row padding. */
 .chip:focus-visible {
   outline: var(--chrome-ring) solid var(--color-accent);
-  outline-offset: var(--chrome-ring-offset);
+  outline-offset: var(--chrome-ring-offset-inset);
 }
 
-/* Selected status is deliberately NOT the same solid mint the library pills above use. Both rows previously
-   filled solid accent, so "Books" and "All" competed as two equal primaries and the eye could not tell which row
-   was the shelf switcher and which was a secondary filter. A tinted fill with an accent edge reads as "narrowed",
-   which is what a filter is; the solid fill is reserved for "this is the thing you are looking at". */
-.active {
-  border-color: var(--color-accent);
-  background: var(--color-raised);
-  color: var(--color-accent);
-}
-
+/* Selected tab: full-strength text and the accent underline; no pill fill. */
+.active,
 .active:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-  background: var(--color-raised);
+  color: var(--color-text);
+  border-bottom-color: var(--color-accent);
 }

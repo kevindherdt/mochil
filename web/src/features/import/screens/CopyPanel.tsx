@@ -6,10 +6,12 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "../../../ui/Button";
-import { Card } from "../../../ui/Card";
+import { Icon } from "../../../ui/icons";
+import { IconButton } from "../../../ui/IconButton";
 import { Inline } from "../../../ui/Inline";
 import { Stack } from "../../../ui/Stack";
-import { Text, Heading } from "../../../ui/Text";
+import { Text } from "../../../ui/Text";
+import { Group, Row } from "../../../ui";
 import {
   embedMetadata,
   executeCopy,
@@ -121,107 +123,108 @@ export function CopyPanel({
   const copiedSummary = copiedState?.count ?? ready;
 
   return (
-    <Card>
-      <Stack gap={12}>
-        <Heading level={3}>
-          Copy
-        </Heading>
-        {entries.length === 0 && !copied ? (
-          <Text muted size="12">
-            Every book on this page is already copied, or has no name yet.
-          </Text>
-        ) : (
-          <>
-            {entries.length > 0 ? (
-              <>
-                <Text muted size="12">
-                  {entries.length} {entries.length === 1 ? "book" : "books"} with a name worked out. Copying moves a verified copy
-                  into the managed folder; the file in the drop folder is left where it is.
-                </Text>
+    <Group title="Copy">
+      <Row>
+        <Stack gap={12}>
+          {entries.length === 0 && !copied ? (
+            <Text muted size="12">
+              Every book on this page is already copied, or has no name yet.
+            </Text>
+          ) : (
+            <>
+              {entries.length > 0 ? (
+                <>
+                  <Text muted size="12">
+                    {entries.length} {entries.length === 1 ? "book" : "books"} with a name worked out. Copying moves a verified copy
+                    into the managed folder; the file in the drop folder is left where it is.
+                  </Text>
 
-                {preview === undefined ? (
-                  <Inline gap={8}>
-                    <Button variant="secondary" onClick={() => review.mutate()} disabled={review.isPending}>
-                      {reviewLabel}
-                    </Button>
-                    {review.isError ? (
-                      <Text size="12" tone="error">
-                        The check failed: {review.error instanceof Error ? review.error.message : "unknown error"}
-                      </Text>
-                    ) : null}
-                  </Inline>
-                ) : (
-                  <Stack gap={8}>
-                    <Text size="12">
-                      {ready} ready, {problems.length} with a problem.
-                    </Text>
-                    {problems.length > 0 ? (
-                      <Stack gap={4}>
-                        {problems.slice(0, 8).map((entry) => (
-                          <Text key={entry.source_path} size="12" tone="error">
-                            {entry.source_path}: {entry.issues[0]?.message ?? entry.issues[0]?.code ?? "refused"}
-                          </Text>
-                        ))}
-                        {problems.length > 8 ? (
-                          <Text size="12" muted>
-                            …and {problems.length - 8} more.
-                          </Text>
-                        ) : null}
-                      </Stack>
-                    ) : null}
+                  {preview === undefined ? (
                     <Inline gap={8}>
-                      <Button onClick={() => run.mutate()} disabled={ready === 0 || run.isPending || Boolean(transactionId)}>
-                        {run.isPending || transactionId ? "Copying…" : `Copy ${ready} ${ready === 1 ? "book" : "books"}`}
+                      <Button variant="secondary" onClick={() => review.mutate()} disabled={review.isPending}>
+                        {reviewLabel}
                       </Button>
-                      <Button variant="secondary" onClick={() => setPreview(undefined)} disabled={Boolean(transactionId)}>
-                        Back
-                      </Button>
+                      {review.isError ? (
+                        <Text size="12" tone="error">
+                          The check failed: {review.error instanceof Error ? review.error.message : "unknown error"}
+                        </Text>
+                      ) : null}
                     </Inline>
-                    {run.isError ? (
-                      <Text size="12" tone="error">
-                        The copy could not be queued: {run.error instanceof Error ? run.error.message : "unknown error"}
+                  ) : (
+                    <Stack gap={8}>
+                      <Text size="12">
+                        {ready} ready, {problems.length} with a problem.
                       </Text>
-                    ) : null}
-                    {transactionId ? (
-                      <Text size="12" muted>
-                        {state ? `Transaction ${state}.` : "Waiting for the server…"}
-                        {watched.data?.error ? ` ${watched.data.error}` : ""}
-                      </Text>
-                    ) : null}
-                  </Stack>
-                )}
-              </>
-            ) : null}
-            {copied ? (
-              <Stack gap={8}>
-                <Text size="12">
-                  Copied {copiedSummary} {copiedSummary === 1 ? "book" : "books"} into the managed folder. The files in the drop folder
-                  are still there.
-                </Text>
-                <Inline gap={8}>
-                  <Button
-                    variant="secondary"
-                    onClick={() => write.mutate()}
-                    disabled={write.isPending}
-                    aria-label="Write metadata.opf beside the copied books"
-                  >
-                    Write metadata.opf
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    onClick={() => embed.mutate()}
-                    disabled={embed.isPending}
-                    aria-label="Embed the metadata into the copied EPUBs"
-                  >
-                    Embed into the EPUBs
-                  </Button>
-                </Inline>
-                {written ? <Text size="12" muted>{writtenLabel(written)}</Text> : null}
-              </Stack>
-            ) : null}
-          </>
-        )}
-      </Stack>
-    </Card>
+                      {problems.length > 0 ? (
+                        <Stack gap={4}>
+                          {problems.slice(0, 8).map((entry) => (
+                            <Text key={entry.source_path} size="12" tone="error">
+                              {entry.source_path}: {entry.issues[0]?.message ?? entry.issues[0]?.code ?? "refused"}
+                            </Text>
+                          ))}
+                          {problems.length > 8 ? (
+                            <Text size="12" muted>
+                              …and {problems.length - 8} more.
+                            </Text>
+                          ) : null}
+                        </Stack>
+                      ) : null}
+                      <Inline gap={8}>
+                        <Button onClick={() => run.mutate()} disabled={ready === 0 || run.isPending || Boolean(transactionId)}>
+                          {run.isPending || transactionId ? "Copying…" : `Copy ${ready} ${ready === 1 ? "book" : "books"}`}
+                        </Button>
+                        <IconButton icon="back" label="Back" tooltip="Back" variant="filled" onClick={() => setPreview(undefined)} disabled={Boolean(transactionId)} />
+                      </Inline>
+                      {run.isError ? (
+                        <Text size="12" tone="error">
+                          The copy could not be queued: {run.error instanceof Error ? run.error.message : "unknown error"}
+                        </Text>
+                      ) : null}
+                      {transactionId ? (
+                        <Text size="12" muted>
+                          {state ? `Transaction ${state}.` : "Waiting for the server…"}
+                          {watched.data?.error ? ` ${watched.data.error}` : ""}
+                        </Text>
+                      ) : null}
+                    </Stack>
+                  )}
+                </>
+              ) : null}
+              {copied ? (
+                <Stack gap={8}>
+                  <Text size="12">
+                    Copied {copiedSummary} {copiedSummary === 1 ? "book" : "books"} into the managed folder. The files in the drop folder
+                    are still there.
+                  </Text>
+                  <Inline gap={8}>
+                    <Button
+                      variant="secondary"
+                      onClick={() => write.mutate()}
+                      disabled={write.isPending}
+                      aria-label="Sidecar: write metadata.opf beside the copied books"
+                      title="Sidecar: write metadata.opf beside the copied books"
+                    >
+                      <Icon name="document" size="inline" />
+                      Sidecar
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => embed.mutate()}
+                      disabled={embed.isPending}
+                      aria-label="Embed the metadata into the copied EPUBs"
+                      title="Embed the metadata into the copied EPUBs"
+                    >
+                      <Icon name="book" size="inline" />
+                      Embed
+                    </Button>
+                  </Inline>
+                  {written ? <Text size="12" muted>{writtenLabel(written)}</Text> : null}
+                </Stack>
+              ) : null}
+            </>
+          )}
+        </Stack>
+      </Row>
+    </Group>
   );
 }

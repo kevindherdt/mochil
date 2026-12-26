@@ -46,6 +46,7 @@ var editorSearchQueries = []string{
 }
 
 func TestEditorSearchAgreesWithTheHaystackItReplaced(t *testing.T) {
+	t.Parallel()
 	for _, row := range editorSearchRows() {
 		for _, query := range editorSearchQueries {
 			trimmed := strings.TrimSpace(query)
@@ -62,6 +63,7 @@ func TestEditorSearchAgreesWithTheHaystackItReplaced(t *testing.T) {
 }
 
 func TestEditorSearchMatchesWordsAcrossFieldBoundaries(t *testing.T) {
+	t.Parallel()
 	// "dune frank" only matches because the haystack joined the title and the authors with a space; folding the
 	// fields separately must keep that, or a person searching for an author by a word that ends the title stops
 	// finding the book.
@@ -126,6 +128,7 @@ func searchTitle(i int) string {
 }
 
 func TestEditorMatchesAppliesTheFilterBeforeTheSearch(t *testing.T) {
+	t.Parallel()
 	row := editorRow{Title: "Dune", Authors: []string{"Frank Herbert"}, Path: "Dune.epub", Issues: []string{"duplicate"}}
 	if !editorMatches(row, "duplicate", newEditorSearch("dune")) {
 		t.Fatal("a book with the issue and the word should match")

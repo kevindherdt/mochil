@@ -16,6 +16,7 @@ import (
 )
 
 func TestVaultCreateReportsCommittedWhenIndexPersistenceFails(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	// A directory at the cache-file path deterministically rejects cache replacement.
 	cache := t.TempDir()
@@ -58,6 +59,7 @@ func TestVaultCreateReportsCommittedWhenIndexPersistenceFails(t *testing.T) {
 }
 
 func TestVaultMutationOutcomesAcrossOperations(t *testing.T) {
+	t.Parallel()
 	for _, operation := range []string{"folder", "update", "move", "trash"} {
 		for _, failIndex := range []bool{false, true} {
 			name := operation + "/index-ok"

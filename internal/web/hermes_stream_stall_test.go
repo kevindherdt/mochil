@@ -90,7 +90,7 @@ func TestHermesStreamStalledClientReleasesWriter(t *testing.T) {
 
 	select {
 	case <-finished:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testWaitLimit):
 		writer.release()
 		<-finished
 		t.Fatal("pumpHermes stayed blocked on a stalled browser write")

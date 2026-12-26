@@ -13,6 +13,7 @@ import (
 )
 
 func TestJellyfinSignInLocksOutPasswordGuessing(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{Username: "reader", Password: "secret"}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -36,6 +37,7 @@ func TestJellyfinSignInLocksOutPasswordGuessing(t *testing.T) {
 }
 
 func TestJellyfinSignInSuccessDoesNotClearFailureCount(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	accountsPath := filepath.Join(directory, "accounts.json")
 	accountStore, err := accounts.Open(accountsPath, "owner", "owner password")

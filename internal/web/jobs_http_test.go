@@ -12,6 +12,7 @@ import (
 )
 
 func TestJobsAPIReportsBoundedBackgroundWork(t *testing.T) {
+	t.Parallel()
 	pool := jobs.New(1, 2)
 	defer pool.Close()
 	release := make(chan struct{})
@@ -55,6 +56,7 @@ func TestJobsAPIReportsBoundedBackgroundWork(t *testing.T) {
 }
 
 func TestJobsAPIIsReadOnly(t *testing.T) {
+	t.Parallel()
 	m := &multiServer{}
 	w := httptest.NewRecorder()
 	m.apiJobs(w, httptest.NewRequest(http.MethodPost, "/api/jobs", nil))

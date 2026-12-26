@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"mochil/internal/appconfig"
 )
@@ -57,18 +56,17 @@ func runISBNAsk(t *testing.T, server *multiServer) map[string]any {
 	if response := editorCall(server, http.MethodPost, "/api/metadata/editor/isbn-ask", `{"library":"books"}`); response.Code != http.StatusAccepted {
 		t.Fatalf("start: %d %s", response.Code, response.Body)
 	}
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		var status map[string]any
+	var status map[string]any
+	waitForCondition(t, "asking to finish", func() bool {
+		status = nil
 		_ = json.Unmarshal(editorCall(server, http.MethodGet, "/api/metadata/editor/isbn-ask?library=books", "").Body.Bytes(), &status)
-		if status["status"] == "ready" || status["status"] == "failed" {
-			return status
-		}
-	}
-	t.Fatal("asking did not finish")
-	return nil
+		return status["status"] == "ready" || status["status"] == "failed"
+	})
+	return status
 }
 
 func TestHermesSettlesACloseCallAndTheChoiceIsOnlyAFinding(t *testing.T) {
+	t.Parallel()
 	server, sent := askServer(t, `{"isbn":"978-0-306-40615-7","confidence":"high","reason":"printed with the publisher's own imprint"}`)
 	status := runISBNAsk(t, server)
 	if status["status"] != "ready" || !strings.Contains(status["message"].(string), "1 picked") {
@@ -87,6 +85,7 @@ func TestHermesSettlesACloseCallAndTheChoiceIsOnlyAFinding(t *testing.T) {
 }
 
 func TestAnInventedISBNIsNeverTaken(t *testing.T) {
+	t.Parallel()
 	// 978-0-14-103614-4 is a correct ISBN, but it is not in this book.
 	server, _ := askServer(t, `{"isbn":"9780141036144","confidence":"high","reason":"I recognise this title"}`)
 	status := runISBNAsk(t, server)
@@ -102,6 +101,7 @@ func TestAnInventedISBNIsNeverTaken(t *testing.T) {
 }
 
 func TestALowConfidenceAnswerIsNotTaken(t *testing.T) {
+	t.Parallel()
 	server, _ := askServer(t, `{"isbn":"9780306406157","confidence":"low","reason":"maybe"}`)
 	if status := runISBNAsk(t, server); !strings.Contains(status["message"].(string), "0 picked") {
 		t.Fatalf("status = %v", status)
@@ -109,6 +109,7 @@ func TestALowConfidenceAnswerIsNotTaken(t *testing.T) {
 }
 
 func TestAskingNeedsHermesAndTheAbility(t *testing.T) {
+	t.Parallel()
 	server, _ := askServer(t, `{}`)
 	server.cfg.Hermes.Features = map[string]bool{"isbn": false}
 	if response := editorCall(server, http.MethodPost, "/api/metadata/editor/isbn-ask", `{"library":"books"}`); response.Code != http.StatusServiceUnavailable {
@@ -121,6 +122,7 @@ func TestAskingNeedsHermesAndTheAbility(t *testing.T) {
 }
 
 func TestABookHermesCouldNotSettleIsNotAskedAgainOnTheNextRun(t *testing.T) {
+	t.Parallel()
 	server, sent := askServer(t, `{"isbn":"9780306406157","confidence":"low","reason":"maybe"}`)
 	if status := runISBNAsk(t, server); !strings.Contains(status["message"].(string), "0 picked, 1 still unsure") {
 		t.Fatalf("first run = %v", status)

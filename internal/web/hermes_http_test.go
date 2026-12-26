@@ -17,6 +17,7 @@ import (
 )
 
 func TestHermesChatRelaysTheStreamWithTheKeyAndNamespacedSession(t *testing.T) {
+	t.Parallel()
 	var gotAuth, gotSession, gotBody string
 	hermes := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/health" {
@@ -52,6 +53,7 @@ func TestHermesChatRelaysTheStreamWithTheKeyAndNamespacedSession(t *testing.T) {
 }
 
 func TestHermesChatRejectsBadInputAndMissingSetup(t *testing.T) {
+	t.Parallel()
 	m := &multiServer{cfg: MultiConfig{Hermes: appconfig.Hermes{URL: "http://127.0.0.1:1", Key: "k"}}}
 	for _, body := range []string{`{"session":"short","message":"hi"}`, `{"session":"c1234567890abcdef","message":"  "}`, `{"session":"../../etc/passwd-x","message":"hi"}`, `{"nope":1}`} {
 		w := httptest.NewRecorder()
@@ -77,6 +79,7 @@ func TestHermesChatRejectsBadInputAndMissingSetup(t *testing.T) {
 }
 
 func TestHermesIsAdministratorOnly(t *testing.T) {
+	t.Parallel()
 	for _, path := range []string{"/hermes", "/api/hermes/chat", "/api/hermes/status", "/api/hermes/chats/x"} {
 		if !administratorOnly(path, http.MethodGet) {
 			t.Errorf("%s must be administrator only", path)
@@ -85,6 +88,7 @@ func TestHermesIsAdministratorOnly(t *testing.T) {
 }
 
 func TestHermesChatsAreListedOpenedRenamedAndDeletedPerAccount(t *testing.T) {
+	t.Parallel()
 	var renamed, deleted, system string
 	prefix := (&multiServer{cfg: MultiConfig{Username: "Kev"}}).hermesSessionPrefix(httptest.NewRequest(http.MethodGet, "/", nil))
 	other := (&multiServer{cfg: MultiConfig{Username: "Other"}}).hermesSessionPrefix(httptest.NewRequest(http.MethodGet, "/", nil))
@@ -157,6 +161,7 @@ func TestHermesChatsAreListedOpenedRenamedAndDeletedPerAccount(t *testing.T) {
 }
 
 func TestHermesConnectionTestUsesTheSavedKeyWhenBlank(t *testing.T) {
+	t.Parallel()
 	var seen string
 	hermes := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen = r.Header.Get("Authorization")
@@ -185,6 +190,7 @@ func TestHermesConnectionTestUsesTheSavedKeyWhenBlank(t *testing.T) {
 }
 
 func TestHermesSpokenRepliesAskForSpokenStyle(t *testing.T) {
+	t.Parallel()
 	var body string
 	hermes := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
@@ -207,6 +213,7 @@ func TestHermesSpokenRepliesAskForSpokenStyle(t *testing.T) {
 }
 
 func TestNarrationDefaultVoiceIsSavedAndOnlyKnownVoicesAreAccepted(t *testing.T) {
+	t.Parallel()
 	path := t.TempDir() + "/default-voice.json"
 	m := &multiServer{cfg: MultiConfig{NarrationDefaultVoiceState: path}, narrationVoices: nil}
 	if got := m.narrationDefaultVoice(); got != defaultNarrationVoice {
@@ -229,6 +236,7 @@ func TestNarrationDefaultVoiceIsSavedAndOnlyKnownVoicesAreAccepted(t *testing.T)
 }
 
 func TestNarrationDefaultConcurrentUpdatesNeverCorruptState(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "default-voice.json")
 	m := &multiServer{cfg: MultiConfig{NarrationDefaultVoiceState: path}, narrationVoices: nil}
 	voices := []string{"marius", "alba", "jean"}
@@ -273,6 +281,7 @@ func TestNarrationDefaultConcurrentUpdatesNeverCorruptState(t *testing.T) {
 }
 
 func TestHermesInterruptedReplyIsToldToTheModelAndTranscribeNeedsSetup(t *testing.T) {
+	t.Parallel()
 	var body string
 	hermes := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
@@ -322,6 +331,8 @@ func TestHermesChatReportsAFailureAfterTheStreamHasOpened(t *testing.T) {
 	hermesQuickAnswer = 20 * time.Millisecond
 	defer func() { hermesQuickAnswer = quick }()
 	hermes := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Slow fake upstream under test: the delay makes the failure arrive after
+		// the stream has already opened so the late-error path is exercised.
 		time.Sleep(120 * time.Millisecond)
 		http.Error(w, "boom", http.StatusInternalServerError)
 	}))
@@ -356,6 +367,7 @@ func memoryTestServer(t *testing.T, gotBody *string) (*multiServer, *httptest.Se
 }
 
 func TestHermesMemoriesListIsCleanedAndDeduplicated(t *testing.T) {
+	t.Parallel()
 	var sent string
 	m, _ := memoryTestServer(t, &sent)
 	w := httptest.NewRecorder()
@@ -377,6 +389,7 @@ func TestHermesMemoriesListIsCleanedAndDeduplicated(t *testing.T) {
 }
 
 func TestHermesRememberSavesTheTextAsAMemoryAndRejectsBadInput(t *testing.T) {
+	t.Parallel()
 	var sent string
 	m, _ := memoryTestServer(t, &sent)
 	w := httptest.NewRecorder()
@@ -394,6 +407,7 @@ func TestHermesRememberSavesTheTextAsAMemoryAndRejectsBadInput(t *testing.T) {
 }
 
 func TestHermesMemoryIsOffUntilABankIsSetAndNeverLeaksTheAddress(t *testing.T) {
+	t.Parallel()
 	m := &multiServer{cfg: MultiConfig{Username: "Kev", Hermes: appconfig.Hermes{URL: "http://hermes.invalid/", Key: "k"}}}
 	w := httptest.NewRecorder()
 	m.apiHermes(w, httptest.NewRequest(http.MethodGet, "/api/hermes/memories", nil))
@@ -418,6 +432,7 @@ func TestHermesMemoryIsOffUntilABankIsSetAndNeverLeaksTheAddress(t *testing.T) {
 // An OpenAI-compatible endpoint answers the chat but has no session list. That must read as "no history on this
 // server", not as a failure — the assistant screen would otherwise show an error for a server that works.
 func TestChatListTreatsAMissingSessionAPIAsNoHistory(t *testing.T) {
+	t.Parallel()
 	var seen string
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen = r.URL.Path

@@ -71,15 +71,37 @@ func (f roundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) 
 
 func waitForShelf(t *testing.T, recorder *shelfRecorder, count int) []string {
 	t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+	deadline := time.Now().Add(testWaitLimit)
+	for {
 		if got := recorder.got(); len(got) >= count {
 			return got
 		}
+		if time.Now().After(deadline) {
+			return recorder.got()
+		}
+		// Poll interval inside this wait-for-condition helper.
+		time.Sleep(10 * time.Millisecond)
 	}
-	return recorder.got()
+}
+
+// waitHardcoverIdle waits until every job queued before it has been handled by
+// the background worker. A barrier job runs after them in FIFO order, so the
+// queue has drained past the work under test without a fixed sleep.
+func waitHardcoverIdle(t *testing.T, server *multiServer) {
+	t.Helper()
+	done := make(chan struct{})
+	if !server.enqueueHardcover(hardcoverJob{library: "missing", book: "missing", done: done}) {
+		t.Fatal("the Hardcover worker did not accept the barrier job")
+	}
+	select {
+	case <-done:
+	case <-time.After(testWaitLimit):
+		t.Fatal("the Hardcover worker did not drain its queue")
+	}
 }
 
 func TestReadingABookReachesTheHardcoverShelfInTheBackground(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t) // "Dune" by Frank Herbert is book a1 in library "books"
 	recorder := &shelfRecorder{}
 	server.hardcover = fakeHardcover(recorder)
@@ -96,6 +118,7 @@ func TestReadingABookReachesTheHardcoverShelfInTheBackground(t *testing.T) {
 }
 
 func TestOnlyAdministratorsReadingReachesHardcover(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	if !server.hardcoverAccount("anyone") {
 		t.Fatal("a one-user server (no accounts) must send its reading")
@@ -127,6 +150,7 @@ func TestOnlyAdministratorsReadingReachesHardcover(t *testing.T) {
 }
 
 func TestABookAlreadyInProgressIsAnnouncedOncePerRun(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	if _, err := server.reading.Put("reader", reading.Position{LibraryID: "books", BookID: "a1", Fraction: .3}, 0); err != nil {
 		t.Fatal(err) // progress saved before the module was switched on
@@ -141,14 +165,14 @@ func TestABookAlreadyInProgressIsAnnouncedOncePerRun(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	waitForShelf(t, recorder, 1)
-	time.Sleep(1500 * time.Millisecond)
+	waitHardcoverIdle(t, server)
 	if got := recorder.got(); len(got) != 1 {
 		t.Fatalf("shelf writes = %d, want one even after three page turns", len(got))
 	}
 }
 
 func TestAHardcoverBookChosenInMetadataIsUsedWithoutSearching(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	overrides, err := catalog.OpenOverrideStore(filepath.Join(t.TempDir(), "overrides.json"))
 	if err != nil {
@@ -190,6 +214,7 @@ func startSync(t *testing.T, server *multiServer, path string) error {
 }
 
 func TestASkippedBookCanBeLinkedByHandAndThenSyncs(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t) // "Neuromancer" (n1) is not what the fake Hardcover knows ("Dune")
 	if err := startSync(t, server, filepath.Join(t.TempDir(), "links.json")); err != nil {
 		t.Fatal(err)
@@ -204,12 +229,10 @@ func TestASkippedBookCanBeLinkedByHandAndThenSyncs(t *testing.T) {
 		Enabled bool          `json:"enabled"`
 		Items   []skippedBook `json:"items"`
 	}
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+	waitForCondition(t, "skipped book to appear", func() bool {
 		_ = json.Unmarshal(hardcoverRequest(server, http.MethodGet, "/api/metadata/hardcover/skipped", "").Body.Bytes(), &skipped)
-		if len(skipped.Items) > 0 {
-			break
-		}
-	}
+		return len(skipped.Items) > 0
+	})
 	if !skipped.Enabled || len(skipped.Items) != 1 || skipped.Items[0].Title != "Neuromancer" || skipped.Items[0].Book != "n1" {
 		t.Fatalf("skipped = %+v, want Neuromancer listed", skipped)
 	}
@@ -237,6 +260,7 @@ func TestASkippedBookCanBeLinkedByHandAndThenSyncs(t *testing.T) {
 }
 
 func TestHardcoverLinksSurviveARestartAndRefuseBadInput(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "links.json")
 	server, _ := browseTestServer(t)
 	server.hardcover = fakeHardcover(&shelfRecorder{})
@@ -269,6 +293,7 @@ func TestHardcoverLinksSurviveARestartAndRefuseBadInput(t *testing.T) {
 }
 
 func TestHardcoverLinkingNeedsTheModule(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t) // the module was never started: no enqueue function, no link store
 	if response := hardcoverRequest(server, http.MethodPost, "/api/metadata/hardcover/link", `{"library":"books","book":"a1","provider_id":"42"}`); response.Code != http.StatusBadRequest {
 		t.Fatalf("link with the module off = %d", response.Code)
@@ -281,6 +306,7 @@ func TestHardcoverLinkingNeedsTheModule(t *testing.T) {
 }
 
 func TestTheSkippedListSurvivesARestart(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	first, _ := browseTestServer(t)
 	if err := startSync(t, first, filepath.Join(dir, "hardcover-links.json")); err != nil {
@@ -300,6 +326,7 @@ func TestTheSkippedListSurvivesARestart(t *testing.T) {
 }
 
 func TestEachSyncedBookKeepsARecordOfWhatItMatchedTo(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	server, _ := browseTestServer(t)
 	if err := startSync(t, server, filepath.Join(dir, "hardcover-links.json")); err != nil {
@@ -341,6 +368,7 @@ func TestEachSyncedBookKeepsARecordOfWhatItMatchedTo(t *testing.T) {
 }
 
 func TestLinkingByHandShowsWhatWasChosenAndChangesTheMatch(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	if err := startSync(t, server, ""); err != nil {
 		t.Fatal(err)
@@ -368,6 +396,7 @@ func TestLinkingByHandShowsWhatWasChosenAndChangesTheMatch(t *testing.T) {
 }
 
 func TestALinkMadeBeforeRecordsWereKeptStillShowsItsMatch(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "hardcover-links.json")
 	if err := os.WriteFile(path, []byte(`{"links":{"books\u0000a1":"1643933"}}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -387,6 +416,7 @@ func TestALinkMadeBeforeRecordsWereKeptStillShowsItsMatch(t *testing.T) {
 }
 
 func TestDoubtIsWordedOnlyForAmbiguousMatches(t *testing.T) {
+	t.Parallel()
 	if doubtOf(enrichment.ShelfOutcome{}) != "" {
 		t.Fatal("a clear match was flagged")
 	}
@@ -396,6 +426,7 @@ func TestDoubtIsWordedOnlyForAmbiguousMatches(t *testing.T) {
 }
 
 func TestPreviewShowsWhatABookWouldMatchWithoutSendingAnything(t *testing.T) {
+	t.Parallel()
 	server, _ := browseTestServer(t)
 	recorder := &shelfRecorder{}
 	server.hardcover = fakeHardcover(recorder)
@@ -486,7 +517,7 @@ func TestReloadRetiresThePreviousHardcoverWorker(t *testing.T) {
 	}
 	select {
 	case <-started:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testWaitLimit):
 		t.Fatal("the old worker never started its first request")
 	}
 	// This job is waiting in the old worker's queue when the reload starts.
@@ -508,7 +539,7 @@ func TestReloadRetiresThePreviousHardcoverWorker(t *testing.T) {
 	}()
 	select {
 	case <-oldStop:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testWaitLimit):
 		close(release)
 		t.Fatal("the old worker's stop channel was not closed by the replacement")
 	}
@@ -535,7 +566,8 @@ func TestReloadRetiresThePreviousHardcoverWorker(t *testing.T) {
 	if err := m2.hardcoverIgnored.add(ignoredBook{Library: "books", Book: "a2", Title: "Dune Messiah", Reason: ignoredByYou, At: 1}); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(100 * time.Millisecond)
+	// The replacement retired the old worker synchronously before starting, so no retired job can
+	// still be running here; the state must already be intact.
 	if items := m2.hardcoverSkipped.list(); len(items) != 0 {
 		t.Fatalf("the retired worker ran a queued job after the reload: skipped=%+v", items)
 	}

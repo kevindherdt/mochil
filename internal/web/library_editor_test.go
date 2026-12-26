@@ -60,6 +60,7 @@ func listEditor(t *testing.T, server *multiServer, query string) editorList {
 }
 
 func TestEditorListsBooksWithWhatNeedsAttention(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	all := listEditor(t, server, "")
 	if all.Total != 5 || all.Items[0].Series != "Dune" || all.Items[len(all.Items)-1].Series != "" {
@@ -83,6 +84,7 @@ func TestEditorListsBooksWithWhatNeedsAttention(t *testing.T) {
 }
 
 func TestEditorIssuesBelongToTheirOwnBook(t *testing.T) {
+	t.Parallel()
 	// The issues are decided per book and then carried through the sort by the row itself, so a row that moves must
 	// take its own issues with it. Sorted by author, newest letter first, which moves every one of these five rows.
 	// Quality findings (no description, no ISBN) ride along on most of them and are not what this pins.
@@ -112,6 +114,7 @@ func TestEditorIssuesBelongToTheirOwnBook(t *testing.T) {
 }
 
 func TestEditorPreviewChangesNothingAndApplyAndResetWork(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	body := `{"library":"books","changes":{"a2":{"series_index":"2"},"n1":{"authors":"William Gibson","series":"Sprawl"}},"preview":true}`
 	response := editorCall(server, http.MethodPost, "/api/metadata/editor/edit", body)
@@ -149,6 +152,7 @@ func TestEditorPreviewChangesNothingAndApplyAndResetWork(t *testing.T) {
 }
 
 func TestEditorUndoTakesBackOnlyTheNewestBatch(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	call := func(body string) string {
 		response := editorCall(server, http.MethodPost, "/api/metadata/editor/edit", body)
@@ -175,6 +179,7 @@ func TestEditorUndoTakesBackOnlyTheNewestBatch(t *testing.T) {
 }
 
 func TestEditorRejectsBadEdits(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	for name, body := range map[string]string{
 		"unknown field":   `{"library":"books","changes":{"a1":{"colour":"red"}}}`,
@@ -196,6 +201,7 @@ func TestEditorRejectsBadEdits(t *testing.T) {
 }
 
 func TestEditorIsOffUntilTheModuleIsOn(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	server.cfg.Modules = map[string]bool{"editor": false}
 	response := httptest.NewRecorder()
@@ -206,6 +212,7 @@ func TestEditorIsOffUntilTheModuleIsOn(t *testing.T) {
 }
 
 func TestEditorSortsByAnyColumnBothWays(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	order := func(query string) string {
 		var ids []string
@@ -236,6 +243,7 @@ func TestEditorSortsByAnyColumnBothWays(t *testing.T) {
 }
 
 func TestEditorEditsTheCalibreStyleFields(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	body := `{"library":"books","changes":{"a1":{"tags":"Sci-Fi, Classic","publisher":"Ace","rating":"4.5","identifiers":"isbn:9780441172719","language":"en","description":"Spice.","title_sort":"Dune","author_sort":"Herbert, Frank","published":"1965"}}}`
 	if response := editorCall(server, http.MethodPost, "/api/metadata/editor/edit", body); response.Code != http.StatusOK {
@@ -266,6 +274,7 @@ func TestEditorEditsTheCalibreStyleFields(t *testing.T) {
 }
 
 func TestEditorImportShowsWhatIsNewAndPagesThroughAFilter(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	root := t.TempDir()
 	incoming := filepath.Join(root, "incoming")
@@ -353,6 +362,7 @@ func TestEditorImportShowsWhatIsNewAndPagesThroughAFilter(t *testing.T) {
 }
 
 func TestEditorImportNamesFollowTheLayoutAndRefuseNamelessBooks(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	body := `{"naming":"kavita","items":[{"source_path":"a/Dune.epub","title":"Dune","authors":["Frank Herbert"],"series":"Dune","series_index":3},{"source_path":"b.epub","title":"  "}]}`
 	response := editorCall(server, http.MethodPost, "/api/metadata/editor/import-names", body)
@@ -373,6 +383,7 @@ func TestEditorImportNamesFollowTheLayoutAndRefuseNamelessBooks(t *testing.T) {
 }
 
 func TestMatchCandidatesAreRankedByTitleThenAuthor(t *testing.T) {
+	t.Parallel()
 	exact := enrichment.Suggestion{Title: "Dune", Authors: []string{"Frank Herbert"}}
 	sequel := enrichment.Suggestion{Title: "Dune Messiah", Authors: []string{"Frank Herbert"}}
 	namesake := enrichment.Suggestion{Title: "Dune", Authors: []string{"Someone Else"}}
@@ -388,6 +399,7 @@ func TestMatchCandidatesAreRankedByTitleThenAuthor(t *testing.T) {
 }
 
 func TestEditorMatchOffersCandidatesAndNeedsHardcover(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	server.hardcover = fakeHardcover(&shelfRecorder{})
 	response := editorCall(server, http.MethodGet, "/api/metadata/editor/match?library=books&book=a1", "")
@@ -415,6 +427,7 @@ func TestEditorMatchOffersCandidatesAndNeedsHardcover(t *testing.T) {
 }
 
 func TestCustomColumnsHoldValuesSortAndUndo(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	store, err := customcolumns.Open(filepath.Join(t.TempDir(), "columns.json"))
 	if err != nil {
@@ -467,6 +480,7 @@ func TestCustomColumnsHoldValuesSortAndUndo(t *testing.T) {
 }
 
 func TestProgressShowsTheReadersPositionAndSorts(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	account := "default"
 	if _, err := server.reading.Put(account, reading.Position{LibraryID: "books", BookID: "a1", Fraction: .4}, 0); err != nil {
@@ -492,6 +506,7 @@ func TestProgressShowsTheReadersPositionAndSorts(t *testing.T) {
 }
 
 func TestImportDestinationsAreListedAndALibraryCanBeCreated(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	root := t.TempDir()
 	incoming, managed := filepath.Join(root, "incoming"), filepath.Join(root, "managed")
@@ -568,6 +583,7 @@ func TestImportDestinationsAreListedAndALibraryCanBeCreated(t *testing.T) {
 // A metadata list must not be cacheable: a heuristically cached GET keeps showing the rows as they were before an edit,
 // so a save looks like it silently did nothing.
 func TestEditorListIsNotCacheable(t *testing.T) {
+	t.Parallel()
 	response := editorCall(editorTestServer(t), http.MethodGet, "/api/metadata/editor/books?library=books", "")
 	if got := response.Header().Get("Cache-Control"); got != "no-store" {
 		t.Fatalf("Cache-Control = %q, want no-store", got)

@@ -11,6 +11,7 @@ import (
 // A form token is only good in the browser it was issued to. Anyone can fetch a token from /login; without the cookie
 // binding they could post it from a victim's browser with their own credentials (login CSRF).
 func TestALoginTokenFromAnotherBrowserIsRefused(t *testing.T) {
+	t.Parallel()
 	auth := newSessionAuth("reader", "secret")
 	handler := auth.wrap(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}), func(*http.Request) bool { return false })
 	page := httptest.NewRecorder()
@@ -39,6 +40,7 @@ func TestALoginTokenFromAnotherBrowserIsRefused(t *testing.T) {
 // token the second render replaced. Firefox loads the login document a second time as an image, so an unconditional
 // mint bricked sign-in there for everyone while Chromium signed in fine.
 func TestASecondRenderKeepsTheTokenTheBrowserHolds(t *testing.T) {
+	t.Parallel()
 	auth := newSessionAuth("reader", "secret")
 	handler := auth.wrap(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}), func(*http.Request) bool { return false })
 	render := func(cookie string) (*httptest.ResponseRecorder, string) {

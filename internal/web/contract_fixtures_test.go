@@ -113,6 +113,7 @@ func writeOrCheckContractFixture(t *testing.T, handler http.Handler, loginCookie
 }
 
 func TestContractFixtures(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	// Deterministic, fixed data: a contract fixture that regenerates with different content every run (timestamps,
@@ -147,6 +148,7 @@ func TestContractFixtures(t *testing.T) {
 // TestContractFixtureCollections needs its own server: m.collections is only wired up when CollectionsState is
 // set, and a fixture worth having needs one real collection in it, not an empty list indistinguishable from a bug.
 func TestContractFixtureCollections(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	books := staticBackend{books: []catalog.Book{
 		{ID: "owner-book", Path: "Owner.epub", Title: "The Bellwether Line", Authors: []string{"Nora Ashcombe"}, Series: "Bellwether", Format: "epub"},
@@ -184,6 +186,7 @@ func TestContractFixtureCollections(t *testing.T) {
 // (no real codec, no tags), the same shape as the existing playlist-download tests in this package — apiAudio lists
 // what Scan() found on disk, which does not require decoding, and falls back to the filename for a title.
 func TestContractFixtureAudio(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "A Steady Light.mp3"), []byte("first track"), 0o600); err != nil {
@@ -215,6 +218,7 @@ func TestContractFixtureAudio(t *testing.T) {
 // TestContractFixtureReading needs ReadingState wired and a seeded position: /api/reading 404s with m.reading == nil,
 // and an empty reading list is indistinguishable from "the endpoint returns nothing", which is not the contract.
 func TestContractFixtureReading(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	directory := t.TempDir()
 	readingPath := filepath.Join(directory, "reading.json")
@@ -255,6 +259,7 @@ func TestContractFixtureReading(t *testing.T) {
 // cfg.Username seeds an administrator or an accounts.json already exists, and AllowOpen:true does not change that --
 // it only decides whether a request needs a session, not whether the store exists.
 func TestContractFixtureAccounts(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	// Listing accounts is an administrator-only view, and /login itself only exists while the wall is up --
 	// AllowOpen:true serves the SPA shell at /login instead (404 from this handler's own router), which is correct

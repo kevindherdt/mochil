@@ -231,6 +231,7 @@ func sortEditorRowsBefore(rows []editorRow, column string, descending bool) {
 // The new sort has to order every column exactly as the old comparator did, including its tie-breaks and the rule that
 // a book with nothing in the sorted column stays last in both directions.
 func TestSortingAWholeLibraryAgreesWithTheOldComparator(t *testing.T) {
+	t.Parallel()
 	random := rand.New(rand.NewSource(7))
 	caseOf := func(value string) string {
 		switch random.Intn(3) {
@@ -320,6 +321,7 @@ func ids(rows []editorRow) []string {
 // Folding a value has to read exactly like strings.ToLower would, because the sort's order is that order: ASCII case
 // is folded a byte at a time into the shared buffer, and a value with a byte outside ASCII takes the Unicode path.
 func TestFoldingAValueReadsLikeToLower(t *testing.T) {
+	t.Parallel()
 	values := []string{"Dune", "DUNE", "dune", "Émile Zola", "Ōe no Masafu", "İstanbul", "ß", "", "a\x00B", "\xffabc",
 		"MiXeD Case", strings.Repeat("A Title With Capitals ", 8)}
 	arena := make([]byte, 0, 16)
@@ -362,6 +364,7 @@ func TestFoldingAnASCIIValueDoesNotAllocate(t *testing.T) {
 // comparison in TestSortingAWholeLibraryAgreesWithTheOldComparator cannot pin down on its own: that every position
 // ends up holding the row the order names, for orders made of several cycles, of one cycle, and of none at all.
 func TestApplyingASortOrderInPlaceMovesEveryRowOnce(t *testing.T) {
+	t.Parallel()
 	random := rand.New(rand.NewSource(11))
 	for trial := 0; trial < 200; trial++ {
 		size := 1 + random.Intn(40)

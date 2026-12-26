@@ -15,6 +15,7 @@ func editorValuesFor(t *testing.T, path string) (int, []editorSuggestion) {
 }
 
 func TestEditorSuggestsNamesThatBeginWithWhatIsTypedBeforeOnesThatContainIt(t *testing.T) {
+	t.Parallel()
 	code, values := editorValuesFor(t, "/api/metadata/editor/values?library=books&field=authors&q=an")
 	if code != http.StatusOK {
 		t.Fatalf("status %d", code)
@@ -30,6 +31,7 @@ func TestEditorSuggestsNamesThatBeginWithWhatIsTypedBeforeOnesThatContainIt(t *t
 }
 
 func TestEditorSuggestionsRankBeginningsFirst(t *testing.T) {
+	t.Parallel()
 	counts := map[string]int{"Brandon Sanderson": 11, "Andy Weir": 1, "Alan B. Lloyd": 1, "Andrew Rowe": 9}
 	got := rankedValues(counts, "an", 8)
 	want := []string{"Andrew Rowe", "Andy Weir", "Alan B. Lloyd", "Brandon Sanderson"}
@@ -44,6 +46,7 @@ func TestEditorSuggestionsRankBeginningsFirst(t *testing.T) {
 }
 
 func TestEditorSuggestionsRefuseAFieldTheyDoNotKnow(t *testing.T) {
+	t.Parallel()
 	if code, _ := editorValuesFor(t, "/api/metadata/editor/values?library=books&field=description&q=x"); code != http.StatusBadRequest {
 		t.Fatalf("status %d", code)
 	}

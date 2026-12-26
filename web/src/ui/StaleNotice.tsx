@@ -4,7 +4,7 @@
 // replacing it with a full error panel throws away their place, their scroll position and anything selected inside
 // it — for one dropped request that a moment later would have succeeded. So the data stays, and this says so,
 // with the one action that helps.
-import { Button } from "./Button";
+import { IconButton } from "./IconButton";
 import { Text } from "./Text";
 import styles from "./StaleNotice.module.css";
 
@@ -19,11 +19,7 @@ export function StaleNotice({ onRetry, message = "Couldn't refresh — this is t
       <Text size="13" tone="warning">
         {message}
       </Text>
-      {onRetry && (
-        <Button variant="secondary" onClick={onRetry}>
-          Try again
-        </Button>
-      )}
+      {onRetry && <IconButton icon="retry" label="Retry" variant="filled" onClick={onRetry} />}
     </div>
   );
 }

@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -115,30 +114,23 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 	// "Remember me" sign-ins survive redeploys: hashed tokens in a private file beside the other state.
 	a.sessions.SetStorePath(filepath.Join(runtime.cacheDirectory, "sessions.json"))
 	// Optional modules are only constructed when they are on, so a books-only
-	// install runs no ffmpeg pools, artwork caches or analysis workers.
+	// install runs no ffmpeg pools, artwork caches or analysis workers. The
+	// video runtime is built through a factory because a Jellyfin connection
+	// can make video needed after boot.
 	var (
-		subtitles      video.SubtitleExtractor
-		subtitleImages *video.SubtitleImageStore
-		hls            *video.HLSStore
-		videoArtwork   *video.ArtworkStore
-		videoPreviews  *video.PreviewStore
-		audioArtwork   *audio.ArtworkStore
-		audioHLS       *audio.HLSStore
-		audioAnalysis  *audio.AnalysisQueue
+		audioArtwork  *audio.ArtworkStore
+		audioHLS      *audio.HLSStore
+		audioAnalysis *audio.AnalysisQueue
 	)
-	if runtime.modules["video"] {
-		subtitles, _ = video.NewFFmpegSubtitleExtractor(env("MOCHIL_FFMPEG", "ffmpeg"), 45*time.Second)
-		// Image-based (PGS) subtitle tracks, extracted once into cached cue images; see internal/video/subtitle_images.go.
-		subtitleImages, _ = video.NewSubtitleImageStore(filepath.Join(runtime.cacheDirectory, "video-subtitles"), env("MOCHIL_FFMPEG", "ffmpeg"), env("MOCHIL_FFPROBE", "ffprobe"))
-		hls, _ = video.NewHLSStore(filepath.Join(runtime.cacheDirectory, "video-hls"), env("MOCHIL_FFMPEG", "ffmpeg"), int64(envInt("MOCHIL_HLS_CACHE_MB", 4096))<<20, 2, envInt("MOCHIL_HLS_MAX_HEIGHT", 1080), env("MOCHIL_VAAPI_DEVICE", "/dev/dri/renderD128"))
-		videoArtwork, _ = video.NewArtworkStore(filepath.Join(runtime.cacheDirectory, "video-artwork"), env("MOCHIL_FFMPEG", "ffmpeg"), int64(envInt("MOCHIL_VIDEO_ARTWORK_CACHE_MB", 1024))<<20, 2)
-		videoPreviews, _ = video.NewPreviewStore(filepath.Join(runtime.cacheDirectory, "video-previews"), env("MOCHIL_FFMPEG", "ffmpeg"), int64(envInt("MOCHIL_VIDEO_PREVIEW_CACHE_MB", 512))<<20, 2)
-	}
 	if runtime.modules["audio"] {
 		audioArtwork, _ = audio.NewArtworkStore(filepath.Join(runtime.cacheDirectory, "audio-artwork"), env("MOCHIL_FFMPEG", "ffmpeg"), int64(envInt("MOCHIL_AUDIO_ARTWORK_CACHE_MB", 512))<<20, 2)
 		audioHLS, _ = audio.NewHLSStore(filepath.Join(runtime.cacheDirectory, "audio-hls"), env("MOCHIL_FFMPEG", "ffmpeg"), int64(envInt("MOCHIL_AUDIO_HLS_CACHE_MB", 2048))<<20, 2)
 		audioAnalyzer, _ := audio.NewFFAnalyzer(env("MOCHIL_FFMPEG", "ffmpeg"))
 		audioAnalysis = audio.NewAnalysisQueue(audioAnalyzer, 1)
+	}
+	var videoFactory func() *web.VideoServices
+	if runtime.modules != nil {
+		videoFactory = func() *web.VideoServices { return newVideoServices(runtime) }
 	}
 	var managedIngest *ingest.Executor
 	if runtime.managedIngest.IncomingDirectory != "" {
@@ -172,6 +164,9 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 		// behind their own proxy. Without it a fresh install asks for its first account.
 		AllowOpen:                    env("MOCHIL_ALLOW_OPEN", "") == "1" || env("MOCHIL_ALLOW_OPEN", "") == "true",
 		Modules:                      runtime.modules,
+		BaseModules:                  runtime.baseModules,
+		ExplicitModules:              runtime.explicitModules,
+		VideoFactory:                 videoFactory,
 		Narration:                    narration.Config{Python: runtime.narration.Python, Cache: runtime.narration.Cache, Threads: runtime.narration.Threads, Offline: runtime.narration.Offline, IdleSecs: runtime.narration.IdleSeconds, Token: runtime.narration.Token},
 		NarrationVoices:              runtime.narration.VoiceDirectory,
 		NarrationDefaultVoiceState:   filepath.Join(runtime.cacheDirectory, "narration-default-voice.json"),
@@ -204,6 +199,7 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 		KoSyncUsername:               runtime.kosyncUsername,
 		KoSyncPassword:               runtime.kosyncPassword,
 		ReadingState:                 filepath.Join(runtime.cacheDirectory, "reading-state.json"),
+		Added:                        runtime.added,
 		ReadingStore:                 a.liveReadingStore(),
 		Stores:                       a.liveStores(),
 		VideoState:                   filepath.Join(runtime.cacheDirectory, "video-progress.json"),
@@ -224,11 +220,6 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 		HardcoverToken:               runtime.hardcoverToken,
 		ManagedIngest:                managedIngest,
 		TransferJournalState:         filepath.Join(runtime.cacheDirectory, "library-transfers.json"),
-		SubtitleExtractor:            subtitles,
-		SubtitleImages:               subtitleImages,
-		HLS:                          hls,
-		VideoArtwork:                 videoArtwork,
-		VideoPreviews:                videoPreviews,
 		AudioArtwork:                 audioArtwork,
 		AudioHLS:                     audioHLS,
 		AudioAnalysis:                audioAnalysis,
@@ -240,15 +231,6 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 		AndroidAPK:                   androidAPKPath(runtime.cacheDirectory),
 	}, runtime.libraries, a.logger)
 	if err != nil {
-		if hls != nil {
-			hls.Close()
-		}
-		if videoArtwork != nil {
-			videoArtwork.Close()
-		}
-		if videoPreviews != nil {
-			videoPreviews.Close()
-		}
 		if audioArtwork != nil {
 			audioArtwork.Close()
 		}
@@ -277,7 +259,7 @@ func (a *liveApplication) apply(data []byte) (web.SettingsApplyResult, error) {
 	if err := saveConfig(pending, data); err != nil {
 		return web.SettingsApplyResult{}, err
 	}
-	candidate, err := configure(pending, a.legacy, a.legacyScanEvery)
+	candidate, err := configureWithAdded(pending, a.legacy, a.legacyScanEvery, a.current.added)
 	if err != nil {
 		return web.SettingsApplyResult{}, err
 	}
@@ -511,40 +493,4 @@ func (a *liveApplication) closeReplacedLibraries(previous, next runtimeConfig) {
 		}
 		closeLibraries([]web.Library{library})
 	}
-}
-
-// browseRoots are the locations administrators may browse when choosing a
-// library folder. MOCHIL_BROWSE_ROOTS (comma separated) overrides the
-// conventional media mounts.
-func browseRoots() []string {
-	configured := env("MOCHIL_BROWSE_ROOTS", "/media,/books")
-	roots := make([]string, 0, 4)
-	for _, root := range strings.Split(configured, ",") {
-		if root = strings.TrimSpace(root); root != "" {
-			roots = append(roots, root)
-		}
-	}
-	return roots
-}
-
-// androidAPKPath answers where the installable app lives. MOCHIL_ANDROID_APK wins; otherwise a build
-// dropped into the data directory under this name is served. A self-hosted server that hosts the app
-// then needs nothing but the file, and one that does not still answers "not configured" instead of
-// pretending an update exists.
-func androidAPKPath(dataDir string) string {
-	if configured := env("MOCHIL_ANDROID_APK", ""); configured != "" {
-		return configured
-	}
-	// The data volume comes first because that is the one worth backing up, but a container's cache
-	// directory lives under /config, so both are tried: an install that drops the build in either
-	// place should not need to know which one the server happens to call its data directory.
-	for _, candidate := range []string{
-		filepath.Join(dataDir, "mochil-android.apk"),
-		filepath.Join(env("MOCHIL_DATA_DIR", "/data"), "mochil-android.apk"),
-	} {
-		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
-			return candidate
-		}
-	}
-	return ""
 }

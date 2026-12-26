@@ -47,14 +47,22 @@ internal class LibraryNavigationStore(context: Context) {
 internal object LibraryDirectoryCodec {
     fun encode(libraries: List<LibrarySummary>): String = JSONArray().apply {
         libraries.forEach { library ->
-            put(JSONObject().put("id", library.id).put("name", library.name).put("kind", library.kind).put("count", library.count))
+            put(
+                JSONObject().put("id", library.id).put("name", library.name).put("kind", library.kind).put("count", library.count)
+                    .apply {
+                        library.jellyfinConnectionId?.let { put("jellyfin_connection_id", it) }
+                        library.jellyfinConnectionName?.let { put("jellyfin_connection_name", it) }
+                        library.jellyfinInferredKind?.let { put("jellyfin_inferred_kind", it) }
+                        library.jellyfinFavorite?.let { put("jellyfin_favorite", it) }
+                    },
+            )
         }
     }.toString()
 
     fun decode(raw: String?): List<LibrarySummary> = runCatching {
         val values = JSONArray(raw ?: "[]")
         List(values.length()) { index ->
-            values.getJSONObject(index).run { LibrarySummary(getString("id"), getString("name"), optString("kind"), optInt("count")) }
+            values.getJSONObject(index).toLibrarySummary()
         }.filter { it.id.isNotBlank() && it.name.isNotBlank() }
     }.getOrDefault(emptyList())
 }

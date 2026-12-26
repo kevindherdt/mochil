@@ -17,6 +17,7 @@ import (
 // did, in the order the editor lists it: what the catalogue alone shows, then what the background tools found, then
 // what the quality check saw in the file.
 func TestFindingsBadgesAndRowComeFromOneLookup(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	var err error
 	if server.isbnFound, err = filefacts.Open[isbn.Result](""); err != nil {
@@ -60,6 +61,7 @@ func TestFindingsBadgesAndRowComeFromOneLookup(t *testing.T) {
 // A book already tied to a Hardcover book is not work to do, so its badge stops — but its finding stays on the row,
 // because applying it is what adds the link.
 func TestALinkedBookKeepsItsRowFindingWithoutTheBadge(t *testing.T) {
+	t.Parallel()
 	server := editorTestServer(t)
 	var err error
 	if server.matchFound, err = filefacts.Open[bulkMatch](""); err != nil {

@@ -34,6 +34,7 @@ func newTestHandler(t *testing.T, config MultiConfig) http.Handler {
 }
 
 func TestAppServesIndexAndFallsBackForClientRoutes(t *testing.T) {
+	t.Parallel()
 	if !nextAppBuilt(t) {
 		t.Skip("internal/web/static/next/ not built — run `npm run build` in web/ first")
 	}
@@ -62,6 +63,7 @@ func TestAppServesIndexAndFallsBackForClientRoutes(t *testing.T) {
 // The app used to live at /next. Old bookmarks, home-screen icons and links inside a stale APK still ask for it, so
 // those requests must arrive at the same path without the prefix instead of 404ing inside the SPA.
 func TestOldNextAddressesRedirectToTheRoot(t *testing.T) {
+	t.Parallel()
 	handler := newTestHandler(t, MultiConfig{AllowOpen: true})
 
 	cases := map[string]string{
@@ -86,6 +88,7 @@ func TestOldNextAddressesRedirectToTheRoot(t *testing.T) {
 }
 
 func TestAppCachesHashedAssetsForever(t *testing.T) {
+	t.Parallel()
 	if !nextAppBuilt(t) {
 		t.Skip("internal/web/static/next/ not built — run `npm run build` in web/ first")
 	}
@@ -114,6 +117,7 @@ func TestAppCachesHashedAssetsForever(t *testing.T) {
 // home. Landing on the working screen beats a 404, and the old /editor/import path (which the retired editor's own tab
 // and real bookmarks still use) forwards to the app's import rather than taking a second hop through /legacy.
 func TestLegacyPathsForwardIntoTheApp(t *testing.T) {
+	t.Parallel()
 	handler := newTestHandler(t, MultiConfig{AllowOpen: true})
 
 	cases := map[string]string{
@@ -172,6 +176,7 @@ func containsAny(text string, needles ...string) bool {
 }
 
 func TestNextAppFallsBackToIndexWhenUnbuilt(t *testing.T) {
+	t.Parallel()
 	if nextAppBuilt(t) {
 		t.Skip("web/ is built in this checkout — this test only means something when it is not")
 	}
@@ -188,6 +193,7 @@ func TestNextAppFallsBackToIndexWhenUnbuilt(t *testing.T) {
 // An unknown API path must answer as an API, not with the app's HTML: a client that parses the body as JSON would read
 // a 200 HTML shell as a successful (and empty) response.
 func TestUnknownAPIPathAnswersAsJSON(t *testing.T) {
+	t.Parallel()
 	handler := newTestHandler(t, MultiConfig{AllowOpen: true})
 
 	request := httptest.NewRequest(http.MethodGet, "/api/does-not-exist", nil)

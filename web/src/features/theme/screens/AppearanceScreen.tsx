@@ -1,14 +1,13 @@
 // features/theme/screens/AppearanceScreen.tsx — Settings → Appearance: which palette the app is painted in, and
 // which mode of that palette (features/theme/ThemeContext persists both to localStorage).
 //
-// Two things this screen has to get right that one flat row of eight pills would not:
-//   1. Catppuccin is a *family* — four flavours of one scheme, not four unrelated themes. Listing them inline with
-//      Ember and Tide makes the picker read as noise; a second labelled row says "these belong together".
-//   2. Modes are per-palette. Catppuccin ships one light flavour (Latte) and three dark ones (Frappe, Macchiato,
-//      Mocha), so on a dark-only flavour the Mode row must not offer a Light pill that paints identical pixels.
-//      `themeModes` is the generated source of truth for which modes a palette defines.
+// 24 Dec 2026 direction: each theme is shown as a small real preview — page, navigation, artwork and accent drawn
+// from that theme's tokens — through the shared ui/ThemePreview button (44px touch area, keyboard focus ring,
+// aria-pressed, check glyph). Catppuccin stays a labelled family (Mocha/Latte), and Mode is the shared underlined
+// tabs because a mode a flavour does not define is never offered.
 import { canonicalThemes, themeLabels, themeModes, type CanonicalTheme } from "../../../lib/tokenMeta";
-import { Page, Stack, Heading, Text, PillRow } from "../../../ui";
+import { FilterChips, Heading, MediaGrid, Page, PageTitle, Stack, Text } from "../../../ui";
+import { ThemePreview } from "../../../ui/ThemePreview";
 import { useThemeContext } from "../ThemeContext";
 
 const MODE_LABELS = { dark: "Dark", light: "Light" } as const;
@@ -24,46 +23,46 @@ export function AppearanceScreen() {
 
   const availableModes = themeModes[palette] ?? ["dark", "light"];
   const modeItems = availableModes.map((id) => ({ id, label: MODE_LABELS[id] }));
-  const pillRow = (ids: readonly CanonicalTheme[]) => (
-    <PillRow
-      items={ids.map((id) => ({ id, label: themeLabels[id] }))}
-      activeId={palette}
-      onSelect={(id) => setPalette(id as CanonicalTheme)}
-      wrap
-    />
+  const previewGrid = (ids: readonly CanonicalTheme[]) => (
+    <MediaGrid>
+      {ids.map((id) => (
+        <ThemePreview key={id} id={id} selected={palette === id} mode={mode} onSelect={setPalette} />
+      ))}
+    </MediaGrid>
   );
 
   return (
     <Page>
       <Stack gap={24}>
-        <Heading level={1}>Appearance</Heading>
+        <Stack gap={8}>
+          <PageTitle>Appearance</PageTitle>
+          <Text size="13" muted>
+            Pick the colours the whole app is painted in. Each preview shows the page, navigation, artwork and
+            accent of that theme.
+          </Text>
+        </Stack>
 
         <Stack gap={8}>
-          <Text size="13" muted>
+          <Heading level={2} variant="eyebrow">
             Built-in
-          </Text>
-          {pillRow(OWN_THEMES)}
+          </Heading>
+          {previewGrid(OWN_THEMES)}
         </Stack>
 
         {CATPPUCCIN_THEMES.length > 0 ? (
           <Stack gap={8}>
-            <Text size="13" muted>
+            <Heading level={2} variant="eyebrow">
               Catppuccin
-            </Text>
-            {pillRow(CATPPUCCIN_THEMES)}
+            </Heading>
+            {previewGrid(CATPPUCCIN_THEMES)}
           </Stack>
         ) : null}
 
         <Stack gap={8}>
-          <Text size="13" muted>
+          <Heading level={2} variant="eyebrow">
             Mode
-          </Text>
-          <PillRow
-            items={modeItems}
-            activeId={mode}
-            onSelect={(id) => setMode(id as (typeof availableModes)[number])}
-            wrap
-          />
+          </Heading>
+          <FilterChips label="Mode" items={modeItems} activeId={mode} onSelect={(id) => setMode(id as "dark" | "light")} />
           {availableModes.length === 1 ? (
             <Text size="12" muted>
               {themeLabels[palette]} is a {MODE_LABELS[availableModes[0] ?? "dark"].toLowerCase()}-only flavour.

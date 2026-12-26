@@ -8,8 +8,7 @@
 // The description is clamped to two lines. Twelve of these stack, so a row that can grow to three lines turns the list
 // into a wall, and the height of the row is what makes the target easy to hit.
 import { Link } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
-import type { ComponentType } from "react";
+import { Icon, type IconName } from "./icons";
 import styles from "./DestinationRow.module.css";
 
 export interface DestinationRowProps {
@@ -19,21 +18,21 @@ export interface DestinationRowProps {
   title: string;
   /** One sentence on what is behind the row. Read by someone deciding whether to open it. */
   description: string;
-  icon: ComponentType<{ size?: number }>;
+  icon: IconName;
 }
 
-export function DestinationRow({ to, title, description, icon: Icon }: DestinationRowProps) {
+export function DestinationRow({ to, title, description, icon }: DestinationRowProps) {
   return (
     <Link to={to} className={styles.row}>
       <span className={styles.glyph} aria-hidden="true">
-        <Icon size={17} />
+        <Icon name={icon} size="control" />
       </span>
       <span className={styles.text}>
         <span className={styles.name}>{title}</span>
         <span className={styles.description}>{description}</span>
       </span>
       <span className={styles.chevron} aria-hidden="true">
-        <ChevronRight size={16} />
+        <Icon name="disclosure" size="inline" />
       </span>
     </Link>
   );

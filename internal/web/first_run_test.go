@@ -26,6 +26,7 @@ func appBuilt() bool {
 // The shell is the React app now, and its build is not in the repository, so what this checks is the part that broke
 // last time: the root must never redirect. When the app is built, it must also answer 200 with HTML.
 func TestEmptyInstallServesTheShellWithoutARedirect(t *testing.T) {
+	t.Parallel()
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")},
 		nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -51,6 +52,7 @@ func TestEmptyInstallServesTheShellWithoutARedirect(t *testing.T) {
 
 // A configured install keeps serving the app shell.
 func TestConfiguredInstallServesTheShell(t *testing.T) {
+	t.Parallel()
 	if !appBuilt() {
 		t.Skip("no web build in this checkout — the root is the app's build, which CI does not produce")
 	}

@@ -19,7 +19,13 @@ import (
 	"mochil/internal/transcode"
 )
 
-var hlsSegmentName = transcode.SegmentName
+var (
+	hlsSegmentName = transcode.SegmentName
+
+	// Swappable in tests so a watcher's filesystem probing can be counted.
+	readVideoDirectory = os.ReadDir
+	statVideoFile      = os.Stat
+)
 
 const hlsSegmentSeconds = 2
 
@@ -91,85 +97,6 @@ type HLSStore struct {
 	statsReady   bool
 	statsTotal   int64
 	statsEntries map[string]hlsCacheStat
-}
-
-type hlsSession struct {
-	key        string
-	directory  string
-	restartMu  sync.Mutex
-	mu         sync.Mutex
-	process    *exec.Cmd
-	jobKey     string
-	lastUsed   time.Time
-	failed     error
-	failures   int
-	retryAfter time.Time
-	done       bool
-	start      int
-
-	notifyMu sync.Mutex
-	notifyCh chan struct{}
-}
-
-// wake notifies every goroutine blocked in waitChannel that something about
-// this session changed (a segment landed, or the job finished/failed), so
-// Open() can react immediately instead of waiting for its next poll tick.
-func (h *hlsSession) wake() {
-	h.notifyMu.Lock()
-	old := h.notifyCh
-	h.notifyCh = nil
-	h.notifyMu.Unlock()
-	if old != nil {
-		close(old)
-	}
-}
-
-// waitChannel returns a channel that is closed the next time wake() runs.
-func (h *hlsSession) waitChannel() chan struct{} {
-	h.notifyMu.Lock()
-	defer h.notifyMu.Unlock()
-	if h.notifyCh == nil {
-		h.notifyCh = make(chan struct{})
-	}
-	return h.notifyCh
-}
-
-// watchHLSSegments runs alongside an active ffmpeg encode. ffmpeg writes
-// segment files directly to disk outside of our process, so we cannot be
-// notified of a new segment the way we would for an in-process writer;
-// instead this single goroutine polls tightly on behalf of every current
-// and future waiter, and wakes them all the moment it observes a change.
-// This replaces N concurrent Open() callers each sleeping on their own fixed
-// interval with one lightweight watcher per active session.
-func watchHLSSegments(stop <-chan struct{}, session *hlsSession) {
-	// ffmpeg publishes each segment only when it is complete (temp_file + rename),
-	// so a new name is the change worth waking for. Counting names keeps the tick
-	// cheap: a feature-length title leaves thousands of segments in the directory,
-	// and stat-ing every one of them ten times a second cost a full core per stream.
-	ticker := time.NewTicker(25 * time.Millisecond)
-	defer ticker.Stop()
-	var lastCount int
-	for {
-		select {
-		case <-stop:
-			return
-		case <-ticker.C:
-		}
-		entries, err := os.ReadDir(session.directory)
-		if err != nil {
-			continue
-		}
-		count := 0
-		for _, entry := range entries {
-			if hlsSegmentName.MatchString(entry.Name()) {
-				count++
-			}
-		}
-		if count != lastCount {
-			lastCount = count
-			session.wake()
-		}
-	}
 }
 
 func NewHLSStore(root, command string, maxBytes int64, workers, maxHeight int, vaapiDevice string) (*HLSStore, error) {

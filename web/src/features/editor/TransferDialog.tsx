@@ -6,9 +6,11 @@
 //
 // A transfer moves files on disk, so pending edits must be saved first — a book that moves takes its saved changes with
 // it, and an unsaved edit would be left pointing at a book that is no longer in this library.
+//
+// 24 Dec 2026: Modal, SelectField and FilterChips replace the hand-drawn overlay, select and pill buttons.
 import { useState } from "react";
-import { useModalFocus } from "../../lib/useModalFocus";
-import { Button, Heading, Inline, Stack, Text } from "../../ui";
+import { Button, FilterChips, IconButton, Inline, SelectField, Stack, Text } from "../../ui";
+import { Modal } from "../../ui/Modal";
 import { applyTransfer, previewTransfer, type TransferPreview, type TransferTarget } from "./api/editor";
 
 export function TransferDialog({
@@ -67,151 +69,88 @@ export function TransferDialog({
     }
   }
 
-  const dialogRef = useModalFocus<HTMLDivElement>(onClose);
-
   return (
-    <div
-      data-transfer-dialog
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 40,
-        background: "color-mix(in srgb, #000 55%, transparent)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "var(--space-16)",
-      }}
+    <Modal
+      onClose={onClose}
+      title={`${mode === "move" ? "Move" : "Copy"} ${ids.length} ${ids.length === 1 ? "book" : "books"}`}
+      description="Each book keeps its folder and file name in the other library."
+      size="md"
     >
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Move or copy books"
-        style={{
-          width: "min(520px, 100%)",
-          maxHeight: "85vh",
-          overflowY: "auto",
-          background: "var(--color-bg)",
-          border: "1px solid var(--color-line)",
-          borderRadius: "var(--radius-16)",
-          padding: "var(--space-24)",
-          boxShadow: "0 24px 60px rgba(0,0,0,0.35)",
-        }}
-      >
-        <Stack gap={16}>
-          <Stack gap={4}>
-            <Heading size="18">
-              {mode === "move" ? "Move" : "Copy"} {ids.length} {ids.length === 1 ? "book" : "books"}
-            </Heading>
-            <Text size="12" muted>
-              Each book keeps its folder and file name in the other library.
-            </Text>
-          </Stack>
-
-          {blocked !== "" ? (
+      <Stack gap={16}>
+        {blocked !== "" ? (
+          <Stack gap={12}>
             <Text size="12">{blocked}</Text>
-          ) : (
-            <>
-              <label style={{ display: "block" }}>
-                <Text size="11" muted>
-                  To library
-                </Text>
-                <select
-                  value={to}
-                  onChange={(event) => {
-                    setTo(event.target.value);
-                    setPreview(undefined);
-                  }}
-                  style={{
-                    width: "100%",
-                    padding: "6px 8px",
-                    border: "1px solid var(--color-line)",
-                    borderRadius: "var(--radius-8)",
-                    background: "var(--color-bg)",
-                    color: "var(--color-text)",
-                    font: "inherit",
-                    fontSize: "var(--font-size-12)",
-                  }}
-                >
-                  {targets.map((target) => (
-                    <option key={target.id} value={target.id}>
-                      {target.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <Inline gap={8}>
-                {(["copy", "move"] as const).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => {
-                      setMode(option);
-                      setPreview(undefined);
-                    }}
-                    style={{
-                      padding: "6px 12px",
-                      borderRadius: "var(--radius-pill)",
-                      border: mode === option ? "1px solid transparent" : "1px solid var(--color-line)",
-                      background: mode === option ? "var(--color-accent)" : "transparent",
-                      color: mode === option ? "var(--color-accent-ink)" : "var(--color-text)",
-                      font: "inherit",
-                      fontSize: "var(--font-size-12)",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {option === "copy" ? "Leave the original" : "Take it with me"}
-                  </button>
-                ))}
-              </Inline>
-
-              {preview !== undefined && (
-                <Stack gap={8}>
-                  <Text size="12">
-                    {preview.ready} ready · {preview.blocked} blocked
-                  </Text>
-                  {preview.books.filter((book) => book.reason !== "").slice(0, 8).map((book) => (
-                    <Text key={book.id} size="11" muted>
-                      {book.title} — {book.reason}
-                    </Text>
-                  ))}
-                </Stack>
-              )}
-
-              {problem !== undefined && (
-                <div style={{ fontSize: "var(--font-size-12)", color: "var(--color-error)" }}>{problem}</div>
-              )}
-
-              <Inline gap={8} wrap>
-                <Button variant="secondary" disabled={busy} onClick={() => void check()}>
-                  Check first
-                </Button>
-                <Button
-                  variant="primary"
-                  disabled={busy || preview === undefined || preview.ready === 0}
-                  onClick={() => void run()}
-                >
-                  {mode === "move" ? "Move them" : "Copy them"}
-                </Button>
-                <Button variant="secondary" disabled={busy} onClick={onClose}>
-                  Cancel
-                </Button>
-              </Inline>
-            </>
-          )}
-
-          {blocked !== "" && (
             <Inline gap={8}>
-              <Button variant="secondary" onClick={onClose}>
-                Close
+              <IconButton icon="close" label="Close" tooltip="Close" variant="filled" onClick={onClose} />
+            </Inline>
+          </Stack>
+        ) : (
+          <>
+            <SelectField
+              label="To library"
+              value={to}
+              onChange={(event) => {
+                setTo(event.target.value);
+                setPreview(undefined);
+              }}
+            >
+              {targets.map((target) => (
+                <option key={target.id} value={target.id}>
+                  {target.name}
+                </option>
+              ))}
+            </SelectField>
+
+            <FilterChips
+              label="What to do with the original"
+              items={[
+                { id: "copy", label: "Leave the original" },
+                { id: "move", label: "Take with me" },
+              ]}
+              activeId={mode}
+              onSelect={(id) => {
+                setMode(id === "move" ? "move" : "copy");
+                setPreview(undefined);
+              }}
+            />
+
+            {preview !== undefined && (
+              <Stack gap={8}>
+                <Text size="12">
+                  {preview.ready} ready · {preview.blocked} blocked
+                </Text>
+                {preview.books.filter((book) => book.reason !== "").slice(0, 8).map((book) => (
+                  <Text key={book.id} size="11" muted>
+                    {book.title} — {book.reason}
+                  </Text>
+                ))}
+              </Stack>
+            )}
+
+            {problem !== undefined && (
+              <Text size="12" tone="error">
+                {problem}
+              </Text>
+            )}
+
+            <Inline gap={8} wrap>
+              <Button variant="secondary" disabled={busy} onClick={() => void check()}>
+                Check first
+              </Button>
+              <Button
+                variant="primary"
+                disabled={busy || preview === undefined || preview.ready === 0}
+                onClick={() => void run()}
+              >
+                {mode === "move" ? "Move them" : "Copy them"}
+              </Button>
+              <Button variant="secondary" disabled={busy} onClick={onClose}>
+                Cancel
               </Button>
             </Inline>
-          )}
-        </Stack>
-      </div>
-    </div>
+          </>
+        )}
+      </Stack>
+    </Modal>
   );
 }

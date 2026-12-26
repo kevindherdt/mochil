@@ -8,7 +8,7 @@
 //   - it echoes the path they asked for. A stale bookmark is the usual reason to land here (the legacy app used
 //     `/#/…` hash URLs), and seeing the path is how someone recognises which bookmark it is.
 import { useRouterState } from "@tanstack/react-router";
-import { Page, Stack, Heading, Text } from "../ui";
+import { Page, PageTitle, Stack, Text } from "../ui";
 import { LinkButton } from "../ui/LinkButton";
 
 export function NotFoundScreen() {
@@ -16,7 +16,7 @@ export function NotFoundScreen() {
   return (
     <Page>
       <Stack gap={16}>
-        <Heading level={1}>Not found</Heading>
+        <PageTitle>Not found</PageTitle>
         <Text muted>Nothing lives at {path}.</Text>
         <Text size="13" muted>
           If this came from a bookmark, the old app kept its pages behind a `#` — open the library and navigate from

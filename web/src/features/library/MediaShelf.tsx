@@ -15,32 +15,32 @@
 //
 // No stylesheet here on purpose — law L2: a feature component arranges primitives, and every size comes from them.
 import { useNavigate } from "@tanstack/react-router";
-import { Async, Button, BookCard, Inline, MediaGrid, MediaList, MusicCard } from "../../ui";
-import { kindMeta } from "./kinds";
+import { Async, AutoLoadMore, BookCard, FileCard, MediaGrid, MediaList, MusicCard } from "../../ui";
 import type { ShelfSource } from "./kinds";
 import type { ShelfItem } from "./api/media";
-import { useShelfMedia, type ShelfAudioFilter } from "./useShelfMedia";
+import { useShelfMedia, type ShelfAudioFilter, type ShelfVideoFilter } from "./useShelfMedia";
 import { usePlayerActions, usePlayerStatus } from "../player/PlayerContext";
 import { nowPlayingStateFor } from "../player/nowPlaying";
 
 export interface MediaShelfProps {
   libraryId: string;
-  /** The library's kind, for the card's glyph. */
-  kind: string;
   source: Exclude<ShelfSource, "catalogue">;
   /** `music` = square artwork; `book` = 2:3, used for films and audiobooks. */
   card: "book" | "music";
+  /** An inferred/untyped Jellyfin view: loose release files, drawn as filename cards instead of posters. */
+  inferredKind?: boolean;
   q: string;
   layout: "grid" | "list";
   /** "titles", "albums", "audiobooks" — the empty state names what the shelf holds. */
   noun: string;
   /** Audio shelves only: the server-side ordering and played filter (podcasts, audiobooks). */
   audio?: ShelfAudioFilter;
+  /** Video shelves only: the server-side played filter (All | Unwatched). */
+  video?: ShelfVideoFilter;
 }
 
-export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, audio }: MediaShelfProps) {
-  const shelf = useShelfMedia(libraryId, source, q, audio);
-  const icon = kindMeta(kind).icon;
+export function MediaShelf({ libraryId, source, card, inferredKind = false, q, layout, noun, audio, video }: MediaShelfProps) {
+  const shelf = useShelfMedia(libraryId, source, q, audio, video);
   const navigate = useNavigate();
   const player = usePlayerActions();
   const status = usePlayerStatus();
@@ -67,7 +67,7 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
     );
     const tapped = list[index];
     if (tapped === undefined) return;
-    const startAt = tracks.findIndex((candidate) => candidate.id === tapped.id);
+    const startAt = tracks.findIndex((candidate) => candidate.id === tapped.id && candidate.libraryId === libraryId);
     if (startAt === -1) return;
     player.playQueue(tracks, startAt);
   };
@@ -84,6 +84,13 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
     if (item.streamUrl === undefined) return; // the server always sends one for /api/audio; defensive only
     playFrom(list, index);
   };
+
+  /** The detail route for a filename card's real link. An inferred view is still a tv/movies library, so it
+      opens the show or video detail screen the same way a poster card does. */
+  const detailPath = (item: ShelfItem): string =>
+    source === "shows"
+      ? `/library/show/${encodeURIComponent(libraryId)}/${encodeURIComponent(item.id)}`
+      : `/library/video/${encodeURIComponent(libraryId)}/${encodeURIComponent(item.id)}`;
 
   return (
     <>
@@ -113,7 +120,6 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
                     title={item.title}
                     artist={item.subtitle || "Unknown artist"}
                     coverUrl={item.coverUrl}
-                    kindIcon={icon}
                     nowPlaying={source === "audio" ? nowPlayingStateFor(status, { id: item.id, libraryId }) : undefined}
                     onClick={() => open(item, index, items)}
                   />
@@ -126,13 +132,28 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
                 id: item.id,
                 title: item.title,
                 subtitle: item.subtitle,
-                coverUrl: item.coverUrl,
+                coverUrl: inferredKind ? "" : item.coverUrl,
+                leadingIcon: inferredKind ? "file" : undefined,
                 progress: item.progress,
                 finished: item.finished,
                 nowPlaying: source === "audio" ? nowPlayingStateFor(status, { id: item.id, libraryId }) : undefined,
                 onClick: () => open(item, index, items),
               }))}
             />
+          ) : inferredKind ? (
+            /* A loose-file folder has no artwork to reserve poster space for: text-first filename cards with a
+               file glyph, still a real link to the item detail. */
+            <MediaGrid>
+              {items.map((item) => (
+                <FileCard
+                  key={item.id}
+                  title={item.title}
+                  subtitle={item.subtitle}
+                  icon="file"
+                  to={detailPath(item)}
+                />
+              ))}
+            </MediaGrid>
           ) : (
             /* A poster is 2:3 like a cover, so the book card is the right card — the resolution label reuses the
                slot the cover glyph strip already had. */
@@ -143,7 +164,6 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
                   title={item.title}
                   author={item.subtitle}
                   coverUrl={item.coverUrl}
-                  kindIcon={icon}
                   formatLabel={item.formatLabel}
                   progress={item.progress}
                   finished={item.finished}
@@ -155,13 +175,12 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
           )
         }
       </Async>
-      {shelf.hasMore && (
-        <Inline align="center" gap={8}>
-          <Button variant="secondary" onClick={shelf.loadMore} disabled={shelf.isLoadingMore}>
-            {shelf.isLoadingMore ? "Loading…" : "Show more"}
-          </Button>
-        </Inline>
-      )}
+      <AutoLoadMore
+        hasMore={shelf.hasMore}
+        isLoadingMore={shelf.isLoadingMore}
+        isError={shelf.loadMoreError}
+        onLoadMore={shelf.loadMore}
+      />
     </>
   );
 }

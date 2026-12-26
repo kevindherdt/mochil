@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"mochil/internal/narration"
 )
@@ -24,6 +23,76 @@ import (
 func fakeNarrationRuntime(t *testing.T) string {
 	t.Helper()
 	return fakeNarrationRuntimeOf(t, 1600)
+}
+
+// recordingNarrationRuntime is fakeNarrationRuntime that also appends each spoken text
+// to a log file, so a test can tell which server's voice spoke a sentence.
+func recordingNarrationRuntime(t *testing.T) (python, logPath string) {
+	t.Helper()
+	dir := t.TempDir()
+	logPath = filepath.Join(dir, "spoken.log")
+	worker := filepath.Join(dir, "worker.py")
+	script := fmt.Sprintf(`
+import sys, json, base64
+print(json.dumps({"ready": True, "sample_rate": 8000}), flush=True)
+log = open(%q, "a")
+for line in sys.stdin:
+    r = json.loads(line)
+    if r.get("op") == "encode":
+        open(r["state"], "wb").write(b"state")
+        print(json.dumps({"id": r["id"], "ok": True}), flush=True)
+        continue
+    log.write(r.get("text", "") + "\n")
+    log.flush()
+    pcm = bytes(1600)
+    print(json.dumps({"id": r["id"], "ok": True, "sample_rate": 8000, "pcm": base64.b64encode(pcm).decode()}), flush=True)
+`, logPath)
+	if err := os.WriteFile(worker, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	python = filepath.Join(dir, "python")
+	if err := os.WriteFile(python, []byte("#!/bin/sh\nexec python3 -u "+worker+"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return python, logPath
+}
+
+// blockedNarrationRuntime is fakeNarrationRuntime whose worker stops on the second sentence
+// until the release file appears, after creating the started file. A test uses it to observe
+// the look-ahead while it is inside a sentence and make a request elsewhere meanwhile.
+func blockedNarrationRuntime(t *testing.T) (python, started, release string) {
+	t.Helper()
+	dir := t.TempDir()
+	started = filepath.Join(dir, "started")
+	release = filepath.Join(dir, "release")
+	worker := filepath.Join(dir, "worker.py")
+	script := fmt.Sprintf(`
+import sys, json, base64, os, time
+print(json.dumps({"ready": True, "sample_rate": 8000}), flush=True)
+spoken = 0
+for line in sys.stdin:
+    r = json.loads(line)
+    if r.get("op") == "encode":
+        open(r["state"], "wb").write(b"state")
+        print(json.dumps({"id": r["id"], "ok": True}), flush=True)
+        continue
+    spoken += 1
+    if spoken == 2:
+        with open(%q, "w") as marker:
+            marker.write("started")
+        while not os.path.exists(%q):
+            time.sleep(0.005)
+    pcm = bytes(1600)
+    print(json.dumps({"id": r["id"], "ok": True, "sample_rate": 8000, "pcm": base64.b64encode(pcm).decode()}), flush=True)
+`, started, release)
+	if err := os.WriteFile(worker, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	python = filepath.Join(dir, "python")
+	if err := os.WriteFile(python, []byte("#!/bin/sh\nexec python3 -u "+worker+"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return python, started, release
 }
 
 // fakeNarrationRuntimeOf is fakeNarrationRuntime with a chosen PCM reply size, so a test can
@@ -70,6 +139,7 @@ func narrationServer(t *testing.T, modules map[string]bool, config narration.Con
 }
 
 func TestNarrationRoutesAreGoneWhenTheModuleIsOff(t *testing.T) {
+	t.Parallel()
 	m := narrationServer(t, map[string]bool{"narration": false}, narration.Config{})
 	for _, path := range []string{"/api/narration/status", "/api/narration/speak"} {
 		w := httptest.NewRecorder()
@@ -84,6 +154,7 @@ func TestNarrationRoutesAreGoneWhenTheModuleIsOff(t *testing.T) {
 }
 
 func TestNarrationWithoutARuntimeSaysSo(t *testing.T) {
+	t.Parallel()
 	m := narrationServer(t, map[string]bool{"narration": true}, narration.Config{})
 	status := httptest.NewRecorder()
 	m.ServeHTTP(status, httptest.NewRequest(http.MethodGet, "/api/narration/status", nil))
@@ -98,6 +169,7 @@ func TestNarrationWithoutARuntimeSaysSo(t *testing.T) {
 }
 
 func TestNarrationSpeaksThroughTheRuntime(t *testing.T) {
+	t.Parallel()
 	m := narrationServer(t, map[string]bool{"narration": true}, narration.Config{Python: fakeNarrationRuntime(t)})
 	t.Cleanup(m.narration.Close)
 	post := func(body string) *httptest.ResponseRecorder {
@@ -247,6 +319,7 @@ func TestCloningRefusesAnUploadWithoutAName(t *testing.T) {
 }
 
 func TestWarmAnswersAtOnceAndLoadsTheVoiceInTheBackground(t *testing.T) {
+	t.Parallel()
 	m := narrationServer(t, map[string]bool{"narration": true}, narration.Config{Python: fakeNarrationRuntime(t)})
 	t.Cleanup(m.narration.Close)
 	warm := func(body string) int {
@@ -257,9 +330,9 @@ func TestWarmAnswersAtOnceAndLoadsTheVoiceInTheBackground(t *testing.T) {
 	if code := warm(`{"voice":"cosette"}`); code != http.StatusAccepted {
 		t.Fatalf("warm: %d", code)
 	}
-	for i := 0; i < 100 && !m.narration.Loaded(); i++ {
-		time.Sleep(50 * time.Millisecond)
-	}
+	waitForCondition(t, "narration worker to load the voice", func() bool {
+		return m.narration.Loaded()
+	})
 	if !m.narration.Loaded() {
 		t.Fatal("the worker should have been started by the warm-up")
 	}
@@ -269,6 +342,7 @@ func TestWarmAnswersAtOnceAndLoadsTheVoiceInTheBackground(t *testing.T) {
 }
 
 func TestNarrationStreamsRawAudioAsItIsMade(t *testing.T) {
+	t.Parallel()
 	m := narrationServer(t, map[string]bool{"narration": true}, narration.Config{Python: fakeNarrationRuntime(t)})
 	t.Cleanup(m.narration.Close)
 	post := func(body string) *httptest.ResponseRecorder {

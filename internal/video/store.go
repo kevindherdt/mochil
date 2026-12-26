@@ -5,9 +5,11 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
+	"mochil/internal/added"
 	"mochil/internal/statefile"
 )
 
@@ -36,8 +38,10 @@ type Store struct {
 	scanMu    sync.Mutex
 	items     []Item
 	byID      map[string]Item
+	subjects  map[string]string
 	version   uint64
 	prober    Prober
+	added     *added.Store
 }
 
 func NewStore(libraryID, root, cache string) *Store {
@@ -87,6 +91,30 @@ func (s *Store) Item(id string) (Item, bool) {
 	defer s.mu.RUnlock()
 	item, ok := s.byID[id]
 	return cloneItem(item), ok
+}
+
+// SubjectTitle returns the display title for a remembered preference subject
+// using only this catalogue's own item data: a show's name for an episode, or
+// the film's title for a film:<id> key. Unknown subjects return "".
+func (s *Store) SubjectTitle(subject string) string {
+	subject = strings.TrimSpace(subject)
+	if subject == "" {
+		return ""
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if title := strings.TrimSpace(s.subjects[subject]); title != "" {
+		return title
+	}
+	if id, ok := strings.CutPrefix(subject, "film:"); ok {
+		if item, exists := s.byID[strings.TrimSpace(id)]; exists {
+			return strings.TrimSpace(item.Title)
+		}
+	}
+	if item, exists := s.byID[subject]; exists {
+		return strings.TrimSpace(item.Title)
+	}
+	return ""
 }
 
 func (s *Store) Version() uint64 {
@@ -185,6 +213,9 @@ func (s *Store) Scan() (Stats, error) {
 	if err := s.writeCache(items); err != nil {
 		return stats, err
 	}
+	if err := s.recordAdded(items); err != nil {
+		return stats, err
+	}
 	return stats, nil
 }
 
@@ -196,11 +227,17 @@ func (s *Store) hasSnapshot() bool {
 
 func (s *Store) publish(items []Item) {
 	byID := make(map[string]Item, len(items))
+	subjects := make(map[string]string, len(items))
 	for _, item := range items {
 		byID[item.ID] = item
+		if show := strings.TrimSpace(item.Show); show != "" {
+			if _, exists := subjects[show]; !exists {
+				subjects[show] = show
+			}
+		}
 	}
 	s.mu.Lock()
-	s.items, s.byID, s.version = append([]Item(nil), items...), byID, s.version+1
+	s.items, s.byID, s.subjects, s.version = append([]Item(nil), items...), byID, subjects, s.version+1
 	s.mu.Unlock()
 }
 

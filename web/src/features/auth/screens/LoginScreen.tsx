@@ -2,7 +2,7 @@
 // request() doesn't cover). The legacy server-rendered /login still works today; this is the Phase 1 proof,
 // not yet the replacement (that's a cutover decision, not a Phase 1 one).
 import { useState } from "react";
-import { Page, Stack, Heading, Text, TextField, Button } from "../../../ui";
+import { Page, Stack, Text, TextField, Button, PageTitle } from "../../../ui";
 import { useLogin } from "../useLogin";
 import { safeNext } from "../safeNext";
 
@@ -24,16 +24,33 @@ export function LoginScreen() {
   return (
     <Page>
       <Stack gap={24}>
-        <Heading level={1}>Sign in</Heading>
-        <Text muted>Sign in to open your books and media.</Text>
+        <Stack gap={8}>
+          <PageTitle>Sign in</PageTitle>
+          <Text size="13" muted>
+            Sign in to open your books and media.
+          </Text>
+        </Stack>
 
         <form onSubmit={handleSubmit}>
           <Stack gap={16}>
             <TextField label="Username" name="username" required autoComplete="username" />
             <TextField label="Password" name="password" type="password" required autoComplete="current-password" />
-            <label>
-              <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
-              {" "}Keep me signed in on this device
+            <label
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "var(--space-8)",
+                minHeight: "var(--chrome-touch-min)",
+                cursor: "pointer",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={(event) => setRemember(event.target.checked)}
+                style={{ width: "var(--space-24)", height: "var(--space-24)", accentColor: "var(--color-accent)" }}
+              />
+              Keep me signed in on this device
             </label>
             {error && <Text size="12" tone="error">{error.message}</Text>}
             <Button type="submit" variant="primary" disabled={isPending}>

@@ -14,11 +14,13 @@ import (
 	"strings"
 
 	"mochil/internal/accounts"
+	"mochil/internal/added"
 	"mochil/internal/annotations"
 	"mochil/internal/audio"
 	"mochil/internal/catalog"
 	"mochil/internal/externallibrary"
 	"mochil/internal/health"
+	"mochil/internal/jellyfinsource"
 	"mochil/internal/metadata"
 	"mochil/internal/podcast"
 	catalogquery "mochil/internal/query"
@@ -28,6 +30,15 @@ import (
 )
 
 func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
+	if cfg.Added != nil {
+		m.added = cfg.Added
+	} else if cfg.AddedState != "" {
+		store, err := added.Open(cfg.AddedState)
+		if err != nil {
+			return fmt.Errorf("open first-seen store: %w", err)
+		}
+		m.added = store
+	}
 	if cfg.ReadingState != "" {
 		var err error
 		if cfg.ReadingStore != nil {
@@ -73,6 +84,21 @@ func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
 		m.externalLibrary, err = externallibrary.Open(filepath.Join(filepath.Dir(cfg.ReadingState), "external-library.json"))
 		if err != nil {
 			return fmt.Errorf("open external library store: %w", err)
+		}
+		jellyfinSourceStore, err := m.stores.jellyfinConnectionStore(func() (*jellyfinsource.Store, error) {
+			return jellyfinsource.Open(filepath.Join(filepath.Dir(cfg.ReadingState), "jellyfin-connections.json"))
+		})
+		if err != nil {
+			return fmt.Errorf("open Jellyfin connection store: %w", err)
+		}
+		jellyfinOptions := cfg.jellyfinQuickConnect
+		jellyfinOptions.HLS = cfg.HLS
+		if jellyfinOptions.SubtitleCacheDirectory == "" && cfg.ReadingState != "" {
+			jellyfinOptions.SubtitleCacheDirectory = filepath.Join(filepath.Dir(cfg.ReadingState), "jellyfin-subtitles")
+		}
+		m.jellyfinSource = jellyfinsource.NewServiceWithOptions(jellyfinSourceStore, jellyfinOptions)
+		if services := m.video.Load(); services != nil && services.HLS != nil {
+			m.jellyfinSource.SetVideoResources(services.HLS)
 		}
 	}
 	// The account store is always opened. With credentials in the environment it is seeded from
@@ -318,6 +344,9 @@ func (m *multiServer) configureLibraries(cfg MultiConfig, logger *slog.Logger) e
 		if library.ID == "" || library.Name == "" || (library.Store == nil && library.Video == nil && library.Audio == nil && library.Documents == nil) {
 			return errors.New("every library requires an ID, name, and store")
 		}
+		if strings.HasPrefix(library.ID, jellyfinsource.LibraryIDPrefix) {
+			return fmt.Errorf("library ID %q uses the reserved %s prefix", library.ID, jellyfinsource.LibraryIDPrefix)
+		}
 		if seen[library.ID] {
 			return fmt.Errorf("duplicate library ID %q", library.ID)
 		}
@@ -348,5 +377,7 @@ func (m *multiServer) configureLibraries(cfg MultiConfig, logger *slog.Logger) e
 	}
 	m.query = catalogquery.New(queryLibraries)
 	m.health = health.New(m.healthSnapshot)
+	m.attachAddedRecorders()
+	m.observePodcastEpisodes()
 	return nil
 }

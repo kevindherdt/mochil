@@ -9,6 +9,8 @@ export interface AudioGroupsState {
   hasMore: boolean;
   loadMore: () => void;
   isLoadingMore: boolean;
+  /** True when fetching the next page failed; the pages already loaded are still good. */
+  loadMoreError: boolean;
 }
 
 export function useAudioGroups(libraryId: string | undefined, groupType: AudioGroupKind | undefined, q = ""): AudioGroupsState {
@@ -19,6 +21,8 @@ export function useAudioGroups(libraryId: string | undefined, groupType: AudioGr
     getNextPageParam: (lastPage, allPages) => (lastPage.hasMore ? allPages.length * AUDIO_GROUP_PAGE_SIZE : undefined),
     enabled: libraryId !== undefined && groupType !== undefined,
     staleTime: 60_000,
+    // Keep loaded pages through a trip to a detail screen so Back returns to the same shelf, not page one.
+    gcTime: 30 * 60_000,
   });
 
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
@@ -34,5 +38,6 @@ export function useAudioGroups(libraryId: string | undefined, groupType: AudioGr
     hasMore: query.hasNextPage,
     loadMore: () => void query.fetchNextPage(),
     isLoadingMore: query.isFetchingNextPage,
+    loadMoreError: query.isFetchNextPageError,
   };
 }

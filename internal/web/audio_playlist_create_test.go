@@ -9,6 +9,7 @@ import (
 )
 
 func TestPlaylistCreateCannotEraseExistingTracks(t *testing.T) {
+	t.Parallel()
 	m := newAudioCollectionTestServer(t)
 	if err := m.audioPlaylists.Put("reader", "Evening", []audio.QueueEntry{{LibraryID: "music", ItemID: "one"}}); err != nil {
 		t.Fatal(err)

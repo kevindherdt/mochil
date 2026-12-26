@@ -16,6 +16,7 @@ import (
 )
 
 func TestLibrariesReturnsMediaShelfCounts(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	videoRoot := filepath.Join(root, "video")
 	audioRoot := filepath.Join(root, "audio")

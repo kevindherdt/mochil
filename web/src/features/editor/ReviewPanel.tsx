@@ -10,9 +10,11 @@
 //     is an id, not an answer to "what did it match to";
 //   - a diff that shows *what changed*: lists are compared as items, so an added isbn:/hardcover: token is the only thing
 //     marked, and long prose is cut to a couple of lines with the rest one click away.
-import { useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
-import { Button, Heading, Inline, Stack, Text } from "../../ui";
+//
+// 24 Dec 2026: the panel is a quiet grouped stack with Divider hairlines instead of a bordered surface Box, and the
+// diff tags and prose controls come from shared ui/ primitives (Tag, Button).
+import { Fragment, useState } from "react";
+import { Button, Divider, Heading, Icon, Inline, Stack, Tag, Text } from "../../ui";
 import { FIELD_LABELS, type EditorBook, type EditorChange, type EditorField } from "./api/editor";
 import { scoreTone, toneColor } from "./tone";
 
@@ -45,20 +47,14 @@ function ListDiff({ from, to }: { from: string; to: string }) {
       {after.map((item) => {
         const added = !before.has(item);
         return (
-          <span
+          <Tag
             key={item}
-            style={{
-              fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-              fontSize: "var(--font-size-11)",
-              padding: "1px 6px",
-              borderRadius: "var(--radius-6)",
-              background: added ? "color-mix(in srgb, var(--color-accent) 18%, transparent)" : "var(--color-raised)",
-              color: added ? "var(--color-accent)" : "var(--color-muted)",
-            }}
+            mono
+            tone={added ? "accent" : "neutral"}
             title={added ? "Added by this change" : "Already there"}
           >
             {item}
-          </span>
+          </Tag>
         );
       })}
     </Inline>
@@ -73,21 +69,11 @@ function Prose({ value, limit = 220 }: { value: string; limit?: number }) {
     <Stack gap={4}>
       <Text size="12">{shown}</Text>
       {long && (
-        <button
-          type="button"
-          onClick={() => setWhole((current) => !current)}
-          style={{
-            all: "unset",
-            cursor: "pointer",
-            color: "var(--color-accent)",
-            fontSize: "var(--font-size-11)",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "var(--space-4)",
-          }}
-        >
-          {whole ? "Show less" : `Show all ${value.length.toLocaleString()} characters`}
-        </button>
+        <Inline>
+          <Button variant="secondary" onClick={() => setWhole((current) => !current)}>
+            {whole ? "Show less" : `Show ${value.length.toLocaleString()} characters`}
+          </Button>
+        </Inline>
       )}
     </Stack>
   );
@@ -182,76 +168,85 @@ export function ReviewPanel({
 
   if (changes.length === 0) {
     return (
-      <div style={{ border: "1px solid var(--color-line)", borderRadius: "var(--radius-12)", padding: "var(--space-16)" }}>
+      <Stack gap={12}>
         <Heading>Nothing would change</Heading>
-      </div>
+      </Stack>
     );
   }
 
   return (
-    <div style={{ border: "1px solid var(--color-line)", borderRadius: "var(--radius-12)", padding: "var(--space-16)", background: "var(--color-surface)" }}>
-      <Stack gap={12}>
-        <Inline justify="space-between" align="center" wrap gap={8}>
-          <Stack gap={4}>
-            <Heading>
-              {changes.length} change{changes.length === 1 ? "" : "s"} in {order.length} book{order.length === 1 ? "" : "s"}
-            </Heading>
-            <Text size="11" muted>
-              {oneSource !== undefined ? `From ${oneSource} · ` : ""}Nothing is written until you press Apply.
-            </Text>
-          </Stack>
-          <Inline gap={8}>
-            <Button variant="primary" disabled={busy} onClick={onApply}>
-              Apply {changes.length} change{changes.length === 1 ? "" : "s"}
-            </Button>
-            <Button variant="secondary" disabled={busy} onClick={onDiscardAll} title="Drop every staged change. Nothing is written, and the books are left out of the next staging too.">
-              Discard all
-            </Button>
-            <Button variant="secondary" disabled={busy} onClick={onCancel}>
-              Cancel
-            </Button>
-          </Inline>
+    <Stack gap={12}>
+      <Inline justify="space-between" align="center" wrap gap={8}>
+        <Stack gap={4}>
+          <Heading>
+            {changes.length} change{changes.length === 1 ? "" : "s"} in {order.length} book{order.length === 1 ? "" : "s"}
+          </Heading>
+          <Text size="11" muted>
+            {oneSource !== undefined ? `From ${oneSource} · ` : ""}Nothing is written until you press Apply.
+          </Text>
+        </Stack>
+        <Inline gap={8}>
+          <Button variant="primary" disabled={busy} onClick={onApply}>
+            Apply {changes.length} change{changes.length === 1 ? "" : "s"}
+          </Button>
+          <Button variant="secondary" disabled={busy} onClick={onDiscardAll} title="Drop every staged change. Nothing is written, and the books are left out of the next staging too.">
+            Discard all
+          </Button>
+          <Button variant="secondary" disabled={busy} onClick={onCancel}>
+            Cancel
+          </Button>
         </Inline>
+      </Inline>
 
-        <div style={{ maxHeight: 420, overflowY: "auto", paddingRight: "var(--space-4)" }}>
-          <Stack gap={12}>
-            {order.map((id) => {
-              const entry = byBook.get(id);
-              if (entry === undefined) return null;
-              const book = books.find((candidate) => candidate.id === id);
-              const open = !collapsed.has(id);
-              return (
-                <div key={id} style={{ borderTop: "1px solid var(--color-line)", paddingTop: "var(--space-8)" }}>
+      <Divider />
+
+      <div style={{ maxHeight: 420, overflowY: "auto" }}>
+        <Stack gap={12}>
+          {order.map((id, bookIndex) => {
+            const entry = byBook.get(id);
+            if (entry === undefined) return null;
+            const book = books.find((candidate) => candidate.id === id);
+            const open = !collapsed.has(id);
+            return (
+              <Fragment key={id}>
+                {bookIndex > 0 && <Divider />}
+                <Stack gap={8}>
                   <div style={{ display: "flex", alignItems: "center", gap: "var(--space-8)", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    onClick={() =>
-                      setCollapsed((current) => {
-                        const next = new Set(current);
-                        if (next.has(id)) next.delete(id);
-                        else next.add(id);
-                        return next;
-                      })
-                    }
-                    style={{ all: "unset", cursor: "pointer", display: "flex", alignItems: "center", gap: "var(--space-8)", flex: "1 1 auto", minWidth: 0 }}
-                  >
-                    {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
-                    <Text size="13">{entry.title}</Text>
-                    <Text size="11" muted>
-                      {entry.changes.length} field{entry.changes.length === 1 ? "" : "s"}
-                    </Text>
-                  </button>
-                  {/* Per book, because a batch of 38 is often "these 30 are right and these 8 need a look". Applying one
-                      book writes it and leaves the rest staged; discarding one drops it without writing anything. */}
-                  <span style={{ marginLeft: "auto", display: "inline-flex", gap: "var(--space-8)" }}>
-                    <Button variant="secondary" disabled={busy} onClick={() => onApplyBook(id)}>
-                      Apply this book
-                    </Button>
-                    <Button variant="secondary" disabled={busy} onClick={() => onDiscardBook(id)}>
-                      Discard
-                    </Button>
-                  </span>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() =>
+                        setCollapsed((current) => {
+                          const next = new Set(current);
+                          if (next.has(id)) next.delete(id);
+                          else next.add(id);
+                          return next;
+                        })
+                      }
+                      style={{ all: "unset", cursor: "pointer", display: "flex", alignItems: "center", gap: "var(--space-8)", flex: "1 1 auto", minWidth: 0 }}
+                    >
+                      {open ? <Icon name="expanded" size="inline" /> : <Icon name="disclosure" size="inline" />}
+                      <Text size="13">{entry.title}</Text>
+                      <Text size="11" muted>
+                        {entry.changes.length} field{entry.changes.length === 1 ? "" : "s"}
+                      </Text>
+                    </button>
+                    {/* Per book, because a batch of 38 is often "these 30 are right and these 8 need a look". Applying one
+                        book writes it and leaves the rest staged; discarding one drops it without writing anything. */}
+                    <span style={{ marginLeft: "auto", display: "inline-flex", gap: "var(--space-8)" }}>
+                      <Button
+                        variant="secondary"
+                        disabled={busy}
+                        aria-label="Apply this book"
+                        title="Write just this book's staged changes. The rest of the batch stays staged."
+                        onClick={() => onApplyBook(id)}
+                      >
+                        Apply
+                      </Button>
+                      <Button variant="secondary" disabled={busy} aria-label="Discard" onClick={() => onDiscardBook(id)}>
+                        Discard
+                      </Button>
+                    </span>
                   </div>
 
                   {/* What the match search chose for this book. Without it the only clue is an id inside the identifiers
@@ -277,14 +272,12 @@ export function ReviewPanel({
                       ))}
                     </Stack>
                   )}
-                </div>
-              );
-            })}
-          </Stack>
-        </div>
-
-
-      </Stack>
-    </div>
+                </Stack>
+              </Fragment>
+            );
+          })}
+        </Stack>
+      </div>
+    </Stack>
   );
 }

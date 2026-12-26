@@ -68,22 +68,25 @@ const blockAt = (list: Block[], at: number) => list.find((b) => at >= b.from && 
 function steps(css: string, pattern: RegExp): Step[] {
   const scope = blocks(css);
   const gapAt: Array<{ at: number; block: Block | undefined; value: number }> = [
-    ...css.matchAll(/gap: var\((--space-(\d+))\)/g),
-  ].map((m) => ({ at: m.index ?? 0, block: blockAt(scope, m.index ?? 0), value: tokenPx(m[1] as string) }));
+    // Grid declares the shorthand (`gap: row column`); the rail declares `column-gap`. In either case the
+    // horizontal gap is the last value.
+    ...css.matchAll(/(?<![a-z-])(?:column-gap|gap): var\(--space-(\d+)\)(?: var\(--space-(\d+)\))?/g),
+  ].map((m) => {
+    const key = (m[2] ?? m[1]) as SpaceStep;
+    return { at: m.index ?? 0, block: blockAt(scope, m.index ?? 0), value: space[key] };
+  });
 
   const out: Step[] = [];
   for (const match of css.matchAll(pattern)) {
     const at = match.index ?? 0;
     const own = blockAt(scope, at);
-    const enclosing = gapAt.filter(
-      (g) =>
-        (g.block === undefined && own === undefined) ||
-        (g.block === undefined && own !== undefined) ||
-        (g.block !== undefined && own !== undefined && g.block.from <= own.from && g.block.to >= own.to),
-    );
-    const gap = enclosing.pop();
+    const ownMin = own?.min ?? 0;
+    // The cascade, in miniature: every gap declaration in a block whose container condition is met at this
+    // step applies in source order, so the last one with min <= this step's min is in force. (The base rule is
+    // min 0.) A declaration in a sibling @container block is not "enclosing" in braces but still cascades.
+    const gap = gapAt.filter((g) => (g.block?.min ?? 0) <= ownMin).pop();
     if (!gap) throw new Error("a step has no gap in scope");
-    out.push({ min: own?.min ?? 0, columns: Number(match[1]), gap: gap.value });
+    out.push({ min: ownMin, columns: Number(match[1]), gap: gap.value });
   }
   return out;
 }
@@ -176,5 +179,53 @@ describe("rail cards match grid cards", () => {
       expect(nextStarts).toBeLessThan(width);
       expect(width - nextStarts).toBeCloseTo(peek, 5);
     }
+  });
+});
+
+/** Row gap declarations, cascade-resolved the same way as the column gap. */
+function rowGapAt(css: string, width: number): number {
+  const scope = blocks(css);
+  const gaps = [...css.matchAll(/(?<![a-z-])gap: var\(--space-(\d+)\) var\(--space-(\d+)\)/g)].map((m) => ({
+    at: m.index ?? 0,
+    block: blockAt(scope, m.index ?? 0),
+    value: space[m[1] as SpaceStep],
+  }));
+  const stepMin = stepAt(gridSteps, width).min;
+  let value = NaN;
+  for (const gap of gaps) {
+    const min = gap.block?.min ?? 0;
+    if (min <= stepMin) value = gap.value;
+  }
+  return value;
+}
+
+describe("media grid ladder", () => {
+  it("gives phones three columns from 340px and two below that", () => {
+    expect(stepAt(gridSteps, 320).columns).toBe(2);
+    expect(stepAt(gridSteps, 339).columns).toBe(2);
+    expect(stepAt(gridSteps, 340).columns).toBe(3);
+    expect(stepAt(gridSteps, 358).columns).toBe(3);
+    expect(stepAt(gridSteps, 390).columns).toBe(3);
+  });
+
+  it("keeps the row gap larger than the column gap at every width", () => {
+    for (const width of [320, 358, 520, 760, 1024, 1440, 1920]) {
+      const columns = stepAt(gridSteps, width).columns;
+      expect(columns, `width ${width}`).toBeGreaterThan(0);
+      expect(rowGapAt(gridCss, width), `width ${width}`).toBeGreaterThan(stepAt(gridSteps, width).gap);
+    }
+  });
+
+  it("keeps desktop posters about 160–190px wide", () => {
+    for (const width of [1024, 1280, 1440, 1920]) {
+      const card = gridCard(width, stepAt(gridSteps, width));
+      expect(card, `width ${width}`).toBeGreaterThanOrEqual(158);
+      expect(card, `width ${width}`).toBeLessThanOrEqual(193);
+    }
+  });
+
+  it("sizes the wide rail variant for 16:9 cards (~250px phone, ~300px desktop)", () => {
+    expect(railCss).toMatch(/\.wide \.rail > \* \{[^}]*flex: 0 0 250px/);
+    expect(railCss).toMatch(/@container \(min-width: 760px\) \{[^}]*\.wide \.rail > \* \{[^}]*flex-basis: 300px/);
   });
 });

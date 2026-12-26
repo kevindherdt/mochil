@@ -27,6 +27,7 @@ func (b *admissionBody) Read([]byte) (int, error) { close(b.entered); <-b.releas
 func (b *admissionBody) Close() error             { return nil }
 
 func TestPodcastDownloadDeleteThenImmediateSaveReportsConflict(t *testing.T) {
+	t.Parallel()
 	body := &admissionBody{entered: make(chan struct{}), release: make(chan struct{})}
 	client := &http.Client{Transport: admissionTransport(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusOK, Body: body, ContentLength: -1, Header: make(http.Header)}, nil
@@ -55,7 +56,7 @@ func TestPodcastDownloadDeleteThenImmediateSaveReportsConflict(t *testing.T) {
 	}
 	select {
 	case <-body.entered:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testWaitLimit):
 		t.Fatal("download did not start")
 	}
 	deleted := request(http.MethodDelete)

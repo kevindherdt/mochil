@@ -15,6 +15,7 @@ import (
 // A server with no credentials configured must not serve an open library: it asks for the first
 // account instead, and only that page is reachable until the account exists.
 func TestFreshInstallAsksForTheFirstAccount(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	handler, err := NewMulti(MultiConfig{ReadingState: filepath.Join(dir, "reading.json")},
 		[]Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}},
@@ -94,6 +95,7 @@ func TestFreshInstallAsksForTheFirstAccount(t *testing.T) {
 
 // A mismatched confirmation must not create an account, and must not half-create one either.
 func TestSetupRejectsAMismatchedConfirmation(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	handler, err := NewMulti(MultiConfig{ReadingState: filepath.Join(dir, "reading.json")},
 		[]Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}},
@@ -122,6 +124,7 @@ func TestSetupRejectsAMismatchedConfirmation(t *testing.T) {
 
 // An install that already has credentials keeps the behaviour it always had.
 func TestConfiguredServerStillOpensTheLoginPage(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	handler, err := NewMulti(MultiConfig{Username: "owner", Password: "owner password", ReadingState: filepath.Join(dir, "reading.json")},
 		[]Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}},
@@ -150,6 +153,7 @@ func csrfToken(t *testing.T, page string) string {
 // The first-run page mints an administrator, so repeated failed attempts must lock out the same way
 // the sign-in form does — otherwise it is an unauthenticated endpoint with unlimited tries.
 func TestSetupLocksOutAfterRepeatedFailures(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	handler, err := NewMulti(MultiConfig{ReadingState: filepath.Join(dir, "reading.json")},
 		[]Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}},
@@ -187,6 +191,7 @@ func TestSetupLocksOutAfterRepeatedFailures(t *testing.T) {
 // A rejected first attempt (a password the policy refuses) must not leave the install unable to try
 // again: the store is opened but not written until an account exists.
 func TestASecondAttemptWorksAfterTheFirstIsRejected(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	handler, err := NewMulti(MultiConfig{ReadingState: filepath.Join(dir, "reading.json")},
 		[]Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}},

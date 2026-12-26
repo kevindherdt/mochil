@@ -12,6 +12,7 @@ import (
 // This is not hypothetical: with `If-Match` missing from that strip, every audio-playlist edit answered 412
 // "changed on another device" to a client that had changed nothing — rename, reorder, remove and delete alike.
 func TestAPreconditionQuotedFromACompressedResponseReachesTheHandlerUnprefixed(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct {
 		name   string
 		header string
@@ -45,6 +46,7 @@ func TestAPreconditionQuotedFromACompressedResponseReachesTheHandlerUnprefixed(t
 
 // The other half of the same contract: the response really is weak, which is *why* the request side has to cope.
 func TestACompressedJSONResponseAdvertisesItsETagAsWeak(t *testing.T) {
+	t.Parallel()
 	handler := Compress(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("ETag", `"abc123"`)

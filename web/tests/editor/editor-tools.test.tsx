@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { EditorTools } from "../../src/features/editor/EditorTools";
 import type { EditorBook, EditorChanges } from "../../src/features/editor/api/editor";
@@ -61,11 +61,27 @@ describe("EditorTools tasks trigger", () => {
 
     // Nothing is staged until a row is reviewed: the trigger is a door, not a button that consumes whatever is computed.
     expect(onReviewTask).not.toHaveBeenCalled();
-    screen.getByRole("button", { name: "Tasks" }).click();
+    const tasks = screen.getByRole("button", { name: "Tasks" });
+    expect(tasks.getAttribute("aria-expanded")).toBe("false");
+    const tasksPanelId = tasks.getAttribute("aria-controls");
+    expect(tasksPanelId).toBeTruthy();
+    expect(document.getElementById(tasksPanelId ?? "")).toBeNull();
+    fireEvent.click(tasks);
+    expect(tasks.getAttribute("aria-expanded")).toBe("true");
+    expect(document.getElementById(tasksPanelId ?? "")).not.toBeNull();
+
+    const write = screen.getByRole("button", { name: "Write metadata" });
+    expect(write.getAttribute("aria-expanded")).toBe("false");
+    const writePanelId = write.getAttribute("aria-controls");
+    expect(writePanelId).toBeTruthy();
+    expect(document.getElementById(writePanelId ?? "")).toBeNull();
+    fireEvent.click(write);
+    expect(write.getAttribute("aria-expanded")).toBe("true");
+    expect(document.getElementById(writePanelId ?? "")).not.toBeNull();
 
     // The tool chip in the row above says "Find ISBNs" too, so wait for the row's own Review button.
     await screen.findByRole("button", { name: "Review Find ISBNs" });
-    screen.getByRole("button", { name: "Review Find ISBNs" }).click();
+    fireEvent.click(screen.getByRole("button", { name: "Review Find ISBNs" }));
     await waitFor(() => expect(onReviewTask).toHaveBeenCalledTimes(1));
     expect(onReviewTask.mock.calls[0]?.[0]).toBe("isbn");
     expect(onReviewTask.mock.calls[0]?.[2]).toEqual({ b1: { identifiers: "isbn:9780441013593" } });
